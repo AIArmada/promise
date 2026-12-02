@@ -2,7 +2,9 @@
 
 namespace App\Features\PromiseTracker\Actions\Staff;
 
+use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\SupportAuditLogger;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +29,10 @@ class AssignStaffRole
 
         DB::transaction(function () use ($actor, $roleName, $role, $target): void {
             $lockedTarget = User::query()->whereKey($target->getKey())->lockForUpdate()->firstOrFail();
-            $lockedTarget->assignRole($role);
+            app(RoleAdministrationApi::class)->assignRole(
+                new RecordReference($lockedTarget->getMorphClass(), (string) $lockedTarget->getKey()),
+                (string) $role->getKey(),
+            );
             app(SupportAuditLogger::class)->record($actor, 'staff.role.assigned', subject: $lockedTarget, metadata: ['result' => $roleName]);
         });
     }

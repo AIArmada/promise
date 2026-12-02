@@ -2,11 +2,10 @@
 
 namespace Database\Seeders;
 
-use AIArmada\Authz\Features\Authorization\Models\Permission;
-use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Contracts\Permission as PermissionContract;
 
 class StaffRolesAndPermissionsSeeder extends Seeder
 {
@@ -31,21 +30,26 @@ class StaffRolesAndPermissionsSeeder extends Seeder
             'security_admin' => ['staffAccess.viewAny', 'staffAccess.assign'],
         ];
 
-        foreach ($rolePermissions as $roleName => $permissionNames) {
-            $role = Role::findOrCreate($roleName, 'web');
-            $permissions = array_map(
-                static fn (string $permissionName): PermissionContract => Permission::findOrCreate($permissionName, 'web'),
-                $permissionNames,
-            );
+        $roles = app(RoleAdministrationApi::class);
+        $roleIds = [];
 
-            $role->syncPermissions($permissions);
+        foreach ($rolePermissions as $roleName => $permissionNames) {
+            $roleIds[$roleName] = $roles->ensureRole($roleName, 'web', null, $permissionNames, prune: true)->id;
         }
 
         if (app()->environment('local', 'testing')) {
             $user = User::query()->where('email', 'test@example.com')->first();
 
             if ($user !== null) {
-                $user->syncRoles(['support_lead', 'security_admin']);
+                $roles->syncUserRoles(
+                    new RecordReference($user->getMorphClass(), (string) $user->getKey()),
+                    [$roleIds['support_lead'], $roleIds['security_admin']],
+                    'web',
+                    false,
+                    'all',
+                    null,
+                    false,
+                );
             }
         }
     }

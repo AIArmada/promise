@@ -93,13 +93,13 @@ test('authz impersonation endpoints and role resources are not exposed', functio
     }
 });
 
-test('the Laravel session guard signs remember cookies with the application key', function () {
+test('the web session guard signs remember cookies with the application key', function () {
     $guard = Auth::guard('web');
 
     expect($guard)->toBeInstanceOf(SessionGuard::class);
 
     if (! $guard instanceof SessionGuard) {
-        throw new RuntimeException('The web guard is not the Laravel session guard.');
+        throw new RuntimeException('The web guard is not a session guard.');
     }
 
     expect($guard->hashPasswordForCookie('password-hash-for-test'))

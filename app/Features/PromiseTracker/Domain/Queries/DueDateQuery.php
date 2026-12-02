@@ -4,10 +4,11 @@ namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\ReminderStatus;
+use App\Features\PromiseTracker\Models\Instalment;
+use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\Record;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 final class DueDateQuery
@@ -63,7 +64,7 @@ final class DueDateQuery
         return $this->overdue(Record::query()->whereKey($record->getKey()))->exists();
     }
 
-    /** @param Builder<Model> $obligations */
+    /** @param Builder<Obligation> $obligations */
     private function applyOverdueDefinition(Builder $obligations): void
     {
         $obligations
@@ -82,8 +83,8 @@ final class DueDateQuery
     }
 
     /**
-     * @param  Builder<Model>  $obligations
-     * @param  Closure(Builder<Model>): void  $dateFilter
+     * @param  Builder<Obligation>  $obligations
+     * @param  Closure(Builder<Instalment>): void  $dateFilter
      */
     private function whereNextUnpaidInstalment(Builder $obligations, Closure $dateFilter): void
     {
