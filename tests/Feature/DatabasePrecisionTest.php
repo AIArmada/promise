@@ -71,3 +71,18 @@ test('canonical Authz schema preserves cascading permission pivot foreign keys',
         }
     }
 });
+
+test('canonical schema contains the performance indexes', function () {
+    $indexes = [
+        'records_profile_id_is_archived_created_at_id_index',
+        'obligations_record_id_status_due_on_index',
+        'reminders_status_effective_date_index',
+        'notifications_notifiable_type_notifiable_id_created_at_index',
+        'notifications_notifiable_type_notifiable_id_read_at_index',
+        'repayment_plans_one_active_per_period',
+    ];
+    $installed = DB::table('pg_indexes')->whereRaw('schemaname = current_schema()')->whereIn('indexname', $indexes)->pluck('indexdef', 'indexname');
+    expect($installed)->toHaveCount(6)
+        ->and($installed->get('reminders_status_effective_date_index'))->toContain('COALESCE(snoozed_until, remind_on)')
+        ->and($installed->get('repayment_plans_one_active_per_period'))->toContain('CREATE UNIQUE INDEX', 'budget_period_id', 'WHERE', 'active');
+});

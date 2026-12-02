@@ -5,6 +5,7 @@ namespace App\Features\PromiseTracker\Domain\Queries;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final class RecordVisibilityQuery
 {
@@ -37,6 +38,16 @@ final class RecordVisibilityQuery
      */
     public function withinIds(Builder $records, array $recordIds): Builder
     {
+        if ($recordIds === []) {
+            return $records->whereRaw('1 = 0');
+        }
+
+        foreach ($recordIds as $recordId) {
+            if (! Str::isUuid($recordId)) {
+                return $records->whereRaw('1 = 0');
+            }
+        }
+
         return $records->whereRaw('records.id = ANY(CAST(? AS uuid[]))', ['{'.implode(',', $recordIds).'}']);
     }
 }
