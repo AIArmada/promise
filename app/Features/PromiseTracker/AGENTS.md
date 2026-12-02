@@ -37,9 +37,8 @@ If overriding FeatureServiceProvider::boot(), call parent::boot().
 
 Framework-managed tables (`sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`,
 `failed_jobs`, `password_reset_tokens`, `passkeys`) are intentionally not owned here.
-Spatie/Authz package tables are vendor-managed except `model_has_roles`, which the
-staff-role actions own and the write rule tracks. `model_has_permissions` is tracked
-by the rule but has no application writer yet.
+Spatie/Authz package tables are vendor-managed: staff role changes go through the
+package `RoleAdministrationApi`, so `model_has_roles` has no application writer.
 
 ## Verification
 

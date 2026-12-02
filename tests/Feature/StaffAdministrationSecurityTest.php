@@ -1,7 +1,6 @@
 <?php
 
-use AIArmada\Authz\Guard\SessionGuard as AuthzSessionGuard;
-use AIArmada\Authz\Models\Role;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\PromiseTracker\Actions\Staff\AssignStaffRole;
 use App\Features\PromiseTracker\Actions\Staff\RevokeStaffRole;
 use App\Features\PromiseTracker\Models\SupportAuditEntry;
@@ -9,6 +8,7 @@ use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\SupportAuditLogger;
 use Database\Seeders\StaffRolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -93,13 +93,13 @@ test('authz impersonation endpoints and role resources are not exposed', functio
     }
 });
 
-test('the Authz session guard signs remember cookies with the application key', function () {
+test('the web session guard signs remember cookies with the application key', function () {
     $guard = Auth::guard('web');
 
-    expect($guard)->toBeInstanceOf(AuthzSessionGuard::class);
+    expect($guard)->toBeInstanceOf(SessionGuard::class);
 
-    if (! $guard instanceof AuthzSessionGuard) {
-        throw new RuntimeException('The web guard is not the Authz session guard.');
+    if (! $guard instanceof SessionGuard) {
+        throw new RuntimeException('The web guard is not a session guard.');
     }
 
     expect($guard->hashPasswordForCookie('password-hash-for-test'))

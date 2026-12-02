@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Authz\Models\Role;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\PromiseTracker\Actions\Staff\ApproveSupportAccess;
 use App\Features\PromiseTracker\Actions\Staff\CloseSupportCase;
 use App\Features\PromiseTracker\Actions\Staff\OpenSupportCase;
