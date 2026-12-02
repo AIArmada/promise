@@ -78,6 +78,7 @@ class CsvImportFormatsTest extends TestCase
 
         $this->assertDatabaseCount('import_batches', 0);
     }
+
     public function test_matching_loads_candidate_balances_once_for_multiple_rows(): void
     {
         $user = User::factory()->create();
