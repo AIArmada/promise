@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bd873c1b62aec86a92ae9f369e730999",
+    "content-hash": "71473e793ed1886bd814848fc539d323",
     "packages": [
         {
             "name": "aiarmada/authz",
@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/authz.git",
-                "reference": "278b31091c27a670dc91f2ca25074435ca581a9b"
+                "reference": "e391f392095c762e41b8c1e6036a93fdfa18f7b6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/authz/zipball/278b31091c27a670dc91f2ca25074435ca581a9b",
-                "reference": "278b31091c27a670dc91f2ca25074435ca581a9b",
+                "url": "https://api.github.com/repos/AIArmada/authz/zipball/e391f392095c762e41b8c1e6036a93fdfa18f7b6",
+                "reference": "e391f392095c762e41b8c1e6036a93fdfa18f7b6",
                 "shasum": ""
             },
             "require": {
@@ -58,8 +58,8 @@
                 "issues": "https://github.com/AIArmada/authz/issues",
                 "source": "https://github.com/AIArmada/authz/tree/main"
             },
-            "time": "2026-12-02T04:15:26+00:00",
-            "published-time": "2026-12-02T04:15:31+00:00"
+            "time": "2026-12-02T22:49:36+00:00",
+            "published-time": "2026-12-02T22:49:41+00:00"
         },
         {
             "name": "aiarmada/commerce-support",
@@ -67,12 +67,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/commerce-support.git",
-                "reference": "86fc8881647fc1ddf4ec0a7f93573b4c6dc4ab9d"
+                "reference": "9f3b62ba89efb56e258e87f02073843740e15ad9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/commerce-support/zipball/86fc8881647fc1ddf4ec0a7f93573b4c6dc4ab9d",
-                "reference": "86fc8881647fc1ddf4ec0a7f93573b4c6dc4ab9d",
+                "url": "https://api.github.com/repos/AIArmada/commerce-support/zipball/9f3b62ba89efb56e258e87f02073843740e15ad9",
+                "reference": "9f3b62ba89efb56e258e87f02073843740e15ad9",
                 "shasum": ""
             },
             "require": {
@@ -134,8 +134,8 @@
                 "issues": "https://github.com/aiarmada/commerce/issues",
                 "source": "https://github.com/aiarmada/commerce"
             },
-            "time": "2026-12-01T05:00:47+00:00",
-            "published-time": "2026-12-01T05:01:03+00:00"
+            "time": "2026-12-02T22:50:05+00:00",
+            "published-time": "2026-12-02T22:50:21+00:00"
         },
         {
             "name": "aiarmada/filament-authz",
@@ -143,12 +143,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/filament-authz.git",
-                "reference": "b0571d8f52fdd15ec0d70de80f09e9090875f8c5"
+                "reference": "055131491644026d472e9f053bf4c9b02ac58b0e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/filament-authz/zipball/b0571d8f52fdd15ec0d70de80f09e9090875f8c5",
-                "reference": "b0571d8f52fdd15ec0d70de80f09e9090875f8c5",
+                "url": "https://api.github.com/repos/AIArmada/filament-authz/zipball/055131491644026d472e9f053bf4c9b02ac58b0e",
+                "reference": "055131491644026d472e9f053bf4c9b02ac58b0e",
                 "shasum": ""
             },
             "require": {
@@ -189,8 +189,8 @@
                 "issues": "https://github.com/AIArmada/filament-authz/issues",
                 "source": "https://github.com/AIArmada/filament-authz/tree/main"
             },
-            "time": "2026-12-01T05:04:48+00:00",
-            "published-time": "2026-12-01T05:04:53+00:00"
+            "time": "2026-12-02T22:54:08+00:00",
+            "published-time": "2026-12-02T22:54:13+00:00"
         },
         {
             "name": "akaunting/laravel-money",
@@ -16757,7 +16757,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.4"
+        "php": "^8.5"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

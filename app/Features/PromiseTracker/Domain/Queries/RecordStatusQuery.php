@@ -9,9 +9,13 @@ final class RecordStatusQuery
 {
     public function forRecord(Record $record): ObligationStatus
     {
-        $statuses = $record->obligations()
-            ->pluck('status')
-            ->map(static fn (mixed $status): ObligationStatus => $status instanceof ObligationStatus ? $status : ObligationStatus::from((string) $status));
+        return $this->fromStatuses($record->obligations()->pluck('status'));
+    }
+
+    /** @param iterable<ObligationStatus|string> $values */
+    public function fromStatuses(iterable $values): ObligationStatus
+    {
+        $statuses = collect($values)->map(static fn (mixed $status): ObligationStatus => $status instanceof ObligationStatus ? $status : ObligationStatus::from((string) $status));
 
         if ($statuses->isNotEmpty() && $statuses->every(
             static fn (ObligationStatus $status): bool => $status === ObligationStatus::Settled,

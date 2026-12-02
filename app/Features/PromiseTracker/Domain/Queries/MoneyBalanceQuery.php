@@ -6,6 +6,7 @@ use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -36,23 +37,63 @@ final class MoneyBalanceQuery
     /** @return array<string, int> */
     public function forObligation(Obligation $obligation): array
     {
-        return DB::table('money_movements')
-            ->join('obligations', 'obligations.id', '=', 'money_movements.obligation_id')
-            ->where('money_movements.obligation_id', $obligation->getKey())
-            ->where('money_movements.status', MovementStatus::Confirmed->value)
-            ->selectRaw('money_movements.currency, '.self::BALANCE_EXPRESSION.' AS balance')
-            ->groupBy('money_movements.currency')
-            ->pluck('balance', 'currency')
-            ->map(fn (mixed $balance): int => (int) $balance)
-            ->all();
+        return $this->forObligations([(string) $obligation->getKey()])[(string) $obligation->getKey()] ?? [];
+    }
+
+    /**
+     * @param  list<string>  $obligationIds
+     * @return array<string, array<string, int>>
+     */
+    public function forObligations(array $obligationIds): array
+    {
+        $balances = array_fill_keys($obligationIds, []);
+
+        foreach (array_chunk(array_keys($balances), 1000) as $ids) {
+            $rows = DB::table('money_movements')
+                ->join('obligations', 'obligations.id', '=', 'money_movements.obligation_id')
+                ->whereIn('money_movements.obligation_id', $ids)
+                ->where('money_movements.status', MovementStatus::Confirmed->value)
+                ->selectRaw('money_movements.obligation_id, money_movements.currency, '.self::BALANCE_EXPRESSION.' AS balance')
+                ->groupBy('money_movements.obligation_id', 'money_movements.currency')
+                ->get();
+
+            foreach ($rows as $row) {
+                $balances[(string) $row->obligation_id][(string) $row->currency] = (int) $row->balance;
+            }
+        }
+
+        return $balances;
     }
 
     /** @return Collection<int, \stdClass> */
     public function forProfile(FinancialProfile $profile, User $viewer): Collection
     {
+        return $this->profileBalances($profile, $viewer)->get();
+    }
+
+    /**
+     * @param  list<string>|null  $recordIds
+     * @return Collection<int, \stdClass>
+     */
+    public function totalsForProfile(FinancialProfile $profile, User $viewer, ?array $recordIds = null): Collection
+    {
+        return DB::query()
+            ->fromSub($this->profileBalances($profile, $viewer, $recordIds), 'balances')
+            ->where('balance', '!=', 0)
+            ->selectRaw("currency, CASE WHEN (direction = 'payable' AND balance > 0) OR (direction = 'receivable' AND balance < 0) THEN 'to_pay' ELSE 'to_receive' END AS bucket, SUM(ABS(balance)) AS total")
+            ->groupBy('currency', 'bucket')
+            ->get();
+    }
+
+    /** @param list<string>|null $recordIds */
+    private function profileBalances(FinancialProfile $profile, User $viewer, ?array $recordIds = null): Builder
+    {
         $visibleRecordIds = $this->recordVisibilityQuery
             ->forUser($profile->records()->getQuery(), $viewer)
             ->select('records.id');
+        if ($recordIds !== null) {
+            $this->recordVisibilityQuery->withinIds($visibleRecordIds, $recordIds);
+        }
 
         return DB::table('money_movements')
             ->join('obligations', 'obligations.id', '=', 'money_movements.obligation_id')
@@ -64,7 +105,6 @@ final class MoneyBalanceQuery
             ->selectRaw(
                 'obligations.id, obligations.direction, money_movements.currency, '.self::BALANCE_EXPRESSION.' AS balance',
             )
-            ->groupBy('obligations.id', 'obligations.direction', 'money_movements.currency')
-            ->get();
+            ->groupBy('obligations.id', 'obligations.direction', 'money_movements.currency');
     }
 }

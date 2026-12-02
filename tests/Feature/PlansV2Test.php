@@ -8,7 +8,9 @@ use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
+use App\Features\PromiseTracker\Domain\Enums\PlanStatus;
 use App\Features\PromiseTracker\Domain\Enums\PlanStrategy;
+use App\Features\PromiseTracker\Domain\Queries\PlanProgress;
 use App\Features\PromiseTracker\Domain\Queries\PromiseFreeProjection;
 use App\Features\PromiseTracker\Models\BudgetPeriod;
 use App\Features\PromiseTracker\Models\FinancialProfile;
@@ -16,7 +18,9 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 pest()->use(RefreshDatabase::class);
@@ -206,4 +210,79 @@ test('promise-free projection adds no charge while each obligation is inside its
 
     expect($projection['months_to_free'])->toBe(1)
         ->and($projection['total_estimated_charges_minor'])->toBe(0);
+});
+
+test('repayment plan aggregates caps and progress across obligations without per-obligation queries', function () {
+    $user = User::factory()->create();
+    [, $first] = planPromise($user, 'Partially paid', '100.00', today()->toDateString());
+    [, $second] = planPromise($user, 'No schedule', '50.00', today()->addDay()->toDateString());
+    [, $future] = planPromise($user, 'Future only', '20.00', today()->addDays(45)->toDateString());
+    $first->instalments()->createMany([
+        ['sequence' => 1, 'due_on' => today()->subDay(), 'amount_minor' => 3000, 'currency' => 'MYR', 'paid_minor' => 1000],
+        ['sequence' => 2, 'due_on' => today()->addDay(), 'amount_minor' => 1000, 'currency' => 'MYR', 'paid_minor' => 1000],
+        ['sequence' => 3, 'due_on' => today()->addDays(60), 'amount_minor' => 6000, 'currency' => 'MYR', 'paid_minor' => 0],
+    ]);
+    $future->instalments()->create([
+        'sequence' => 1, 'due_on' => today()->addDays(45), 'amount_minor' => 2000, 'currency' => 'MYR', 'paid_minor' => 0,
+    ]);
+    $period = planBudget($user, '200.00');
+    $plan = app(GeneratePlan::class)->handle($user, $period);
+    $allocations = $plan->allocations->keyBy('obligation_id');
+
+    expect($allocations->get($first->getKey())->planned_minor)->toBe(2000)
+        ->and($allocations->get($second->getKey())->planned_minor)->toBe(5000)
+        ->and($allocations->has($future->getKey()))->toBeFalse();
+
+    foreach ([$first, $second] as $obligation) {
+        $obligation->moneyMovements()->create([
+            'entry' => MoneyEntry::Payment,
+            'amount_minor' => 500,
+            'currency' => 'MYR',
+            'occurred_on' => today(),
+            'status' => MovementStatus::Confirmed,
+            'recorded_by' => $user->getKey(),
+        ]);
+        $obligation->moneyMovements()->create([
+            'entry' => MoneyEntry::Payment,
+            'amount_minor' => 700,
+            'currency' => 'MYR',
+            'occurred_on' => today()->addDays(45),
+            'status' => MovementStatus::Confirmed,
+            'recorded_by' => $user->getKey(),
+        ]);
+    }
+
+    $plan->load('budgetPeriod', 'allocations.obligation');
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $progress = app(PlanProgress::class)->forPlan($plan);
+
+        expect($progress[$allocations->get($first->getKey())->getKey()])->toBe(['planned_minor' => 2000, 'paid_minor' => 500])
+            ->and($progress[$allocations->get($second->getKey())->getKey()])->toBe(['planned_minor' => 5000, 'paid_minor' => 500])
+            ->and(DB::getQueryLog())->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+});
+
+test('regenerating a repayment plan leaves exactly one active plan per budget period', function () {
+    $user = User::factory()->create();
+    $period = planBudget($user, '100.00');
+    planPromise($user, 'Repayment', '75.00', today()->toDateString());
+    $generator = app(GeneratePlan::class);
+    $first = $generator->handle($user, $period);
+    $second = $generator->handle($user, $period, PlanStrategy::Snowball);
+
+    expect($first->fresh()->status)->toBe(PlanStatus::Superseded)
+        ->and($second->fresh()->status)->toBe(PlanStatus::Active)
+        ->and($period->repaymentPlans()->where('status', PlanStatus::Active->value)->count())->toBe(1);
+
+    expect(fn () => DB::transaction(fn () => $period->repaymentPlans()->create([
+        'status' => PlanStatus::Active,
+        'strategy' => PlanStrategy::DueDate,
+        'generated_at' => now(),
+    ])))->toThrow(QueryException::class);
+    expect($period->repaymentPlans()->count())->toBe(2);
 });

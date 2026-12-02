@@ -113,5 +113,10 @@
                 </div>
             @endforelse
         </div>
+        @if ($records->hasPages())
+            <div class="border-t border-zinc-200/80 px-5 py-4 dark:border-zinc-700/80">
+                {{ $records->links() }}
+            </div>
+        @endif
     </section>
 </div>

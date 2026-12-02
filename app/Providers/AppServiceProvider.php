@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use Carbon\CarbonImmutable;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
-use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -28,9 +27,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Migrator::withoutMigrations([
-            base_path('vendor/aiarmada/authz/database/migrations/2000_02_01_000002_create_authz_permission_tables.php'),
-        ]);
         $this->configureDefaults();
     }
 

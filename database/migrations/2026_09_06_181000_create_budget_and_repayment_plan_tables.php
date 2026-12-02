@@ -34,6 +34,7 @@ return new class extends Migration
             $table->index(['budget_period_id', 'status']);
         });
         DB::statement("ALTER TABLE repayment_plans ADD CONSTRAINT repayment_plans_status_valid CHECK (status IN ('".implode("','", array_column(PlanStatus::cases(), 'value'))."'))");
+        DB::statement("CREATE UNIQUE INDEX repayment_plans_one_active_per_period ON repayment_plans (budget_period_id) WHERE status = '".PlanStatus::Active->value."'");
         DB::statement("ALTER TABLE repayment_plans ADD CONSTRAINT repayment_plans_strategy_valid CHECK (strategy IN ('".implode("','", array_column(PlanStrategy::cases(), 'value'))."'))");
 
         Schema::create('plan_allocations', function (Blueprint $table): void {

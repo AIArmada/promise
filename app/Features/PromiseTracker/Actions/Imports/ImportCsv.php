@@ -28,11 +28,10 @@ final class ImportCsv
             throw new AuthorizationException;
         }
 
-        $contents = file_get_contents($data->file->getRealPath());
-        if ($contents === false) {
+        $hash = hash_file('sha256', $data->file->getRealPath());
+        if ($hash === false) {
             throw ValidationException::withMessages(['file' => 'The CSV could not be read.']);
         }
-        $hash = hash('sha256', $contents);
         $existing = ImportBatch::query()->where('profile_id', $profile->getKey())->where('source_hash', $hash)->first();
         if ($existing !== null) {
             return $existing->load('rows');
@@ -41,7 +40,7 @@ final class ImportCsv
         if ($handle === false) {
             throw ValidationException::withMessages(['file' => 'The CSV could not be opened.']);
         }
-        $header = fgetcsv($handle);
+        $header = fgetcsv($handle, escape: '');
         $required = ['occurred_on', 'currency', 'description'];
         $hasMinorAmount = is_array($header) && in_array('amount_minor', $header, true);
         $hasMajorAmount = is_array($header) && in_array('amount', $header, true);
@@ -51,12 +50,21 @@ final class ImportCsv
         }
         $positions = array_flip($header);
 
-        return DB::transaction(function () use ($user, $profile, $hash, $data, $handle, $positions, $hasMinorAmount): ImportBatch {
-            $batch = ImportBatch::query()->create(['profile_id' => $profile->getKey(), 'source_hash' => $hash, 'filename' => $data->file->getClientOriginalName(), 'row_count' => 0]);
-            $count = 0;
-            $rowNumber = 1;
-            try {
-                while (($row = fgetcsv($handle)) !== false) {
+        try {
+            return DB::transaction(function () use ($user, $profile, $hash, $data, $handle, $positions, $hasMinorAmount): ImportBatch {
+                FinancialProfile::query()->whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
+                if (! $this->profileAccess->can($user, $profile, [MemberRole::Owner, MemberRole::Editor])) {
+                    throw new AuthorizationException;
+                }
+                $existing = ImportBatch::query()->where('profile_id', $profile->getKey())->where('source_hash', $hash)->first();
+                if ($existing !== null) {
+                    return $existing->load('rows');
+                }
+
+                $batch = ImportBatch::query()->create(['profile_id' => $profile->getKey(), 'source_hash' => $hash, 'filename' => $data->file->getClientOriginalName(), 'row_count' => 0]);
+                $count = 0;
+                $rowNumber = 1;
+                while (($row = fgetcsv($handle, escape: '')) !== false) {
                     $rowNumber++;
                     if ($row === [null] || count(array_filter($row, static fn (mixed $value): bool => $value !== null && StringNormalizer::trimmed((string) $value) !== '')) === 0) {
                         continue;
@@ -81,22 +89,22 @@ final class ImportCsv
                             throw ValidationException::withMessages(['file' => __('promises.csv_row_amount_invalid', ['row' => $rowNumber])]);
                         }
                     }
-                    $importRow = $batch->rows()->create([
+                    $batch->rows()->create([
                         'occurred_on' => $this->parseDate((string) ($row[$positions['occurred_on']] ?? ''), $rowNumber),
                         'amount_minor' => $amount,
                         'currency' => $currency,
                         'description' => StringNormalizer::optionalTrimmed($row[$positions['description']] ?? null),
                     ]);
-                    $this->importMatcher->suggest($importRow, $user);
                     $count++;
                 }
-            } finally {
-                fclose($handle);
-            }
-            $batch->forceFill(['row_count' => $count])->save();
+                $this->importMatcher->suggestForBatch($batch, $user);
+                $batch->forceFill(['row_count' => $count])->save();
 
-            return $batch->load('rows');
-        });
+                return $batch->load('rows');
+            });
+        } finally {
+            fclose($handle);
+        }
     }
 
     private function parseDate(string $value, int $rowNumber): string

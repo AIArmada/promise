@@ -28,13 +28,19 @@ final class ConvertedView
 
         /** @var array{target_currency: string, to_pay: array<string, array{amount_minor: int, rate: string, rated_on: string, stale: bool}>, to_receive: array<string, array{amount_minor: int, rate: string, rated_on: string, stale: bool}>} $converted */
         $converted = ['target_currency' => $target, 'to_pay' => [], 'to_receive' => []];
+        /** @var array<string, ExchangeRate|null> $rates */
+        $rates = [];
         foreach ($this->moneyBalanceQuery->forProfile($profile, $viewer) as $row) {
             $balance = (int) $row->balance;
             if ($balance === 0) {
                 continue;
             }
             $bucket = Direction::from((string) $row->direction)->bucketForBalance($balance);
-            $rate = $this->rate($profile, (string) $row->currency, $target, $rateId);
+            $sourceCurrency = StringNormalizer::uppercase((string) $row->currency);
+            if (! array_key_exists($sourceCurrency, $rates)) {
+                $rates[$sourceCurrency] = $this->rate($profile, $sourceCurrency, $target, $rateId);
+            }
+            $rate = $rates[$sourceCurrency];
             if ($rate === null && StringNormalizer::uppercase((string) $row->currency) !== $target) {
                 throw ValidationException::withMessages(['rate' => "No saved rate exists for {$row->currency} to {$target}."]);
             }

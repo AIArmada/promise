@@ -35,10 +35,16 @@ final class OutstandingBalance
      */
     public function forObligations(Collection $obligations): array
     {
-        $balances = [];
+        $keys = $obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->unique()->values()->all();
+        $missing = array_values(array_filter($keys, fn (string $key): bool => ! array_key_exists($key, $this->cache)));
 
-        foreach ($obligations as $obligation) {
-            $balances[$obligation->getKey()] = $this->forObligation($obligation);
+        foreach ($this->moneyBalanceQuery->forObligations($missing) as $key => $balance) {
+            $this->cache[$key] = $balance;
+        }
+
+        $balances = [];
+        foreach ($keys as $key) {
+            $balances[$key] = $this->cache[$key];
         }
 
         return $balances;

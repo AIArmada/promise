@@ -4,9 +4,10 @@ namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
+use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\QuantityReturn;
 use App\Features\PromiseTracker\Models\Record;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -69,22 +70,16 @@ final class PromiseShowData
     public function evidenceParent(Record $record, ?string $movementId, ?string $returnId): Model
     {
         if ($movementId !== null) {
-            return $record->obligations()
-                ->whereHas('moneyMovements', fn (Builder $query): Builder => $query->whereKey($movementId))
-                ->with('moneyMovements')
-                ->get()
-                ->flatMap(static fn (Obligation $obligation): EloquentCollection => $obligation->moneyMovements)
-                ->where('id', $movementId)
+            return MoneyMovement::query()
+                ->whereKey($movementId)
+                ->whereIn('obligation_id', $record->obligations()->select('obligations.id'))
                 ->firstOrFail();
         }
 
         if ($returnId !== null) {
-            return $record->obligations()
-                ->whereHas('quantityReturns', fn (Builder $query): Builder => $query->whereKey($returnId))
-                ->with('quantityReturns')
-                ->get()
-                ->flatMap(static fn (Obligation $obligation): EloquentCollection => $obligation->quantityReturns)
-                ->where('id', $returnId)
+            return QuantityReturn::query()
+                ->whereKey($returnId)
+                ->whereIn('obligation_id', $record->obligations()->select('obligations.id'))
                 ->firstOrFail();
         }
 

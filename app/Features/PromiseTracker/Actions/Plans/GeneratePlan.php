@@ -11,14 +11,14 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\BudgetPeriod;
+use App\Features\PromiseTracker\Models\Instalment;
 use App\Features\PromiseTracker\Models\Obligation;
-use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RepaymentPlan;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use App\Features\PromiseTracker\Services\ProfileAccess;
+use Brick\Math\BigDecimal;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
 final class GeneratePlan
@@ -38,6 +38,12 @@ final class GeneratePlan
         }
 
         return DB::transaction(function () use ($user, $period, $strategy): RepaymentPlan {
+            $period = BudgetPeriod::query()->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
+            $period->load('profile');
+            if (! $this->profileAccess->can($user, $period->profile, [MemberRole::Owner, MemberRole::Editor])) {
+                throw new AuthorizationException;
+            }
+
             $period->repaymentPlans()->where('status', PlanStatus::Active->value)->update(['status' => PlanStatus::Superseded]);
             $plan = $period->repaymentPlans()->create([
                 'status' => PlanStatus::Active,
@@ -45,28 +51,36 @@ final class GeneratePlan
                 'generated_at' => now(),
             ]);
             $capacity = $period->capacity();
-            $obligations = $this->recordVisibilityQuery->forUser($period->profile->records()->getQuery(), $user)
+            $visibleRecords = $this->recordVisibilityQuery->forUser($period->profile->records()->getQuery(), $user)
                 ->where('is_archived', false)
-                ->with(['obligations.moneySubject', 'obligations.chargeTerms'])
-                ->get()
-                ->flatMap(static fn (Record $record): EloquentCollection => $record->obligations)
-                ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money && $obligation->status === ObligationStatus::Open && $obligation->direction === Direction::Payable)
-                ->map(function (Obligation $obligation) use ($period): array {
-                    $balance = $this->outstandingBalance->forObligation($obligation)[$period->currency] ?? 0;
+                ->select('records.id');
+            $candidates = Obligation::query()
+                ->whereIn('record_id', $visibleRecords)
+                ->where('subject_type', SubjectType::Money->value)
+                ->where('status', ObligationStatus::Open->value)
+                ->where('direction', Direction::Payable->value)
+                ->with('chargeTerms')
+                ->get();
+            $balances = $this->outstandingBalance->forObligations($candidates);
+            $caps = $this->periodCaps(array_values($candidates->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all()), $period);
+            $obligations = $candidates
+                ->map(function (Obligation $obligation) use ($period, $balances, $caps, $strategy): array {
+                    $balance = $balances[(string) $obligation->getKey()][$period->currency] ?? 0;
 
                     $balance = max(0, $balance);
 
                     return [
                         'obligation' => $obligation,
                         'balance' => $balance,
-                        'cap' => $this->periodCap($obligation, $period, $balance),
+                        'cap' => min($balance, $caps[(string) $obligation->getKey()] ?? $balance),
+                        'annual_rate' => BigDecimal::of($strategy === PlanStrategy::Avalanche ? $this->annualRate($obligation) : '0'),
                     ];
                 })
                 ->filter(static fn (array $item): bool => $item['balance'] > 0 && $item['cap'] > 0)
                 ->sort(function (array $left, array $right) use ($strategy): int {
                     $comparison = match ($strategy) {
                         PlanStrategy::Snowball => $left['balance'] <=> $right['balance'],
-                        PlanStrategy::Avalanche => $this->compareAnnualRates($right['obligation'], $left['obligation']),
+                        PlanStrategy::Avalanche => $right['annual_rate']->compareTo($left['annual_rate']),
                         PlanStrategy::DueDate => 0,
                     };
                     if ($comparison !== 0) {
@@ -99,31 +113,32 @@ final class GeneratePlan
         });
     }
 
-    private function periodCap(Obligation $obligation, BudgetPeriod $period, int $balance): int
+    /**
+     * @param  list<string>  $obligationIds
+     * @return array<string, int>
+     */
+    private function periodCaps(array $obligationIds, BudgetPeriod $period): array
     {
-        $instalments = $obligation->instalments()->where('currency', $period->currency);
-        if (! $instalments->exists()) {
-            return $balance;
+        $caps = [];
+        $today = today()->toDateString();
+
+        foreach (array_chunk($obligationIds, 1000) as $ids) {
+            $rows = Instalment::query()
+                ->whereIn('obligation_id', $ids)
+                ->where('currency', $period->currency)
+                ->selectRaw('obligation_id, SUM(CASE WHEN paid_minor < amount_minor AND (due_on < ? OR (due_on BETWEEN ? AND ? AND due_on >= ?)) THEN amount_minor - paid_minor ELSE 0 END) AS period_cap', [
+                    $today, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $today,
+                ])
+                ->groupBy('obligation_id')
+                ->toBase()
+                ->get();
+
+            foreach ($rows as $row) {
+                $caps[(string) $row->obligation_id] = (int) $row->period_cap;
+            }
         }
 
-        $arrears = (int) $obligation->instalments()
-            ->where('currency', $period->currency)
-            ->whereDate('due_on', '<', today()->toDateString())
-            ->whereColumn('paid_minor', '<', 'amount_minor')
-            ->sum(DB::raw('amount_minor - paid_minor'));
-        $dueInPeriod = (int) $obligation->instalments()
-            ->where('currency', $period->currency)
-            ->whereBetween('due_on', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])
-            ->whereDate('due_on', '>=', today()->toDateString())
-            ->whereColumn('paid_minor', '<', 'amount_minor')
-            ->sum(DB::raw('amount_minor - paid_minor'));
-
-        return min($balance, $arrears + $dueInPeriod);
-    }
-
-    private function compareAnnualRates(Obligation $left, Obligation $right): int
-    {
-        return bccomp($this->annualRate($left), $this->annualRate($right), 12);
+        return $caps;
     }
 
     /** @return numeric-string */

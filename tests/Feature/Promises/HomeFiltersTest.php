@@ -10,9 +10,14 @@ use App\Features\PromiseTracker\Domain\Enums\RecordArchiveFilter;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Money\Money;
 use App\Features\PromiseTracker\Domain\Queries\DueDateQuery;
+use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
+use App\Features\PromiseTracker\Domain\Queries\ProfileTotals;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Index as PromisesIndex;
+use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 pest()->use(RefreshDatabase::class);
@@ -146,4 +151,132 @@ test('money promise rows render borrowed charges and paid breakdown amounts', fu
         ->assertSee(Money::display(10000, 'MYR'))
         ->assertSee(Money::display(1000, 'MYR'))
         ->assertSee(Money::display(2000, 'MYR'));
+});
+
+test('outstanding balances batch confirmed movements and cache empty obligations', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $first = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'First',
+        'direction' => Direction::Payable->value,
+        'amount' => '100.00',
+    ], 'MYR'))->obligations->firstOrFail();
+    $second = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Second',
+        'direction' => Direction::Receivable->value,
+        'amount' => '25.00',
+    ], 'MYR'))->obligations->firstOrFail();
+    $empty = Obligation::factory()->create(['record_id' => $first->record_id]);
+    $first->moneyMovements()->create([
+        'entry' => MoneyEntry::Payment,
+        'amount_minor' => 2000,
+        'currency' => 'MYR',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Confirmed,
+        'recorded_by' => $user->getKey(),
+    ]);
+    $first->moneyMovements()->create([
+        'entry' => MoneyEntry::Payment,
+        'amount_minor' => 3000,
+        'currency' => 'MYR',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Proposed,
+        'recorded_by' => $user->getKey(),
+    ]);
+
+    $balances = app(OutstandingBalance::class);
+    $balances->forget($first);
+    $balances->forget($second);
+    $balances->forget($empty);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        expect($balances->forObligations(collect([$first, $second, $empty, $first])))->toBe([
+            $first->getKey() => ['MYR' => 8000],
+            $second->getKey() => ['MYR' => 2500],
+            $empty->getKey() => [],
+        ])->and(DB::getQueryLog())->toHaveCount(1);
+
+        expect($balances->forObligation($empty))->toBe([])
+            ->and($balances->forObligation($first))->toBe(['MYR' => 8000])
+            ->and(DB::getQueryLog())->toHaveCount(1);
+
+        $balances->forget($first);
+        expect($balances->forObligations(collect([$second, $first])))->toBe([
+            $second->getKey() => ['MYR' => 2500],
+            $first->getKey() => ['MYR' => 8000],
+        ])->and(DB::getQueryLog())->toHaveCount(2);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+});
+
+test('promise pagination keeps overdue records first and searches the entire profile', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $old = Record::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'title' => 'Overdue oldest',
+        'created_at' => now()->subMonth(),
+    ]);
+    $old->obligations()->create([
+        'title' => 'Overdue',
+        'direction' => Direction::Payable,
+        'status' => ObligationStatus::Open,
+        'subject_type' => SubjectType::Commitment,
+        'due_on' => today()->subDay(),
+    ]);
+    Record::factory()->count(30)->create([
+        'profile_id' => $profile->getKey(),
+        'title' => 'Regular record',
+    ]);
+    $other = User::factory()->create();
+    Record::factory()->create([
+        'profile_id' => $other->financialProfiles()->firstOrFail()->getKey(),
+        'title' => 'Overdue other profile',
+    ]);
+
+    $component = Livewire::actingAs($user)->test(PromisesIndex::class, ['profile' => $profile]);
+    $component->assertSee('Overdue oldest')
+        ->assertDontSee('Overdue other profile')
+        ->call('setPage', 2)
+        ->assertDontSee('Overdue oldest')
+        ->set('search', 'Overdue')
+        ->assertSee('Overdue oldest')
+        ->assertDontSee('Regular record')
+        ->assertDontSee('Overdue other profile');
+});
+
+test('profile totals aggregate each obligation before classifying reversed balances', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Payable',
+        'direction' => Direction::Payable->value,
+        'amount' => '100.00',
+    ], 'MYR'))->obligations->firstOrFail();
+    $reversed = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Reversed payable',
+        'direction' => Direction::Payable->value,
+        'amount' => '25.00',
+    ], 'MYR'))->obligations->firstOrFail();
+    $reversed->moneyMovements()->create([
+        'entry' => MoneyEntry::Payment,
+        'amount_minor' => 3000,
+        'currency' => 'MYR',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Confirmed,
+        'recorded_by' => $user->getKey(),
+    ]);
+    $other = User::factory()->create();
+
+    expect(app(ProfileTotals::class)->forProfile($profile, $user))->toBe([
+        'to_pay' => ['MYR' => 10000],
+        'to_receive' => ['MYR' => 500],
+    ])->and(app(ProfileTotals::class)->forProfile($profile, $other))->toBe([
+        'to_pay' => [],
+        'to_receive' => [],
+    ]);
 });

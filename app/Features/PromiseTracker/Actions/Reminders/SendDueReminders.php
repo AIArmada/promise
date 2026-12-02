@@ -41,7 +41,6 @@ final class SendDueReminders
                     $query->where('timezone', $timezone);
                 })
                 ->whereHas('obligation', fn (Builder $query): Builder => $query->where('status', ObligationStatus::Open->value))
-                ->with(['obligation.record.profile.members'])
                 ->eachById(function (Reminder $reminder) use (&$count, $outstandingBalance): void {
                     DB::transaction(function () use ($reminder, &$count, $outstandingBalance): void {
                         $locked = Reminder::query()->whereKey($reminder->getKey())->lockForUpdate()->first();

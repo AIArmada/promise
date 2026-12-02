@@ -30,6 +30,18 @@ final class DueDateQuery
      * @param  Builder<Record>  $records
      * @return Builder<Record>
      */
+    public function withOverdue(Builder $records): Builder
+    {
+        return $records->withExists(['obligations as is_overdue' => function (Builder $obligations): void {
+            $obligations->where('records.is_archived', false);
+            $this->applyOverdueDefinition($obligations);
+        }]);
+    }
+
+    /**
+     * @param  Builder<Record>  $records
+     * @return Builder<Record>
+     */
     public function dueSoon(Builder $records): Builder
     {
         $from = today()->toDateString();
@@ -73,10 +85,10 @@ final class DueDateQuery
                 $query->where(function (Builder $withoutInstalments): void {
                     $withoutInstalments->whereDoesntHave('instalments')
                         ->whereNotNull('due_on')
-                        ->whereDate('due_on', '<', today()->toDateString());
+                        ->where('due_on', '<', today()->toDateString());
                 })->orWhere(function (Builder $withInstalments): void {
                     $this->whereNextUnpaidInstalment($withInstalments, static function (Builder $instalments): void {
-                        $instalments->whereDate('due_on', '<', today()->toDateString());
+                        $instalments->where('due_on', '<', today()->toDateString());
                     });
                 });
             });

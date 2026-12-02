@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
 use App\Features\PromiseTracker\Actions\Data\ImportCsvData;
 use App\Features\PromiseTracker\Actions\Imports\ImportCsv;
+use App\Features\PromiseTracker\Actions\Records\CreatePromise;
+use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -73,5 +77,46 @@ class CsvImportFormatsTest extends TestCase
         }
 
         $this->assertDatabaseCount('import_batches', 0);
+    }
+
+    public function test_matching_loads_candidate_balances_once_for_multiple_rows(): void
+    {
+        $user = User::factory()->create();
+        $profile = $user->financialProfiles()->firstOrFail();
+        $other = User::factory()->create();
+        $matching = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+            'partyName' => 'Matching invoice',
+            'purpose' => 'Matching invoice',
+            'direction' => Direction::Payable->value,
+            'amount' => '100.00',
+        ], 'MYR'))->obligations->firstOrFail();
+        app(CreatePromise::class)->handle($other, $other->financialProfiles()->firstOrFail(), CreatePromiseData::fromInput([
+            'partyName' => 'Other profile invoice',
+            'purpose' => 'Other profile invoice',
+            'direction' => Direction::Payable->value,
+            'amount' => '1000.00',
+        ], 'MYR'));
+        $file = UploadedFile::fake()->createWithContent('batch.csv', implode("\n", [
+            'occurred_on,currency,description,amount_minor',
+            '2026-10-17,MYR,Matching invoice,1000',
+            '2026-10-18,MYR,Matching invoice,2000',
+            '2026-10-19,MYR,Other profile invoice,20000',
+        ]));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $batch = app(ImportCsv::class)->handle($user, $profile, ImportCsvData::fromInput(['file' => $file]));
+            $queries = collect(DB::getQueryLog())->filter(static fn (array $query): bool => str_contains($query['query'], 'SUM(CASE') && str_contains($query['query'], 'money_movements'));
+            self::assertCount(1, $queries);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $rows = $batch->rows->keyBy('amount_minor');
+        self::assertSame($matching->getKey(), $rows->get(1000)->suggested_obligation_id);
+        self::assertSame($matching->getKey(), $rows->get(2000)->suggested_obligation_id);
+        self::assertNull($rows->get(20000)->suggested_obligation_id);
     }
 }

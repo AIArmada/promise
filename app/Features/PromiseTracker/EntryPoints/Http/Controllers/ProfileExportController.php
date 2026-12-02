@@ -70,12 +70,28 @@ class ProfileExportController extends Controller
             throw new RuntimeException('The ZIP export could not be opened.');
         }
 
+        $jsonPath = null;
+
         try {
-            if (! $archive->addFromString('export.json', $export->toJson($profile, $user))) {
+            $temporaryPath = tempnam(sys_get_temp_dir(), 'promise-export-json-');
+            if ($temporaryPath === false) {
+                throw new RuntimeException('A temporary JSON file could not be created.');
+            }
+            $jsonPath = $temporaryPath;
+            $stream = fopen($jsonPath, 'wb');
+            if ($stream === false) {
+                throw new RuntimeException('The temporary JSON file could not be opened.');
+            }
+            try {
+                $recordIds = $export->write($profile, $user, 'json', $stream);
+            } finally {
+                fclose($stream);
+            }
+            if (! $archive->addFile($jsonPath, 'export.json')) {
                 throw new RuntimeException('The export payload could not be added to the ZIP.');
             }
             $disk = Storage::disk('private');
-            foreach ($export->attachmentFiles($profile, $user) as $attachment) {
+            foreach ($export->attachmentFiles($profile, $user, $recordIds) as $attachment) {
                 if ($attachment->link_url !== null) {
                     continue;
                 }
@@ -98,6 +114,10 @@ class ProfileExportController extends Controller
             }
             @unlink($path);
             throw $exception;
+        } finally {
+            if ($jsonPath !== null) {
+                @unlink($jsonPath);
+            }
         }
 
         return response()->download($path, 'promise-profile.zip', [
@@ -117,17 +137,20 @@ class ProfileExportController extends Controller
         abort_unless(Storage::disk('private')->exists($path), 404);
         $recordIdsPath = GenerateProfileExport::recordIdsPath($profile->getKey(), $export);
         abort_unless(Storage::disk('private')->exists($recordIdsPath), 404);
+        $manifest = Storage::disk('private')->get($recordIdsPath);
+        abort_unless(is_string($manifest), 404);
         try {
-            $recordIds = json_decode(Storage::disk('private')->get($recordIdsPath), true, flags: JSON_THROW_ON_ERROR);
+            $recordIds = json_decode($manifest, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             abort(404);
         }
         abort_unless(is_array($recordIds) && array_is_list($recordIds), 404);
-        if ($recordIds !== []) {
-            abort_unless($recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
-                ->whereIn('records.id', $recordIds)
-                ->count() === count($recordIds), 404);
+        foreach ($recordIds as $recordId) {
+            abort_unless(is_string($recordId) && Str::isUuid($recordId), 404);
         }
+        abort_unless(count(array_unique($recordIds)) === count($recordIds), 404);
+        $visible = $recordVisibilityQuery->forUser($profile->records()->getQuery(), $user);
+        abort_unless($recordVisibilityQuery->withinIds($visible, $recordIds)->count() === count($recordIds), 404);
 
         return Storage::disk('private')->download($path, "promises.{$format}");
     }
