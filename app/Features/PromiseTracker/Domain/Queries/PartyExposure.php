@@ -45,6 +45,13 @@ final class PartyExposure
 
         $involvedObligations = $obligations->filter(fn (Obligation $obligation): bool => $this->isInvolved($party, $obligation))->values();
 
+        $moneyObligationIds = $involvedObligations
+            ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money)
+            ->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())
+            ->values()
+            ->all();
+        $balances = $this->moneyBalanceQuery->forObligations($moneyObligationIds);
+
         foreach ($involvedObligations as $obligation) {
             if ($obligation->subject_type !== SubjectType::Money) {
                 continue;
@@ -60,7 +67,7 @@ final class PartyExposure
             $shareAmounts = $shares->isEmpty()
                 ? [(string) $party->getKey() => 0]
                 : [];
-            foreach ($this->moneyBalanceQuery->forObligation($obligation) as $currency => $balance) {
+            foreach (($balances[(string) $obligation->getKey()] ?? []) as $currency => $balance) {
                 if ($balance === 0) {
                     continue;
                 }

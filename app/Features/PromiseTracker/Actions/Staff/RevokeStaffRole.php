@@ -2,7 +2,7 @@
 
 namespace App\Features\PromiseTracker\Actions\Staff;
 
-use AIArmada\Authz\Models\Role;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\SupportAuditLogger;
 use Illuminate\Support\Facades\DB;

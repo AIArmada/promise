@@ -62,19 +62,25 @@ final class Index extends Component
             ->get();
         $obligations = $records->flatMap(static fn (Record $record) => $record->obligations);
         $breakdowns = $balanceBreakdown->forObligations($obligations);
+        $moneyBalances = $outstandingBalance->forObligations(
+            $obligations->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money)->values(),
+        );
+        $overdueIds = $dueDateQuery->overdue(Record::query()->whereKey($records->modelKeys()))
+            ->pluck('records.id')
+            ->flip();
 
         $overdue = $records->mapWithKeys(fn (Record $record): array => [
-            $record->getKey() => $dueDateQuery->recordIsOverdue($record),
+            $record->getKey() => $overdueIds->has($record->getKey()),
         ]);
         $records = $records->sortByDesc(fn (Record $record): int => ($overdue[$record->getKey()] ?? false) ? 1 : 0)->values();
         $filterCounts = collect(RecordArchiveFilter::cases())->mapWithKeys(fn (RecordArchiveFilter $filter): array => [
             $filter->value => $this->recordsQuery($filter->value)->count(),
         ]);
 
-        $balances = $records->mapWithKeys(function (Record $record) use ($outstandingBalance, $breakdowns): array {
+        $balances = $records->mapWithKeys(function (Record $record) use ($moneyBalances, $breakdowns): array {
             $positions = [];
             foreach ($record->obligations->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money) as $obligation) {
-                foreach ($outstandingBalance->forObligation($obligation) as $currency => $balance) {
+                foreach (($moneyBalances[(string) $obligation->getKey()] ?? []) as $currency => $balance) {
                     $breakdown = $breakdowns[(string) $obligation->getKey()][$currency] ?? [
                         'principal_in' => 0,
                         'charges_in' => 0,
@@ -96,8 +102,8 @@ final class Index extends Component
             return [$record->getKey() => $positions];
         });
 
-        $statuses = $records->mapWithKeys(fn ($record): array => [
-            $record->getKey() => $recordStatus->forRecord($record),
+        $statuses = $records->mapWithKeys(fn (Record $record): array => [
+            $record->getKey() => $recordStatus->fromStatuses($record->obligations->pluck('status')),
         ]);
 
         $dueSoon = $dueDateQuery->dueSoon($recordVisibilityQuery->forUser($this->profile->records()->getQuery(), $user))

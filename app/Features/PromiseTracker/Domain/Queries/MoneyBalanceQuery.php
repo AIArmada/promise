@@ -36,15 +36,32 @@ final class MoneyBalanceQuery
     /** @return array<string, int> */
     public function forObligation(Obligation $obligation): array
     {
-        return DB::table('money_movements')
-            ->join('obligations', 'obligations.id', '=', 'money_movements.obligation_id')
-            ->where('money_movements.obligation_id', $obligation->getKey())
-            ->where('money_movements.status', MovementStatus::Confirmed->value)
-            ->selectRaw('money_movements.currency, '.self::BALANCE_EXPRESSION.' AS balance')
-            ->groupBy('money_movements.currency')
-            ->pluck('balance', 'currency')
-            ->map(fn (mixed $balance): int => (int) $balance)
-            ->all();
+        return $this->forObligations([(string) $obligation->getKey()])[(string) $obligation->getKey()] ?? [];
+    }
+
+    /**
+     * @param  list<string>  $obligationIds
+     * @return array<string, array<string, int>>
+     */
+    public function forObligations(array $obligationIds): array
+    {
+        $balances = array_fill_keys($obligationIds, []);
+
+        foreach (array_chunk(array_keys($balances), 1000) as $ids) {
+            $rows = DB::table('money_movements')
+                ->join('obligations', 'obligations.id', '=', 'money_movements.obligation_id')
+                ->whereIn('money_movements.obligation_id', $ids)
+                ->where('money_movements.status', MovementStatus::Confirmed->value)
+                ->selectRaw('money_movements.obligation_id, money_movements.currency, '.self::BALANCE_EXPRESSION.' AS balance')
+                ->groupBy('money_movements.obligation_id', 'money_movements.currency')
+                ->get();
+
+            foreach ($rows as $row) {
+                $balances[(string) $row->obligation_id][(string) $row->currency] = (int) $row->balance;
+            }
+        }
+
+        return $balances;
     }
 
     /** @return Collection<int, \stdClass> */

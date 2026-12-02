@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use AIArmada\Authz\Models\Permission;
-use AIArmada\Authz\Models\Role;
+use AIArmada\Authz\Features\Authorization\Models\Permission;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Contracts\Permission as PermissionContract;
