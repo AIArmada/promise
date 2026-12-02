@@ -73,10 +73,10 @@ final class DueDateQuery
                 $query->where(function (Builder $withoutInstalments): void {
                     $withoutInstalments->whereDoesntHave('instalments')
                         ->whereNotNull('due_on')
-                        ->whereDate('due_on', '<', today()->toDateString());
+                        ->where('due_on', '<', today()->toDateString());
                 })->orWhere(function (Builder $withInstalments): void {
                     $this->whereNextUnpaidInstalment($withInstalments, static function (Builder $instalments): void {
-                        $instalments->whereDate('due_on', '<', today()->toDateString());
+                        $instalments->where('due_on', '<', today()->toDateString());
                     });
                 });
             });

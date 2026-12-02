@@ -25,6 +25,8 @@ return new class extends Migration
         Schema::getConnection()->statement("ALTER TABLE reminders ADD CONSTRAINT reminders_channel_valid CHECK (channel IN ('".implode("','", array_column(ReminderChannel::cases(), 'value'))."'))");
         Schema::getConnection()->statement("ALTER TABLE reminders ADD CONSTRAINT reminders_status_valid CHECK (status IN ('".implode("','", array_column(ReminderStatus::cases(), 'value'))."'))");
 
+        Schema::getConnection()->statement('CREATE INDEX reminders_status_effective_date_index ON reminders (status, (COALESCE(snoozed_until, remind_on)))');
+
         Schema::create('notifications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('type');
@@ -33,7 +35,8 @@ return new class extends Migration
             $table->text('data');
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
-            $table->index(['notifiable_type', 'notifiable_id']);
+            $table->index(['notifiable_type', 'notifiable_id', 'created_at']);
+            $table->index(['notifiable_type', 'notifiable_id', 'read_at']);
         });
     }
 

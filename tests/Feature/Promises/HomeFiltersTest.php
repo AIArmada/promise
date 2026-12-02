@@ -13,6 +13,7 @@ use App\Features\PromiseTracker\Domain\Queries\DueDateQuery;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Index as PromisesIndex;
 use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -209,4 +210,40 @@ test('outstanding balances batch confirmed movements and cache empty obligations
         DB::disableQueryLog();
         DB::flushQueryLog();
     }
+});
+
+test('promise pagination keeps overdue records first and searches the entire profile', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $old = Record::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'title' => 'Overdue oldest',
+        'created_at' => now()->subMonth(),
+    ]);
+    $old->obligations()->create([
+        'title' => 'Overdue',
+        'direction' => Direction::Payable,
+        'status' => ObligationStatus::Open,
+        'subject_type' => SubjectType::Commitment,
+        'due_on' => today()->subDay(),
+    ]);
+    Record::factory()->count(30)->create([
+        'profile_id' => $profile->getKey(),
+        'title' => 'Regular record',
+    ]);
+    $other = User::factory()->create();
+    Record::factory()->create([
+        'profile_id' => $other->financialProfiles()->firstOrFail()->getKey(),
+        'title' => 'Overdue other profile',
+    ]);
+
+    $component = Livewire::actingAs($user)->test(PromisesIndex::class, ['profile' => $profile]);
+    $component->assertSee('Overdue oldest')
+        ->assertDontSee('Overdue other profile')
+        ->call('setPage', 2)
+        ->assertDontSee('Overdue oldest')
+        ->set('search', 'Overdue')
+        ->assertSee('Overdue oldest')
+        ->assertDontSee('Regular record')
+        ->assertDontSee('Overdue other profile');
 });
