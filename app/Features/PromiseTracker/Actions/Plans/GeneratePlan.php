@@ -13,13 +13,11 @@ use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\BudgetPeriod;
 use App\Features\PromiseTracker\Models\Instalment;
 use App\Features\PromiseTracker\Models\Obligation;
-use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RepaymentPlan;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use App\Features\PromiseTracker\Services\ProfileAccess;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
 final class GeneratePlan
@@ -39,6 +37,12 @@ final class GeneratePlan
         }
 
         return DB::transaction(function () use ($user, $period, $strategy): RepaymentPlan {
+            $period = BudgetPeriod::query()->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
+            $period->load('profile');
+            if (! $this->profileAccess->can($user, $period->profile, [MemberRole::Owner, MemberRole::Editor])) {
+                throw new AuthorizationException;
+            }
+
             $period->repaymentPlans()->where('status', PlanStatus::Active->value)->update(['status' => PlanStatus::Superseded]);
             $plan = $period->repaymentPlans()->create([
                 'status' => PlanStatus::Active,
@@ -46,17 +50,20 @@ final class GeneratePlan
                 'generated_at' => now(),
             ]);
             $capacity = $period->capacity();
-            $candidates = $this->recordVisibilityQuery->forUser($period->profile->records()->getQuery(), $user)
+            $visibleRecords = $this->recordVisibilityQuery->forUser($period->profile->records()->getQuery(), $user)
                 ->where('is_archived', false)
-                ->with(['obligations.moneySubject', 'obligations.chargeTerms'])
-                ->get()
-                ->flatMap(static fn (Record $record): EloquentCollection => $record->obligations)
-                ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money && $obligation->status === ObligationStatus::Open && $obligation->direction === Direction::Payable)
-                ->values();
+                ->select('records.id');
+            $candidates = Obligation::query()
+                ->whereIn('record_id', $visibleRecords)
+                ->where('subject_type', SubjectType::Money->value)
+                ->where('status', ObligationStatus::Open->value)
+                ->where('direction', Direction::Payable->value)
+                ->with('chargeTerms')
+                ->get();
             $balances = $this->outstandingBalance->forObligations($candidates);
             $caps = $this->periodCaps($candidates->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all(), $period);
             $obligations = $candidates
-                ->map(function (Obligation $obligation) use ($period, $balances, $caps): array {
+                ->map(function (Obligation $obligation) use ($period, $balances, $caps, $strategy): array {
                     $balance = $balances[(string) $obligation->getKey()][$period->currency] ?? 0;
 
                     $balance = max(0, $balance);
@@ -65,13 +72,14 @@ final class GeneratePlan
                         'obligation' => $obligation,
                         'balance' => $balance,
                         'cap' => min($balance, $caps[(string) $obligation->getKey()] ?? $balance),
+                        'annual_rate' => $strategy === PlanStrategy::Avalanche ? $this->annualRate($obligation) : '0',
                     ];
                 })
                 ->filter(static fn (array $item): bool => $item['balance'] > 0 && $item['cap'] > 0)
                 ->sort(function (array $left, array $right) use ($strategy): int {
                     $comparison = match ($strategy) {
                         PlanStrategy::Snowball => $left['balance'] <=> $right['balance'],
-                        PlanStrategy::Avalanche => $this->compareAnnualRates($right['obligation'], $left['obligation']),
+                        PlanStrategy::Avalanche => bccomp($right['annual_rate'], $left['annual_rate'], 12),
                         PlanStrategy::DueDate => 0,
                     };
                     if ($comparison !== 0) {
@@ -130,11 +138,6 @@ final class GeneratePlan
         }
 
         return $caps;
-    }
-
-    private function compareAnnualRates(Obligation $left, Obligation $right): int
-    {
-        return bccomp($this->annualRate($left), $this->annualRate($right), 12);
     }
 
     /** @return numeric-string */

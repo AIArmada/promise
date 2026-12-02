@@ -36,7 +36,24 @@ final class PartyExposure
      */
     public function forParties(Collection $parties, User $viewer): array
     {
-        $partyIds = $parties->map(static fn (Party $party): string => (string) $party->getKey())->unique()->values()->all();
+        $exposures = [];
+        foreach ($parties->groupBy('profile_id') as $profileId => $profileParties) {
+            $partyIds = $profileParties->map(static fn (Party $party): string => (string) $party->getKey())->unique()->values()->all();
+            foreach (array_chunk($partyIds, 1000) as $batch) {
+                $exposures += $this->forProfilePartyIds((string) $profileId, $batch, $viewer);
+            }
+        }
+
+        return $exposures;
+    }
+
+    /**
+     * @param  list<string>  $partyIds
+     * @return array<string, Exposure>
+     */
+    private function forProfilePartyIds(string $profileId, array $partyIds, User $viewer): array
+    {
+        /** @var array<string, Exposure> $exposures */
         $exposures = array_fill_keys($partyIds, [
             'to_pay' => [],
             'to_receive' => [],
@@ -46,11 +63,8 @@ final class PartyExposure
             'settled_count' => 0,
         ]);
 
-        if ($partyIds === []) {
-            return $exposures;
-        }
-
         $visibleRecords = Record::query()
+            ->where('profile_id', $profileId)
             ->where(function (Builder $query) use ($partyIds): void {
                 $query->whereHas('partyLinks', fn (Builder $links): Builder => $links
                     ->whereIn('party_id', $partyIds)
