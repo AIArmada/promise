@@ -45,7 +45,9 @@ final class BalanceBreakdown
         $movementsByObligation = MoneyMovement::query()
             ->whereIn('obligation_id', $obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all())
             ->where('status', MovementStatus::Confirmed->value)
-            ->get(['obligation_id', 'entry', 'amount_minor', 'currency'])
+            ->selectRaw('obligation_id, entry, currency, SUM(amount_minor) AS amount_minor')
+            ->groupBy('obligation_id', 'entry', 'currency')
+            ->get()
             ->groupBy('obligation_id');
         $breakdowns = [];
 

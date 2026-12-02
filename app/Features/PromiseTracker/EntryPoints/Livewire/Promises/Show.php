@@ -762,9 +762,10 @@ final class Show extends Component
             }
         }
         $chargeObligation = $obligations->first(fn (Obligation $part): bool => $part->subject_type === SubjectType::Money);
-        $balances = $obligation->subject_type === SubjectType::Money
-            ? $outstandingBalance->forObligation($obligation)
-            : [];
+        $moneyBalances = $outstandingBalance->forObligations(
+            $obligations->filter(static fn (Obligation $part): bool => $part->subject_type === SubjectType::Money)->values(),
+        );
+        $balances = $moneyBalances[(string) $obligation->getKey()] ?? [];
         $quantityPosition = $obligation->subject_type === SubjectType::Quantity
             ? $outstandingQuantity->forObligation($obligation)
             : null;
@@ -777,7 +778,7 @@ final class Show extends Component
                 continue;
             }
             $shareAmounts[$part->getKey()] = $shareAllocator->allocate(
-                abs($outstandingBalance->forObligation($part)[$part->moneySubject->currency] ?? 0),
+                abs($moneyBalances[(string) $part->getKey()][$part->moneySubject->currency] ?? 0),
                 array_values($part->shares->sortBy('party_id')->map(static fn ($share): array => [
                     'party_id' => (string) $share->party_id,
                     'share_bps' => (int) $share->share_bps,
@@ -898,7 +899,7 @@ final class Show extends Component
             'balanceBreakdowns' => $balanceBreakdowns,
             'returns' => $obligation->quantityReturns,
             'activities' => $recordActivity->forRecord($this->record),
-            'recordStatus' => $recordStatus->forRecord($this->record),
+            'recordStatus' => $recordStatus->fromStatuses($obligations->pluck('status')),
             'shares' => $this->record->shares()->latest('created_at')->get(),
             'canDeleteRecord' => $this->record->canBeDeleted(),
             'messagePreview' => $messagePreview,

@@ -19,14 +19,11 @@ final class OutstandingQuantity
         }
 
         $total = $this->numericQuantity((string) $obligation->quantitySubject->total);
-        $returned = '0.0000';
-        $returnedQuantities = DB::table('quantity_returns')
+        $sum = DB::table('quantity_returns')
             ->where('obligation_id', $obligation->getKey())
             ->where('status', MovementStatus::Confirmed->value)
-            ->pluck('quantity');
-        foreach ($returnedQuantities as $quantity) {
-            $returned = bcadd($returned, $this->numericQuantity((string) $quantity), 4);
-        }
+            ->sum('quantity');
+        $returned = bcadd('0', $this->numericQuantity((string) $sum), 4);
 
         return [
             'total' => $total,
