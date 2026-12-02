@@ -16,8 +16,10 @@ class NettingSuggestion
     public function forProfile(FinancialProfile $profile, User $viewer): array
     {
         $netByCurrency = [];
-        foreach ($profile->parties()->orderBy('id')->get() as $party) {
-            $exposure = $this->partyExposure->forParty($party, $viewer);
+        $parties = $profile->parties()->orderBy('id')->get();
+        $exposures = $this->partyExposure->forParties($parties, $viewer);
+        foreach ($parties as $party) {
+            $exposure = $exposures[(string) $party->getKey()];
             $currencies = array_unique(array_merge(array_keys($exposure['to_pay']), array_keys($exposure['to_receive'])));
             foreach ($currencies as $currency) {
                 $net = ($exposure['to_receive'][$currency] ?? 0) - ($exposure['to_pay'][$currency] ?? 0);

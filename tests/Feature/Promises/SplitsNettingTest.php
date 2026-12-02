@@ -18,6 +18,7 @@ use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -87,7 +88,20 @@ class SplitsNettingTest extends TestCase
         $this->moneyPromise($user, $profile, $secondParty, Direction::Receivable, '50.00', 'Second credit');
         $this->moneyPromise($user, $profile, $thirdParty, Direction::Receivable, '80.00', 'Third credit');
 
-        $suggestions = app(NettingSuggestion::class)->forProfile($profile, $user);
+        $outsider = User::factory()->create();
+        $this->party($profile, 'No exposure');
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $suggestions = app(NettingSuggestion::class)->forProfile($profile, $user);
+            self::assertLessThanOrEqual(6, count(DB::getQueryLog()));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        self::assertSame([], app(NettingSuggestion::class)->forProfile($profile, $outsider));
 
         self::assertSame([
             ['from_party' => $firstParty->getKey(), 'to_party' => $thirdParty->getKey(), 'amount_minor' => 8000, 'currency' => 'MYR'],

@@ -10,9 +10,12 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationShare;
 use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\RecordParty;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
+/** @phpstan-type Exposure array{to_pay: array<string, int>, to_receive: array<string, int>, open_count: int, paused_count: int, disputed_count: int, settled_count: int} */
 final class PartyExposure
 {
     public function __construct(
@@ -21,18 +24,39 @@ final class PartyExposure
         private readonly LargestRemainderAllocator $shareAllocator,
     ) {}
 
-    /** @return array{to_pay: array<string, int>, to_receive: array<string, int>, open_count: int, paused_count: int, disputed_count: int, settled_count: int} */
+    /** @return Exposure */
     public function forParty(Party $party, User $viewer): array
     {
-        /** @var array{to_pay: array<string, int>, to_receive: array<string, int>} $totals */
-        $totals = ['to_pay' => [], 'to_receive' => []];
+        return $this->forParties(collect([$party]), $viewer)[(string) $party->getKey()];
+    }
+
+    /**
+     * @param  Collection<int, Party>  $parties
+     * @return array<string, Exposure>
+     */
+    public function forParties(Collection $parties, User $viewer): array
+    {
+        $partyIds = $parties->map(static fn (Party $party): string => (string) $party->getKey())->unique()->values()->all();
+        $exposures = array_fill_keys($partyIds, [
+            'to_pay' => [],
+            'to_receive' => [],
+            'open_count' => 0,
+            'paused_count' => 0,
+            'disputed_count' => 0,
+            'settled_count' => 0,
+        ]);
+
+        if ($partyIds === []) {
+            return $exposures;
+        }
+
         $visibleRecords = Record::query()
-            ->where(function (Builder $query) use ($party): void {
+            ->where(function (Builder $query) use ($partyIds): void {
                 $query->whereHas('partyLinks', fn (Builder $links): Builder => $links
-                    ->where('party_id', $party->getKey())
+                    ->whereIn('party_id', $partyIds)
                     ->where('role', PartyRole::Counterparty->value)
                     ->where('is_primary', true))
-                    ->orWhereHas('obligations.shares', fn (Builder $shares): Builder => $shares->where('party_id', $party->getKey()));
+                    ->orWhereHas('obligations.shares', fn (Builder $shares): Builder => $shares->whereIn('party_id', $partyIds));
             });
         $visibleRecords = $this->recordVisibilityQuery->forUser($visibleRecords, $viewer)
             ->where('records.is_archived', false)
@@ -40,68 +64,66 @@ final class PartyExposure
         $obligations = Obligation::query()
             ->whereIn('record_id', $visibleRecords)
             ->with(['shares', 'record.partyLinks'])
-            ->get()
-            ->values();
+            ->get();
 
-        $involvedObligations = $obligations->filter(fn (Obligation $obligation): bool => $this->isInvolved($party, $obligation))->values();
-
-        $moneyObligationIds = $involvedObligations
+        $moneyObligationIds = $obligations
             ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money)
             ->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())
             ->values()
             ->all();
         $balances = $this->moneyBalanceQuery->forObligations($moneyObligationIds);
 
-        foreach ($involvedObligations as $obligation) {
+        foreach ($obligations as $obligation) {
+            $shares = $obligation->shares;
+            $involved = $shares->isNotEmpty()
+                ? $shares->map(static fn (ObligationShare $share): string => (string) $share->party_id)
+                : $obligation->record->partyLinks
+                    ->filter(static fn (RecordParty $link): bool => $link->role === PartyRole::Counterparty && $link->is_primary)
+                    ->map(static fn (RecordParty $link): string => (string) $link->party_id);
+            $involvedIds = array_intersect_key($exposures, array_fill_keys($involved->all(), true));
+
+            if ($involvedIds === []) {
+                continue;
+            }
+
+            foreach (array_keys($involvedIds) as $partyId) {
+                $status = match ($obligation->status) {
+                    ObligationStatus::Open => 'open_count',
+                    ObligationStatus::Paused => 'paused_count',
+                    ObligationStatus::Disputed => 'disputed_count',
+                    ObligationStatus::Settled => 'settled_count',
+                };
+                $exposures[$partyId][$status]++;
+            }
+
             if ($obligation->subject_type !== SubjectType::Money) {
                 continue;
             }
-            $shares = $obligation->shares;
-            $shareBps = $shares->isEmpty()
-                ? [['party_id' => (string) $party->getKey(), 'share_bps' => 10000]]
-                : $shares->map(static fn (ObligationShare $share): array => [
-                    'party_id' => (string) $share->party_id,
-                    'share_bps' => (int) $share->share_bps,
-                ])->values()->all();
-            $shareBps = array_values($shareBps);
-            $shareAmounts = $shares->isEmpty()
-                ? [(string) $party->getKey() => 0]
-                : [];
-            foreach (($balances[(string) $obligation->getKey()] ?? []) as $currency => $balance) {
+
+            $shareBps = $shares->map(static fn (ObligationShare $share): array => [
+                'party_id' => (string) $share->party_id,
+                'share_bps' => (int) $share->share_bps,
+            ])->values()->all();
+
+            foreach ($balances[(string) $obligation->getKey()] ?? [] as $currency => $balance) {
                 if ($balance === 0) {
                     continue;
                 }
-                if ($shares->isNotEmpty()) {
-                    $shareAmounts = $this->shareAllocator->allocate(abs($balance), $shareBps);
-                }
-                $partyAmount = $shares->isEmpty() ? abs($balance) : ($shareAmounts[(string) $party->getKey()] ?? 0);
-                if ($partyAmount === 0) {
-                    continue;
-                }
+
+                $amounts = $shareBps === []
+                    ? array_fill_keys(array_keys($involvedIds), abs($balance))
+                    : $this->shareAllocator->allocate(abs($balance), $shareBps);
                 $bucket = $obligation->direction->bucketForBalance($balance);
-                $totals[$bucket][$currency] = ($totals[$bucket][$currency] ?? 0) + $partyAmount;
+
+                foreach (array_keys($involvedIds) as $partyId) {
+                    $amount = $amounts[$partyId] ?? 0;
+                    if ($amount !== 0) {
+                        $exposures[$partyId][$bucket][$currency] = ($exposures[$partyId][$bucket][$currency] ?? 0) + $amount;
+                    }
+                }
             }
         }
 
-        return [
-            'to_pay' => $totals['to_pay'],
-            'to_receive' => $totals['to_receive'],
-            'open_count' => $involvedObligations->filter(static fn (Obligation $obligation): bool => $obligation->status === ObligationStatus::Open)->count(),
-            'paused_count' => $involvedObligations->filter(static fn (Obligation $obligation): bool => $obligation->status === ObligationStatus::Paused)->count(),
-            'disputed_count' => $involvedObligations->filter(static fn (Obligation $obligation): bool => $obligation->status === ObligationStatus::Disputed)->count(),
-            'settled_count' => $involvedObligations->filter(static fn (Obligation $obligation): bool => $obligation->status === ObligationStatus::Settled)->count(),
-        ];
-    }
-
-    private function isInvolved(Party $party, Obligation $obligation): bool
-    {
-        if ($obligation->shares->isNotEmpty()) {
-            return $obligation->shares->contains(static fn (ObligationShare $share): bool => $share->party_id === $party->getKey());
-        }
-
-        return $obligation->record->partyLinks->contains(static fn ($link): bool => $link->party_id === $party->getKey()
-            && $link->role === PartyRole::Counterparty
-            && $link->is_primary
-        );
+        return $exposures;
     }
 }
