@@ -158,3 +158,22 @@ test('inbox batches record visibility and rejects mismatched profile snapshots',
     expect($rows->pluck('title')->all())->toContain('Visible first', 'Visible second')
         ->not->toContain('Mismatched profile', 'Invalid record');
 });
+
+test('malformed notification snapshots cannot open or mutate a different record', function () use ($makeReminderNotification) {
+    $user = User::factory()->create();
+    $first = $makeReminderNotification($user, 'First snapshot');
+    $second = $makeReminderNotification($user, 'Second snapshot');
+    $first['notification']->update(['data' => array_replace($first['notification']->data, [
+        'record_id' => $second['record']->getKey(),
+    ])]);
+    Livewire::actingAs($user)->test(NotificationCenter::class)
+        ->call('dismiss', $first['notification']->getKey())
+        ->assertNotFound();
+    expect($first['reminder']->fresh()->status)->toBe(ReminderStatus::Sent);
+
+    $first['notification']->update(['data' => array_replace($first['notification']->data, ['record_id' => ['invalid']])]);
+    Livewire::actingAs($user)->test(NotificationCenter::class)
+        ->call('openPromise', $first['notification']->getKey())
+        ->assertNotFound();
+    expect($first['notification']->fresh()->read_at)->toBeNull();
+});
