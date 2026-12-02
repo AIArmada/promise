@@ -42,8 +42,11 @@ final class BalanceBreakdown
             return [];
         }
 
-        (new EloquentCollection($obligations->all()))->loadMissing('chargeTerms');
-        $movementsByObligation = collect();
+        foreach ($obligations->chunk(1000) as $batch) {
+            (new EloquentCollection($batch->values()->all()))->loadMissing('chargeTerms');
+        }
+        /** @var array<string, EloquentCollection<int, MoneyMovement>> $movementsByObligation */
+        $movementsByObligation = [];
         $ids = $obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->unique()->values()->all();
         foreach (array_chunk($ids, 1000) as $batch) {
             $rows = MoneyMovement::query()
@@ -53,14 +56,16 @@ final class BalanceBreakdown
                 ->groupBy('obligation_id', 'entry', 'currency')
                 ->get()
                 ->groupBy('obligation_id');
-            $movementsByObligation = $movementsByObligation->union($rows);
+            foreach ($rows as $obligationId => $movements) {
+                $movementsByObligation[(string) $obligationId] = $movements;
+            }
         }
         $breakdowns = [];
 
         foreach ($obligations as $obligation) {
             $terms = $obligation->chargeTerms;
             $allocationOrder = $terms instanceof ObligationChargeTerm ? $terms->allocation_order : 'charges_first';
-            $movementsByCurrency = $movementsByObligation->get((string) $obligation->getKey(), collect())->groupBy('currency');
+            $movementsByCurrency = ($movementsByObligation[(string) $obligation->getKey()] ?? new EloquentCollection)->groupBy('currency');
             $breakdowns[(string) $obligation->getKey()] = [];
 
             foreach ($movementsByCurrency as $currency => $currencyMovements) {

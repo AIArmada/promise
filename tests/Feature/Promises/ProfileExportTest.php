@@ -290,7 +290,7 @@ test('CSV exports distinguish voided returns from confirmed returns', function (
     $export = app(ProfileExport::class);
     $csv = $export->file($profile, $user, 'csv');
     $rows = collect(explode("\n", trim($csv['contents'])))
-        ->map(static fn (string $line): array => str_getcsv($line))
+        ->map(static fn (string $line): array => str_getcsv($line, escape: ''))
         ->filter(static fn (array $row): bool => ($row[0] ?? '') === 'return')
         ->keyBy(static fn (array $row): string => (string) $row[1]);
 
@@ -338,4 +338,37 @@ test('queued export downloads reject malformed and duplicate record manifests', 
 
     Storage::disk('private')->put($manifest, json_encode([$record->getKey()], JSON_THROW_ON_ERROR));
     $this->actingAs($user)->get($downloadUrl)->assertOk();
+});
+
+test('export totals and ZIP attachments are constrained to the exported record snapshot', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $first = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Included',
+        'direction' => Direction::Payable->value,
+        'amount' => '25.00',
+    ], 'MYR'));
+    $second = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Excluded',
+        'direction' => Direction::Payable->value,
+        'amount' => '50.00',
+    ], 'MYR'));
+    $attachment = Attachment::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'attachable_id' => $first->getKey(),
+        'recorded_by' => $user->getKey(),
+    ]);
+    Attachment::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'attachable_id' => $second->getKey(),
+        'recorded_by' => $user->getKey(),
+    ]);
+
+    $ids = [(string) $first->getKey()];
+    expect(app(ProfileTotals::class)->forProfile($profile, $user, $ids))->toBe([
+        'to_pay' => ['MYR' => 2500],
+        'to_receive' => [],
+    ]);
+    expect(collect(app(ProfileExport::class)->attachmentFiles($profile, $user, $ids))->pluck('id')->all())->toBe([$attachment->getKey()])
+        ->and(collect(app(ProfileExport::class)->attachmentFiles($profile, $user, [])))->toBeEmpty();
 });

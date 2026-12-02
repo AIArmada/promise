@@ -36,7 +36,24 @@ final class PartyExposure
      */
     public function forParties(Collection $parties, User $viewer): array
     {
-        $partyIds = $parties->map(static fn (Party $party): string => (string) $party->getKey())->unique()->values()->all();
+        $exposures = [];
+        foreach ($parties->groupBy('profile_id') as $profileId => $profileParties) {
+            $partyIds = array_values($profileParties->map(static fn (Party $party): string => (string) $party->getKey())->unique()->all());
+            foreach (array_chunk($partyIds, 1000) as $batch) {
+                $exposures += $this->forProfilePartyIds((string) $profileId, $batch, $viewer);
+            }
+        }
+
+        return $exposures;
+    }
+
+    /**
+     * @param  list<string>  $partyIds
+     * @return array<string, Exposure>
+     */
+    private function forProfilePartyIds(string $profileId, array $partyIds, User $viewer): array
+    {
+        /** @var array<string, Exposure> $exposures */
         $exposures = array_fill_keys($partyIds, [
             'to_pay' => [],
             'to_receive' => [],
@@ -46,11 +63,8 @@ final class PartyExposure
             'settled_count' => 0,
         ]);
 
-        if ($partyIds === []) {
-            return $exposures;
-        }
-
         $visibleRecords = Record::query()
+            ->where('profile_id', $profileId)
             ->where(function (Builder $query) use ($partyIds): void {
                 $query->whereHas('partyLinks', fn (Builder $links): Builder => $links
                     ->whereIn('party_id', $partyIds)
@@ -71,7 +85,7 @@ final class PartyExposure
             ->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())
             ->values()
             ->all();
-        $balances = $this->moneyBalanceQuery->forObligations($moneyObligationIds);
+        $balances = $this->moneyBalanceQuery->forObligations(array_values($moneyObligationIds));
 
         foreach ($obligations as $obligation) {
             $shares = $obligation->shares;
@@ -93,7 +107,9 @@ final class PartyExposure
                 ObligationStatus::Settled => 'settled_count',
             };
             foreach ($involvedIds as $partyId) {
-                $exposures[$partyId][$status]++;
+                $exposure = $exposures[$partyId];
+                $exposure[$status]++;
+                $exposures[$partyId] = $exposure;
             }
 
             if ($obligation->subject_type !== SubjectType::Money) {
@@ -112,13 +128,15 @@ final class PartyExposure
 
                 $amounts = $shareBps === []
                     ? array_fill_keys($involvedIds, abs($balance))
-                    : $this->shareAllocator->allocate(abs($balance), $shareBps);
+                    : $this->shareAllocator->allocate(abs($balance), array_values($shareBps));
                 $bucket = $obligation->direction->bucketForBalance($balance);
 
                 foreach ($involvedIds as $partyId) {
                     $amount = $amounts[$partyId] ?? 0;
                     if ($amount !== 0) {
-                        $exposures[$partyId][$bucket][$currency] = ($exposures[$partyId][$bucket][$currency] ?? 0) + $amount;
+                        $exposure = $exposures[$partyId];
+                        $exposure[$bucket][$currency] = ($exposure[$bucket][$currency] ?? 0) + $amount;
+                        $exposures[$partyId] = $exposure;
                     }
                 }
             }

@@ -30,6 +30,18 @@ final class DueDateQuery
      * @param  Builder<Record>  $records
      * @return Builder<Record>
      */
+    public function withOverdue(Builder $records): Builder
+    {
+        return $records->withExists(['obligations as is_overdue' => function (Builder $obligations): void {
+            $obligations->where('records.is_archived', false);
+            $this->applyOverdueDefinition($obligations);
+        }]);
+    }
+
+    /**
+     * @param  Builder<Record>  $records
+     * @return Builder<Record>
+     */
     public function dueSoon(Builder $records): Builder
     {
         $from = today()->toDateString();

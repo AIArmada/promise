@@ -8,6 +8,7 @@ use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
+use App\Features\PromiseTracker\Domain\Enums\PlanStatus;
 use App\Features\PromiseTracker\Domain\Enums\PlanStrategy;
 use App\Features\PromiseTracker\Domain\Queries\PlanProgress;
 use App\Features\PromiseTracker\Domain\Queries\PromiseFreeProjection;
@@ -17,6 +18,7 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -263,4 +265,24 @@ test('repayment plan aggregates caps and progress across obligations without per
         DB::disableQueryLog();
         DB::flushQueryLog();
     }
+});
+
+test('regenerating a repayment plan leaves exactly one active plan per budget period', function () {
+    $user = User::factory()->create();
+    $period = planBudget($user, '100.00');
+    planPromise($user, 'Repayment', '75.00', today()->toDateString());
+    $generator = app(GeneratePlan::class);
+    $first = $generator->handle($user, $period);
+    $second = $generator->handle($user, $period, PlanStrategy::Snowball);
+
+    expect($first->fresh()->status)->toBe(PlanStatus::Superseded)
+        ->and($second->fresh()->status)->toBe(PlanStatus::Active)
+        ->and($period->repaymentPlans()->where('status', PlanStatus::Active->value)->count())->toBe(1);
+
+    expect(fn () => DB::transaction(fn () => $period->repaymentPlans()->create([
+        'status' => PlanStatus::Active,
+        'strategy' => PlanStrategy::DueDate,
+        'generated_at' => now(),
+    ])))->toThrow(QueryException::class);
+    expect($period->repaymentPlans()->count())->toBe(2);
 });

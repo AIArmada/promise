@@ -15,6 +15,7 @@ use App\Features\PromiseTracker\Models\Reminder;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Services\ProfileAccess;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -36,11 +37,13 @@ final class NotificationCenter extends Component
     public function openPromise(string $notificationId, ProfileAccess $profileAccess, RecordVisibilityQuery $recordVisibilityQuery, MarkNotificationsRead $markNotificationsRead): void
     {
         $notification = $this->notificationForUser($notificationId);
-        $data = $notification->data;
+        $profileId = $this->snapshotId($notification, 'profile_id');
+        $recordId = $this->snapshotId($notification, 'record_id');
+        abort_if($profileId === null || $recordId === null, 404);
         $user = $this->user();
-        $profile = $profileAccess->accessibleProfiles($user)->whereKey((string) ($data['profile_id'] ?? ''))->firstOrFail();
+        $profile = $profileAccess->accessibleProfiles($user)->whereKey($profileId)->firstOrFail();
         $record = $recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
-            ->whereKey((string) ($data['record_id'] ?? ''))
+            ->whereKey($recordId)
             ->firstOrFail();
         $markNotificationsRead->one($notification);
         $this->redirectRoute('promises.show', ['profile' => $profile, 'record' => $record], navigate: true);
@@ -71,19 +74,24 @@ final class NotificationCenter extends Component
             ->latest()
             ->get();
 
-        $profileIds = $notifications->map(static fn (DatabaseNotification $notification): string => (string) ($notification->data['profile_id'] ?? ''))
-            ->filter(static fn (string $id): bool => Str::isUuid($id))->unique()->values();
-        $recordIds = $notifications->map(static fn (DatabaseNotification $notification): string => (string) ($notification->data['record_id'] ?? ''))
-            ->filter(static fn (string $id): bool => Str::isUuid($id))->unique()->values();
-        $profiles = app(ProfileAccess::class)->accessibleProfiles($user)
-            ->whereIn('id', $profileIds)
-            ->get()
-            ->keyBy('id');
-        $records = app(RecordVisibilityQuery::class)->forUser(Record::query(), $user)
-            ->whereIn('profile_id', $profiles->keys())
-            ->whereIn('id', $recordIds)
-            ->get()
-            ->keyBy('id');
+        $profileIds = $notifications->map(fn (DatabaseNotification $notification): ?string => $this->snapshotId($notification, 'profile_id'))
+            ->filter(static fn (?string $id): bool => $id !== null)->unique()->values();
+        $recordIds = $notifications->map(fn (DatabaseNotification $notification): ?string => $this->snapshotId($notification, 'record_id'))
+            ->filter(static fn (?string $id): bool => $id !== null)->unique()->values();
+        $profileAccess = app(ProfileAccess::class);
+        $profiles = [];
+        foreach ($profileIds->chunk(1000) as $ids) {
+            foreach ($profileAccess->accessibleProfiles($user)->whereIn('id', $ids)->get() as $profile) {
+                $profiles[(string) $profile->getKey()] = $profile;
+            }
+        }
+        $recordVisibilityQuery = app(RecordVisibilityQuery::class);
+        $records = [];
+        foreach ($recordIds->chunk(1000) as $ids) {
+            foreach ($recordVisibilityQuery->forUser(Record::query(), $user)->whereIn('id', $ids)->get() as $record) {
+                $records[(string) $record->getKey()] = $record;
+            }
+        }
 
         $rows = $notifications->map(function (DatabaseNotification $notification) use ($profiles, $records): ?array {
             $type = NotificationType::tryFrom($notification->type);
@@ -92,11 +100,16 @@ final class NotificationCenter extends Component
             }
 
             $data = $notification->data;
-            $profile = $profiles->get((string) ($data['profile_id'] ?? ''));
+            $profileId = $this->snapshotId($notification, 'profile_id');
+            $recordId = $this->snapshotId($notification, 'record_id');
+            if ($profileId === null || $recordId === null) {
+                return null;
+            }
+            $profile = $profiles[$profileId] ?? null;
             if ($profile === null) {
                 return null;
             }
-            $record = $records->get((string) ($data['record_id'] ?? ''));
+            $record = $records[$recordId] ?? null;
             if ($record === null || $record->profile_id !== $profile->getKey()) {
                 return null;
             }
@@ -145,6 +158,7 @@ final class NotificationCenter extends Component
 
     private function notificationForUser(string $notificationId): DatabaseNotification
     {
+        abort_unless(Str::isUuid($notificationId), 404);
         $notification = $this->user()->notifications()->whereKey($notificationId)->firstOrFail();
         abort_unless(NotificationType::tryFrom($notification->type) !== null, 404);
 
@@ -155,6 +169,20 @@ final class NotificationCenter extends Component
     {
         abort_unless($notification->type === NotificationType::ReminderDue->value, 404);
 
-        return Reminder::query()->whereKey((string) ($notification->data['reminder_id'] ?? ''))->firstOrFail();
+        $reminderId = $this->snapshotId($notification, 'reminder_id');
+        $recordId = $this->snapshotId($notification, 'record_id');
+        $profileId = $this->snapshotId($notification, 'profile_id');
+        abort_if($reminderId === null || $recordId === null || $profileId === null, 404);
+
+        return Reminder::query()->whereKey($reminderId)
+            ->whereHas('obligation.record', fn (Builder $query): Builder => $query->whereKey($recordId)->where('profile_id', $profileId))
+            ->firstOrFail();
+    }
+
+    private function snapshotId(DatabaseNotification $notification, string $key): ?string
+    {
+        $id = $notification->data[$key] ?? null;
+
+        return is_string($id) && Str::isUuid($id) ? $id : null;
     }
 }
