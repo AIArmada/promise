@@ -2,7 +2,9 @@
 
 namespace App\Features\PromiseTracker\Actions\Staff;
 
+use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\SupportAuditLogger;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +34,10 @@ class RevokeStaffRole
                 throw ValidationException::withMessages(['role' => 'The user does not have the selected seeded staff role.']);
             }
 
-            $lockedTarget->removeRole($role);
+            app(RoleAdministrationApi::class)->revokeRole(
+                new RecordReference($lockedTarget->getMorphClass(), (string) $lockedTarget->getKey()),
+                (string) $role->name,
+            );
             app(SupportAuditLogger::class)->record($actor, 'staff.role.revoked', subject: $lockedTarget, metadata: ['result' => $roleName]);
         });
     }

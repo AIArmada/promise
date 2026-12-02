@@ -13,9 +13,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 final class Index extends Component
 {
+    use WithPagination;
+
     public FinancialProfile $profile;
 
     public string $name = '';
@@ -38,7 +41,13 @@ final class Index extends Component
             'kind' => $this->kind->value,
         ]));
         $this->reset('name');
+        $this->resetPage();
         session()->flash('party-created', __('app.person_saved'));
+    }
+
+    public function updatedStatusFilter(): void
+    {
+        $this->resetPage();
     }
 
     public function render(NettingSuggestion $nettingSuggestion): View
@@ -47,7 +56,8 @@ final class Index extends Component
             ->when($this->statusFilter === PartyStatus::Archived->value, fn (Builder $query): Builder => $query->where('status', PartyStatus::Archived->value))
             ->when($this->statusFilter === PartyStatus::Active->value, fn (Builder $query): Builder => $query->where('status', PartyStatus::Active->value))
             ->latest()
-            ->get();
+            ->latest('id')
+            ->paginate(30);
 
         return view('livewire.parties.index', [
             'parties' => $parties,

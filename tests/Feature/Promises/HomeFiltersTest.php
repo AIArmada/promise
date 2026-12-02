@@ -11,8 +11,10 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Money\Money;
 use App\Features\PromiseTracker\Domain\Queries\DueDateQuery;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
+use App\Features\PromiseTracker\Domain\Queries\ProfileTotals;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Index as PromisesIndex;
 use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -209,4 +211,72 @@ test('outstanding balances batch confirmed movements and cache empty obligations
         DB::disableQueryLog();
         DB::flushQueryLog();
     }
+});
+
+test('promise pagination keeps overdue records first and searches the entire profile', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $old = Record::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'title' => 'Overdue oldest',
+        'created_at' => now()->subMonth(),
+    ]);
+    $old->obligations()->create([
+        'title' => 'Overdue',
+        'direction' => Direction::Payable,
+        'status' => ObligationStatus::Open,
+        'subject_type' => SubjectType::Commitment,
+        'due_on' => today()->subDay(),
+    ]);
+    Record::factory()->count(30)->create([
+        'profile_id' => $profile->getKey(),
+        'title' => 'Regular record',
+    ]);
+    $other = User::factory()->create();
+    Record::factory()->create([
+        'profile_id' => $other->financialProfiles()->firstOrFail()->getKey(),
+        'title' => 'Overdue other profile',
+    ]);
+
+    $component = Livewire::actingAs($user)->test(PromisesIndex::class, ['profile' => $profile]);
+    $component->assertSee('Overdue oldest')
+        ->assertDontSee('Overdue other profile')
+        ->call('setPage', 2)
+        ->assertDontSee('Overdue oldest')
+        ->set('search', 'Overdue')
+        ->assertSee('Overdue oldest')
+        ->assertDontSee('Regular record')
+        ->assertDontSee('Overdue other profile');
+});
+
+test('profile totals aggregate each obligation before classifying reversed balances', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Payable',
+        'direction' => Direction::Payable->value,
+        'amount' => '100.00',
+    ], 'MYR'))->obligations->firstOrFail();
+    $reversed = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Reversed payable',
+        'direction' => Direction::Payable->value,
+        'amount' => '25.00',
+    ], 'MYR'))->obligations->firstOrFail();
+    $reversed->moneyMovements()->create([
+        'entry' => MoneyEntry::Payment,
+        'amount_minor' => 3000,
+        'currency' => 'MYR',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Confirmed,
+        'recorded_by' => $user->getKey(),
+    ]);
+    $other = User::factory()->create();
+
+    expect(app(ProfileTotals::class)->forProfile($profile, $user))->toBe([
+        'to_pay' => ['MYR' => 10000],
+        'to_receive' => ['MYR' => 500],
+    ])->and(app(ProfileTotals::class)->forProfile($profile, $other))->toBe([
+        'to_pay' => [],
+        'to_receive' => [],
+    ]);
 });

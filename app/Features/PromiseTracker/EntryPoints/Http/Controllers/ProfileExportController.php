@@ -70,8 +70,24 @@ class ProfileExportController extends Controller
             throw new RuntimeException('The ZIP export could not be opened.');
         }
 
+        $jsonPath = null;
+
         try {
-            if (! $archive->addFromString('export.json', $export->toJson($profile, $user))) {
+            $temporaryPath = tempnam(sys_get_temp_dir(), 'promise-export-json-');
+            if ($temporaryPath === false) {
+                throw new RuntimeException('A temporary JSON file could not be created.');
+            }
+            $jsonPath = $temporaryPath;
+            $stream = fopen($jsonPath, 'wb');
+            if ($stream === false) {
+                throw new RuntimeException('The temporary JSON file could not be opened.');
+            }
+            try {
+                $export->write($profile, $user, 'json', $stream);
+            } finally {
+                fclose($stream);
+            }
+            if (! $archive->addFile($jsonPath, 'export.json')) {
                 throw new RuntimeException('The export payload could not be added to the ZIP.');
             }
             $disk = Storage::disk('private');
@@ -98,6 +114,10 @@ class ProfileExportController extends Controller
             }
             @unlink($path);
             throw $exception;
+        } finally {
+            if ($jsonPath !== null) {
+                @unlink($jsonPath);
+            }
         }
 
         return response()->download($path, 'promise-profile.zip', [
@@ -123,10 +143,14 @@ class ProfileExportController extends Controller
             abort(404);
         }
         abort_unless(is_array($recordIds) && array_is_list($recordIds), 404);
-        if ($recordIds !== []) {
+        foreach ($recordIds as $recordId) {
+            abort_unless(is_string($recordId) && Str::isUuid($recordId), 404);
+        }
+        abort_unless(count(array_unique($recordIds)) === count($recordIds), 404);
+        foreach (array_chunk($recordIds, 1000) as $batch) {
             abort_unless($recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
-                ->whereIn('records.id', $recordIds)
-                ->count() === count($recordIds), 404);
+                ->whereIn('records.id', $batch)
+                ->count() === count($batch), 404);
         }
 
         return Storage::disk('private')->download($path, "promises.{$format}");

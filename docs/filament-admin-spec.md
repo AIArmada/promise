@@ -34,7 +34,9 @@ convergence Decision A (/tmp/filament-converge-out.txt). This file is binding.
   `^5.8.1`. The dev-main AIArmada set aligns on Spatie Permission `^8.3`.
   Orchestrator dry-run on 2026-10-19 resolved commerce-support `768dc55`,
   authz `ccb31cc`, and filament-authz `da39860`; the implementation must quote
-  the exact commits actually locked at install time. Verify every
+  the exact commits actually locked at install time. The 2026-12-01 package
+  sync resolved commerce-support `86fc888`, authz `5aa971c`, and
+  filament-authz `b0571d8`. Verify every
   Filament/Authz API against INSTALLED vendor source, not memory, and do not
   let Authz impersonation or wildcard/super-admin behavior bypass support
   cases, access grants, domain policies, or audit logging.

@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('visibility', 20)->default('shared');
             $table->boolean('is_archived')->default(false);
             $table->timestamps();
-            $table->index(['profile_id', 'is_archived']);
+            $table->index(['profile_id', 'is_archived', 'created_at', 'id']);
         });
     }
 

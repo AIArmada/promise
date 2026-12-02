@@ -92,9 +92,9 @@ class SupportCaseWorkspace extends Page
                 'obligations.moneyMovements',
                 'obligations.quantityReturns',
                 'obligations.quantitySubject',
-            ])->get()->map(fn (Record $record): array => [
+            ])->get()->map(fn (Record $record) => [
                 'title' => $record->title,
-                'obligations' => $record->obligations->map(fn (Obligation $obligation): array => [
+                'obligations' => $record->obligations->map(fn (Obligation $obligation) => [
                     'title' => $obligation->title,
                     'status' => $obligation->status->value,
                     'quantity_subject' => $obligation->quantitySubject === null ? null : [
@@ -103,13 +103,13 @@ class SupportCaseWorkspace extends Page
                         'total_quantity' => $obligation->quantitySubject->total,
                         'fractionable' => $obligation->quantitySubject->is_fractionable,
                     ],
-                    'movements' => $obligation->moneyMovements->map(fn (MoneyMovement $movement): array => [
+                    'movements' => $obligation->moneyMovements->map(fn (MoneyMovement $movement) => [
                         'entry' => $movement->entry->value,
                         'amount_minor' => $movement->amount_minor,
                         'currency' => $movement->currency,
                         'occurred_on' => $movement->occurred_on->toDateString(),
                     ])->all(),
-                    'quantity_returns' => $obligation->quantityReturns->map(fn (QuantityReturn $quantityReturn): array => [
+                    'quantity_returns' => $obligation->quantityReturns->map(fn (QuantityReturn $quantityReturn) => [
                         'quantity' => $quantityReturn->quantity,
                         'status' => $quantityReturn->status->value,
                         'occurred_on' => $quantityReturn->occurred_on->toDateString(),

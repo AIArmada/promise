@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, chore/resolve-promise-commerce-lock]
   pull_request:
   workflow_dispatch:
 

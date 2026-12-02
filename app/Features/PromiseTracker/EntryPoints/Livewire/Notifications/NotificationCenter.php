@@ -10,6 +10,7 @@ use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Money\Money;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\Reminder;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Services\ProfileAccess;
@@ -17,6 +18,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Component;
 
 final class NotificationCenter extends Component
@@ -69,21 +71,33 @@ final class NotificationCenter extends Component
             ->latest()
             ->get();
 
-        $rows = $notifications->map(function (DatabaseNotification $notification) use ($user): ?array {
+        $profileIds = $notifications->map(static fn (DatabaseNotification $notification): string => (string) ($notification->data['profile_id'] ?? ''))
+            ->filter(static fn (string $id): bool => Str::isUuid($id))->unique()->values();
+        $recordIds = $notifications->map(static fn (DatabaseNotification $notification): string => (string) ($notification->data['record_id'] ?? ''))
+            ->filter(static fn (string $id): bool => Str::isUuid($id))->unique()->values();
+        $profiles = app(ProfileAccess::class)->accessibleProfiles($user)
+            ->whereIn('id', $profileIds)
+            ->get()
+            ->keyBy('id');
+        $records = app(RecordVisibilityQuery::class)->forUser(Record::query(), $user)
+            ->whereIn('profile_id', $profiles->keys())
+            ->whereIn('id', $recordIds)
+            ->get()
+            ->keyBy('id');
+
+        $rows = $notifications->map(function (DatabaseNotification $notification) use ($profiles, $records): ?array {
             $type = NotificationType::tryFrom($notification->type);
             if ($type === null) {
                 return null;
             }
 
             $data = $notification->data;
-            $profile = app(ProfileAccess::class)->accessibleProfiles($user)->whereKey((string) ($data['profile_id'] ?? ''))->first();
+            $profile = $profiles->get((string) ($data['profile_id'] ?? ''));
             if ($profile === null) {
                 return null;
             }
-            $record = app(RecordVisibilityQuery::class)->forUser($profile->records()->getQuery(), $user)
-                ->whereKey((string) ($data['record_id'] ?? ''))
-                ->first();
-            if ($record === null) {
+            $record = $records->get((string) ($data['record_id'] ?? ''));
+            if ($record === null || $record->profile_id !== $profile->getKey()) {
                 return null;
             }
 

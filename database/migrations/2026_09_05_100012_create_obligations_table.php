@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('subject_type', 20)->default('money');
             $table->timestamps();
             $table->index(['record_id', 'direction', 'status']);
+            $table->index(['record_id', 'status', 'due_on']);
         });
     }
 

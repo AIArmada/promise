@@ -11,6 +11,7 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\BudgetPeriod;
+use App\Features\PromiseTracker\Models\Instalment;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RepaymentPlan;
@@ -45,21 +46,25 @@ final class GeneratePlan
                 'generated_at' => now(),
             ]);
             $capacity = $period->capacity();
-            $obligations = $this->recordVisibilityQuery->forUser($period->profile->records()->getQuery(), $user)
+            $candidates = $this->recordVisibilityQuery->forUser($period->profile->records()->getQuery(), $user)
                 ->where('is_archived', false)
                 ->with(['obligations.moneySubject', 'obligations.chargeTerms'])
                 ->get()
                 ->flatMap(static fn (Record $record): EloquentCollection => $record->obligations)
                 ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money && $obligation->status === ObligationStatus::Open && $obligation->direction === Direction::Payable)
-                ->map(function (Obligation $obligation) use ($period): array {
-                    $balance = $this->outstandingBalance->forObligation($obligation)[$period->currency] ?? 0;
+                ->values();
+            $balances = $this->outstandingBalance->forObligations($candidates);
+            $caps = $this->periodCaps($candidates->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all(), $period);
+            $obligations = $candidates
+                ->map(function (Obligation $obligation) use ($period, $balances, $caps): array {
+                    $balance = $balances[(string) $obligation->getKey()][$period->currency] ?? 0;
 
                     $balance = max(0, $balance);
 
                     return [
                         'obligation' => $obligation,
                         'balance' => $balance,
-                        'cap' => $this->periodCap($obligation, $period, $balance),
+                        'cap' => min($balance, $caps[(string) $obligation->getKey()] ?? $balance),
                     ];
                 })
                 ->filter(static fn (array $item): bool => $item['balance'] > 0 && $item['cap'] > 0)
@@ -99,26 +104,32 @@ final class GeneratePlan
         });
     }
 
-    private function periodCap(Obligation $obligation, BudgetPeriod $period, int $balance): int
+    /**
+     * @param  list<string>  $obligationIds
+     * @return array<string, int>
+     */
+    private function periodCaps(array $obligationIds, BudgetPeriod $period): array
     {
-        $instalments = $obligation->instalments()->where('currency', $period->currency);
-        if (! $instalments->exists()) {
-            return $balance;
+        $caps = [];
+        $today = today()->toDateString();
+
+        foreach (array_chunk($obligationIds, 1000) as $ids) {
+            $rows = Instalment::query()
+                ->whereIn('obligation_id', $ids)
+                ->where('currency', $period->currency)
+                ->selectRaw('obligation_id, SUM(CASE WHEN paid_minor < amount_minor AND (due_on < ? OR (due_on BETWEEN ? AND ? AND due_on >= ?)) THEN amount_minor - paid_minor ELSE 0 END) AS period_cap', [
+                    $today, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $today,
+                ])
+                ->groupBy('obligation_id')
+                ->toBase()
+                ->get();
+
+            foreach ($rows as $row) {
+                $caps[(string) $row->obligation_id] = (int) $row->period_cap;
+            }
         }
 
-        $arrears = (int) $obligation->instalments()
-            ->where('currency', $period->currency)
-            ->whereDate('due_on', '<', today()->toDateString())
-            ->whereColumn('paid_minor', '<', 'amount_minor')
-            ->sum(DB::raw('amount_minor - paid_minor'));
-        $dueInPeriod = (int) $obligation->instalments()
-            ->where('currency', $period->currency)
-            ->whereBetween('due_on', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])
-            ->whereDate('due_on', '>=', today()->toDateString())
-            ->whereColumn('paid_minor', '<', 'amount_minor')
-            ->sum(DB::raw('amount_minor - paid_minor'));
-
-        return min($balance, $arrears + $dueInPeriod);
+        return $caps;
     }
 
     private function compareAnnualRates(Obligation $left, Obligation $right): int

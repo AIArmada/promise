@@ -10,6 +10,7 @@ use App\Features\PromiseTracker\Actions\Records\AddRecordGuarantor;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
+use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
@@ -241,4 +242,100 @@ test('queued exports are blocked when a shared record becomes private before dow
     ]);
 
     $this->actingAs($editor)->get($downloadUrl)->assertNotFound();
+});
+
+test('queued CSV and JSON use a manifest from the exact exported records', function () {
+    Storage::fake('private');
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create(['profile_id' => $profile->getKey()]);
+    $other = User::factory()->create();
+    Record::factory()->create(['profile_id' => $other->financialProfiles()->firstOrFail()->getKey()]);
+
+    foreach (['csv', 'json'] as $format) {
+        $job = new GenerateProfileExport($profile->getKey(), $user->getKey(), $format, 'manifest-'.$format);
+        app()->call([$job, 'handle']);
+        $manifest = Storage::disk('private')->get(GenerateProfileExport::recordIdsPath($profile->getKey(), 'manifest-'.$format));
+
+        expect(json_decode($manifest, true, flags: JSON_THROW_ON_ERROR))->toBe([$record->getKey()]);
+    }
+});
+
+test('CSV exports distinguish voided returns from confirmed returns', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Quantity export',
+        'direction' => Direction::Payable->value,
+        'subjectType' => SubjectType::Quantity->value,
+        'quantityName' => 'Books',
+        'quantityTotal' => '3',
+        'quantityUnit' => 'items',
+    ], 'MYR'));
+    $obligation = $record->obligations->firstOrFail();
+    $confirmed = $obligation->quantityReturns()->create([
+        'quantity' => '1.0000',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Confirmed,
+        'recorded_by' => $user->getKey(),
+    ]);
+    $voided = $obligation->quantityReturns()->create([
+        'quantity' => '1.0000',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Voided,
+        'void_reason' => 'Incorrect return',
+        'recorded_by' => $user->getKey(),
+    ]);
+
+    $export = app(ProfileExport::class);
+    $csv = $export->file($profile, $user, 'csv');
+    $rows = collect(explode("\n", trim($csv['contents'])))
+        ->map(static fn (string $line): array => str_getcsv($line))
+        ->filter(static fn (array $row): bool => ($row[0] ?? '') === 'return')
+        ->keyBy(static fn (array $row): string => (string) $row[1]);
+
+    expect($csv['record_ids'])->toBe([$record->getKey()])
+        ->and($rows->get($confirmed->getKey())[6])->toBe('confirmed')
+        ->and($rows->get($voided->getKey())[6])->toBe('voided')
+        ->and($export->payload($profile, $user)['records'][0]['obligations'][0]['quantity']['returned'])->toBe('1.0000');
+});
+
+test('streamed JSON preserves the full payload and manifest across record batches', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $other = User::factory()->create();
+    Record::factory()->create(['profile_id' => $other->financialProfiles()->firstOrFail()->getKey()]);
+    Record::factory()->count(205)->create(['profile_id' => $profile->getKey()]);
+    $export = app(ProfileExport::class);
+    $file = $export->file($profile, $user, 'json');
+    $payload = json_decode($file['contents'], true, flags: JSON_THROW_ON_ERROR);
+
+    expect($payload)->toBe($export->payload($profile, $user))
+        ->and($payload['records'])->toHaveCount(205)
+        ->and($file['record_ids'])->toBe(array_column($payload['records'], 'id'));
+});
+
+test('queued export downloads reject malformed and duplicate record manifests', function () {
+    Storage::fake('private');
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create(['profile_id' => $profile->getKey()]);
+    $exportId = 'invalid-manifest';
+    $path = GenerateProfileExport::path($profile->getKey(), $exportId, 'json');
+    $manifest = GenerateProfileExport::recordIdsPath($profile->getKey(), $exportId);
+    Storage::disk('private')->put($path, '{}');
+    $downloadUrl = URL::temporarySignedRoute('profile.exports.download', now()->addDay(), [
+        'profile' => $profile,
+        'format' => 'json',
+        'export' => $exportId,
+        'user_id' => $user->getKey(),
+    ]);
+
+    foreach ([['invalid-uuid'], [[$record->getKey()]], [$record->getKey(), $record->getKey()]] as $invalid) {
+        Storage::disk('private')->put($manifest, json_encode($invalid, JSON_THROW_ON_ERROR));
+        $this->actingAs($user)->get($downloadUrl)->assertNotFound();
+    }
+
+    Storage::disk('private')->put($manifest, json_encode([$record->getKey()], JSON_THROW_ON_ERROR));
+    $this->actingAs($user)->get($downloadUrl)->assertOk();
 });

@@ -138,3 +138,23 @@ test('notification inbox only accepts the current user notification ids', functi
 
     expect($other['notification']->fresh()->read_at)->toBeNull();
 });
+
+test('inbox batches record visibility and rejects mismatched profile snapshots', function () use ($makeReminderNotification) {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $makeReminderNotification($user, 'Visible first');
+    $makeReminderNotification($user, 'Visible second');
+    $hidden = $makeReminderNotification($user, 'Mismatched profile');
+    $hidden['notification']->update(['data' => array_replace($hidden['notification']->data, [
+        'profile_id' => $other->financialProfiles()->firstOrFail()->getKey(),
+    ])]);
+    $invalid = $makeReminderNotification($user, 'Invalid record');
+    $invalid['notification']->update(['data' => array_replace($invalid['notification']->data, ['record_id' => 'invalid'])]);
+    $this->actingAs($user);
+
+    $component = new NotificationCenter;
+    $rows = $component->render()->getData()['notifications'];
+
+    expect($rows->pluck('title')->all())->toContain('Visible first', 'Visible second')
+        ->not->toContain('Mismatched profile', 'Invalid record');
+});

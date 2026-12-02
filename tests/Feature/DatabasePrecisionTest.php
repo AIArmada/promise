@@ -52,3 +52,22 @@ test('the schema contains only the from-scratch promise surface', function () {
         expect(Schema::hasColumn($table, $column))->toBeFalse($table.'.'.$column.' must not exist.');
     }
 });
+
+test('canonical Authz schema preserves cascading permission pivot foreign keys', function () {
+    foreach ([
+        'model_has_roles' => ['role_id' => 'roles'],
+        'model_has_permissions' => ['permission_id' => 'permissions'],
+        'role_has_permissions' => ['role_id' => 'roles', 'permission_id' => 'permissions'],
+    ] as $table => $references) {
+        $foreignKeys = collect(Schema::getForeignKeys($table))->keyBy(fn (array $key): string => $key['columns'][0]);
+
+        foreach ($references as $column => $foreignTable) {
+            expect($foreignKeys->get($column))->toMatchArray([
+                'columns' => [$column],
+                'foreign_table' => $foreignTable,
+                'foreign_columns' => ['id'],
+                'on_delete' => 'cascade',
+            ]);
+        }
+    }
+});

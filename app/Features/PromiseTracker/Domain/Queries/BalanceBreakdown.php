@@ -42,11 +42,19 @@ final class BalanceBreakdown
             return [];
         }
 
-        $movementsByObligation = MoneyMovement::query()
-            ->whereIn('obligation_id', $obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all())
-            ->where('status', MovementStatus::Confirmed->value)
-            ->get(['obligation_id', 'entry', 'amount_minor', 'currency'])
-            ->groupBy('obligation_id');
+        (new EloquentCollection($obligations->all()))->loadMissing('chargeTerms');
+        $movementsByObligation = collect();
+        $ids = $obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->unique()->values()->all();
+        foreach (array_chunk($ids, 1000) as $batch) {
+            $rows = MoneyMovement::query()
+                ->whereIn('obligation_id', $batch)
+                ->where('status', MovementStatus::Confirmed->value)
+                ->selectRaw('obligation_id, entry, currency, SUM(amount_minor) AS amount_minor')
+                ->groupBy('obligation_id', 'entry', 'currency')
+                ->get()
+                ->groupBy('obligation_id');
+            $movementsByObligation = $movementsByObligation->union($rows);
+        }
         $breakdowns = [];
 
         foreach ($obligations as $obligation) {

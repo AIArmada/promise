@@ -6,6 +6,7 @@ use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -67,6 +68,22 @@ final class MoneyBalanceQuery
     /** @return Collection<int, \stdClass> */
     public function forProfile(FinancialProfile $profile, User $viewer): Collection
     {
+        return $this->profileBalances($profile, $viewer)->get();
+    }
+
+    /** @return Collection<int, \stdClass> */
+    public function totalsForProfile(FinancialProfile $profile, User $viewer): Collection
+    {
+        return DB::query()
+            ->fromSub($this->profileBalances($profile, $viewer), 'balances')
+            ->where('balance', '!=', 0)
+            ->selectRaw("currency, CASE WHEN (direction = 'payable' AND balance > 0) OR (direction = 'receivable' AND balance < 0) THEN 'to_pay' ELSE 'to_receive' END AS bucket, SUM(ABS(balance)) AS total")
+            ->groupBy('currency', 'bucket')
+            ->get();
+    }
+
+    private function profileBalances(FinancialProfile $profile, User $viewer): Builder
+    {
         $visibleRecordIds = $this->recordVisibilityQuery
             ->forUser($profile->records()->getQuery(), $viewer)
             ->select('records.id');
@@ -81,7 +98,6 @@ final class MoneyBalanceQuery
             ->selectRaw(
                 'obligations.id, obligations.direction, money_movements.currency, '.self::BALANCE_EXPRESSION.' AS balance',
             )
-            ->groupBy('obligations.id', 'obligations.direction', 'money_movements.currency')
-            ->get();
+            ->groupBy('obligations.id', 'obligations.direction', 'money_movements.currency');
     }
 }

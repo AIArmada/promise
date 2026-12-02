@@ -50,6 +50,11 @@
                     <div class="px-5 py-10 text-sm text-zinc-500">{{ __('app.people_empty') }}</div>
                 @endforelse
             </div>
+            @if ($parties->hasPages())
+                <div class="border-t border-zinc-200/80 px-5 py-4 dark:border-zinc-700/80">
+                    {{ $parties->links() }}
+                </div>
+            @endif
         </section>
 
         <section class="app-card rounded-2xl p-5">
