@@ -61,7 +61,7 @@ final class GeneratePlan
                 ->with('chargeTerms')
                 ->get();
             $balances = $this->outstandingBalance->forObligations($candidates);
-            $caps = $this->periodCaps($candidates->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all(), $period);
+            $caps = $this->periodCaps(array_values($candidates->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all()), $period);
             $obligations = $candidates
                 ->map(function (Obligation $obligation) use ($period, $balances, $caps, $strategy): array {
                     $balance = $balances[(string) $obligation->getKey()][$period->currency] ?? 0;

@@ -40,7 +40,7 @@ final class ImportMatcher
             ->whereHas('moneySubject', fn (Builder $query): Builder => $query->whereIn('currency', $currencies))
             ->with('moneySubject')
             ->get();
-        $balances = $this->moneyBalanceQuery->forObligations($obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all());
+        $balances = $this->moneyBalanceQuery->forObligations(array_values($obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all()));
         $candidates = [];
         foreach ($obligations as $obligation) {
             $currency = $obligation->moneySubject?->currency;

@@ -60,9 +60,7 @@ final class Index extends Component
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
 
-        $overdueQuery = $dueDateQuery->overdue($this->profile->records()->getQuery())
-            ->select('records.id');
-        $page = $this->recordsQuery($this->filter()->value)
+        $page = $dueDateQuery->withOverdue($this->recordsQuery($this->filter()->value))
             ->with([
                 'partyLinks' => function (Relation $query): void {
                     $query->where('role', PartyRole::Counterparty->value)->where('is_primary', true)->with('party');
@@ -72,7 +70,7 @@ final class Index extends Component
                 'obligations.quantitySubject',
                 'obligations.commitmentSubject',
             ])
-            ->orderByRaw('CASE WHEN records.id IN ('.$overdueQuery->toSql().') THEN 0 ELSE 1 END', $overdueQuery->getBindings())
+            ->orderByDesc('is_overdue')
             ->latest('created_at')
             ->latest('id')
             ->paginate(30);
@@ -82,12 +80,8 @@ final class Index extends Component
         $moneyBalances = $outstandingBalance->forObligations(
             $obligations->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money)->values(),
         );
-        $overdueIds = $dueDateQuery->overdue(Record::query()->whereKey($records->modelKeys()))
-            ->pluck('records.id')
-            ->flip();
-
         $overdue = $records->mapWithKeys(fn (Record $record): array => [
-            $record->getKey() => $overdueIds->has($record->getKey()),
+            $record->getKey() => (bool) $record->getAttribute('is_overdue'),
         ]);
         $filterCounts = collect(RecordArchiveFilter::cases())->mapWithKeys(fn (RecordArchiveFilter $filter): array => [
             $filter->value => $this->recordsQuery($filter->value)->count(),

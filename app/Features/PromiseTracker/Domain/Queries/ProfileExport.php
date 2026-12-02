@@ -138,7 +138,7 @@ final class ProfileExport
         $totals = $this->profileTotals->forProfile($profile, $viewer);
         foreach (['to_pay', 'to_receive'] as $bucket) {
             foreach ($totals[$bucket] as $currency => $amount) {
-                fputcsv($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
+                $this->writeCsvRow($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
             }
         }
 
@@ -162,24 +162,24 @@ final class ProfileExport
 
             foreach ($records as $record) {
                 $recordIds[] = (string) $record->getKey();
-                fputcsv($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
+                $this->writeCsvRow($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
                 foreach ($record->obligations as $obligation) {
-                    fputcsv($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject?->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject?->total ?? '', '']);
+                    $this->writeCsvRow($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject->total ?? '', '']);
                     foreach ($obligation->moneyMovements as $movement) {
-                        fputcsv($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
+                        $this->writeCsvRow($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
                     }
                     foreach ($obligation->quantityReturns as $return) {
-                        fputcsv($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
+                        $this->writeCsvRow($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
                     }
                 }
             }
         }
 
         foreach ($this->attachmentManifest($profile, $viewer) as $attachment) {
-            fputcsv($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
+            $this->writeCsvRow($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
         }
         foreach ($this->activities($profile, $viewer) as $activity) {
-            fputcsv($handle, [
+            $this->writeCsvRow($handle, [
                 'activity',
                 $activity['id'],
                 '',
