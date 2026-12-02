@@ -78,12 +78,20 @@ final class NotificationCenter extends Component
             ->filter(static fn (?string $id): bool => $id !== null)->unique()->values();
         $recordIds = $notifications->map(fn (DatabaseNotification $notification): ?string => $this->snapshotId($notification, 'record_id'))
             ->filter(static fn (?string $id): bool => $id !== null)->unique()->values();
-        $profiles = $profileIds->chunk(1000)
-            ->flatMap(fn ($ids) => app(ProfileAccess::class)->accessibleProfiles($user)->whereIn('id', $ids)->get())
-            ->keyBy('id');
-        $records = $recordIds->chunk(1000)
-            ->flatMap(fn ($ids) => app(RecordVisibilityQuery::class)->forUser(Record::query(), $user)->whereIn('id', $ids)->get())
-            ->keyBy('id');
+        $profileAccess = app(ProfileAccess::class);
+        $profiles = [];
+        foreach ($profileIds->chunk(1000) as $ids) {
+            foreach ($profileAccess->accessibleProfiles($user)->whereIn('id', $ids)->get() as $profile) {
+                $profiles[(string) $profile->getKey()] = $profile;
+            }
+        }
+        $recordVisibilityQuery = app(RecordVisibilityQuery::class);
+        $records = [];
+        foreach ($recordIds->chunk(1000) as $ids) {
+            foreach ($recordVisibilityQuery->forUser(Record::query(), $user)->whereIn('id', $ids)->get() as $record) {
+                $records[(string) $record->getKey()] = $record;
+            }
+        }
 
         $rows = $notifications->map(function (DatabaseNotification $notification) use ($profiles, $records): ?array {
             $type = NotificationType::tryFrom($notification->type);
@@ -97,11 +105,11 @@ final class NotificationCenter extends Component
             if ($profileId === null || $recordId === null) {
                 return null;
             }
-            $profile = $profiles->get($profileId);
+            $profile = $profiles[$profileId] ?? null;
             if ($profile === null) {
                 return null;
             }
-            $record = $records->get($recordId);
+            $record = $records[$recordId] ?? null;
             if ($record === null || $record->profile_id !== $profile->getKey()) {
                 return null;
             }
@@ -170,6 +178,7 @@ final class NotificationCenter extends Component
             ->whereHas('obligation.record', fn (Builder $query): Builder => $query->whereKey($recordId)->where('profile_id', $profileId))
             ->firstOrFail();
     }
+
     private function snapshotId(DatabaseNotification $notification, string $key): ?string
     {
         $id = $notification->data[$key] ?? null;
