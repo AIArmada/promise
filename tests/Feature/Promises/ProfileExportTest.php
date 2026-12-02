@@ -314,3 +314,28 @@ test('streamed JSON preserves the full payload and manifest across record batche
         ->and($payload['records'])->toHaveCount(205)
         ->and($file['record_ids'])->toBe(array_column($payload['records'], 'id'));
 });
+
+test('queued export downloads reject malformed and duplicate record manifests', function () {
+    Storage::fake('private');
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create(['profile_id' => $profile->getKey()]);
+    $exportId = 'invalid-manifest';
+    $path = GenerateProfileExport::path($profile->getKey(), $exportId, 'json');
+    $manifest = GenerateProfileExport::recordIdsPath($profile->getKey(), $exportId);
+    Storage::disk('private')->put($path, '{}');
+    $downloadUrl = URL::temporarySignedRoute('profile.exports.download', now()->addDay(), [
+        'profile' => $profile,
+        'format' => 'json',
+        'export' => $exportId,
+        'user_id' => $user->getKey(),
+    ]);
+
+    foreach ([['invalid-uuid'], [[$record->getKey()]], [$record->getKey(), $record->getKey()]] as $invalid) {
+        Storage::disk('private')->put($manifest, json_encode($invalid, JSON_THROW_ON_ERROR));
+        $this->actingAs($user)->get($downloadUrl)->assertNotFound();
+    }
+
+    Storage::disk('private')->put($manifest, json_encode([$record->getKey()], JSON_THROW_ON_ERROR));
+    $this->actingAs($user)->get($downloadUrl)->assertOk();
+});

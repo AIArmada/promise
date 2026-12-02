@@ -143,10 +143,14 @@ class ProfileExportController extends Controller
             abort(404);
         }
         abort_unless(is_array($recordIds) && array_is_list($recordIds), 404);
-        if ($recordIds !== []) {
+        foreach ($recordIds as $recordId) {
+            abort_unless(is_string($recordId) && Str::isUuid($recordId), 404);
+        }
+        abort_unless(count(array_unique($recordIds)) === count($recordIds), 404);
+        foreach (array_chunk($recordIds, 1000) as $batch) {
             abort_unless($recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
-                ->whereIn('records.id', $recordIds)
-                ->count() === count($recordIds), 404);
+                ->whereIn('records.id', $batch)
+                ->count() === count($batch), 404);
         }
 
         return Storage::disk('private')->download($path, "promises.{$format}");

@@ -134,7 +134,7 @@ final class ProfileExport
     {
         $recordIds = [];
 
-        fputcsv($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
+        $this->writeCsvRow($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
         $totals = $this->profileTotals->forProfile($profile, $viewer);
         foreach (['to_pay', 'to_receive'] as $bucket) {
             foreach ($totals[$bucket] as $currency => $amount) {
@@ -255,6 +255,17 @@ final class ProfileExport
         }
     }
 
+    /**
+     * @param  resource  $handle
+     * @param  list<mixed>  $row
+     */
+    private function writeCsvRow($handle, array $row): void
+    {
+        if (fputcsv($handle, $row, escape: '') === false) {
+            throw new RuntimeException('The CSV row could not be written.');
+        }
+    }
+
     /** @param resource $handle */
     private function writeBytes($handle, string $contents): void
     {
@@ -300,7 +311,6 @@ final class ProfileExport
             yield $this->visibleRecords($profile, $viewer)
                 ->whereKey($batch->all())
                 ->with([
-
                     'partyLinks.party',
                     'creator',
                     'shares.creator',

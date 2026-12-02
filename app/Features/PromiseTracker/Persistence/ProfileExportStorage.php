@@ -23,7 +23,9 @@ final class ProfileExportStorage
         $disk = Storage::disk('private');
         $path = self::path($profileId, $exportId, $format);
         $manifest = self::recordIdsPath($profileId, $exportId);
-        $disk->delete($manifest);
+        if ($disk->exists($manifest) && ! $disk->delete($manifest)) {
+            throw new RuntimeException('The previous export manifest could not be retired.');
+        }
 
         if (! $disk->put($path, $contents)) {
             throw new RuntimeException('The export could not be stored.');
