@@ -242,3 +242,20 @@ test('queued exports are blocked when a shared record becomes private before dow
 
     $this->actingAs($editor)->get($downloadUrl)->assertNotFound();
 });
+
+test('queued CSV and JSON use a manifest from the exact exported records', function () {
+    Storage::fake('private');
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create(['profile_id' => $profile->getKey()]);
+    $other = User::factory()->create();
+    Record::factory()->create(['profile_id' => $other->financialProfiles()->firstOrFail()->getKey()]);
+
+    foreach (['csv', 'json'] as $format) {
+        $job = new GenerateProfileExport($profile->getKey(), $user->getKey(), $format, 'manifest-'.$format);
+        app()->call([$job, 'handle']);
+        $manifest = Storage::disk('private')->get(GenerateProfileExport::recordIdsPath($profile->getKey(), 'manifest-'.$format));
+
+        expect(json_decode($manifest, true, flags: JSON_THROW_ON_ERROR))->toBe([$record->getKey()]);
+    }
+});

@@ -31,7 +31,6 @@ final class ProfileExport
 
     public function __construct(
         private readonly ProfileTotals $profileTotals,
-        private readonly OutstandingQuantity $outstandingQuantity,
         private readonly RecordVisibilityQuery $recordVisibilityQuery,
     ) {}
 
@@ -112,13 +111,31 @@ final class ProfileExport
 
     public function toCsv(FinancialProfile $profile, User $viewer): string
     {
+        return $this->csvPayload($this->payload($profile, $viewer));
+    }
+
+    /** @return array{contents: string, record_ids: list<string>} */
+    public function file(FinancialProfile $profile, User $viewer, string $format): array
+    {
+        $payload = $this->payload($profile, $viewer);
+
+        return [
+            'contents' => $format === 'csv'
+                ? $this->csvPayload($payload)
+                : json_encode($payload, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT),
+            'record_ids' => array_values(array_map(static fn (array $record): string => (string) $record['id'], $payload['records'])),
+        ];
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function csvPayload(array $payload): string
+    {
         $handle = fopen('php://temp', 'w+');
         if ($handle === false) {
             throw new \RuntimeException('The export stream could not be opened.');
         }
 
         fputcsv($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
-        $payload = $this->payload($profile, $viewer);
         foreach (['to_pay', 'to_receive'] as $bucket) {
             foreach ($payload['totals'][$bucket] as $currency => $amount) {
                 fputcsv($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
@@ -236,9 +253,17 @@ final class ProfileExport
     /** @return array<string, mixed> */
     private function obligation(Obligation $obligation): array
     {
-        $quantity = $obligation->quantitySubject === null
-            ? null
-            : $this->outstandingQuantity->forObligation($obligation);
+        /** @var numeric-string $returned */
+        $returned = '0.0000';
+        if ($obligation->quantitySubject !== null) {
+            foreach ($obligation->quantityReturns as $return) {
+                if ($return->status === MovementStatus::Confirmed) {
+                    /** @var numeric-string $quantity */
+                    $quantity = $return->quantity;
+                    $returned = bcadd($returned, $quantity, 4);
+                }
+            }
+        }
 
         return [
             'id' => $obligation->getKey(),
@@ -249,10 +274,10 @@ final class ProfileExport
             'subject_type' => $obligation->subject_type->value,
             'due_on' => $obligation->due_on?->toDateString(),
             'currency' => $obligation->moneySubject?->currency,
-            'quantity' => $quantity === null ? null : [
+            'quantity' => $obligation->quantitySubject === null ? null : [
                 'name' => $obligation->quantitySubject->name,
                 'total' => $obligation->quantitySubject->total,
-                'returned' => $quantity['returned'],
+                'returned' => $returned,
                 'unit' => $obligation->quantitySubject->unit,
                 'is_fractionable' => $obligation->quantitySubject->is_fractionable,
             ],
