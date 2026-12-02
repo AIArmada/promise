@@ -17,6 +17,7 @@ use App\Features\PromiseTracker\Models\RepaymentPlan;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use App\Features\PromiseTracker\Services\ProfileAccess;
+use Brick\Math\BigDecimal;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -72,14 +73,14 @@ final class GeneratePlan
                         'obligation' => $obligation,
                         'balance' => $balance,
                         'cap' => min($balance, $caps[(string) $obligation->getKey()] ?? $balance),
-                        'annual_rate' => $strategy === PlanStrategy::Avalanche ? $this->annualRate($obligation) : '0',
+                        'annual_rate' => BigDecimal::of($strategy === PlanStrategy::Avalanche ? $this->annualRate($obligation) : '0'),
                     ];
                 })
                 ->filter(static fn (array $item): bool => $item['balance'] > 0 && $item['cap'] > 0)
                 ->sort(function (array $left, array $right) use ($strategy): int {
                     $comparison = match ($strategy) {
                         PlanStrategy::Snowball => $left['balance'] <=> $right['balance'],
-                        PlanStrategy::Avalanche => bccomp($right['annual_rate'], $left['annual_rate'], 12),
+                        PlanStrategy::Avalanche => $right['annual_rate']->compareTo($left['annual_rate']),
                         PlanStrategy::DueDate => 0,
                     };
                     if ($comparison !== 0) {
