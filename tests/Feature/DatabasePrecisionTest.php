@@ -71,3 +71,36 @@ test('canonical Authz schema preserves cascading permission pivot foreign keys',
         }
     }
 });
+
+test('permission pivot migration preserves existing foreign keys when reapplied', function () {
+    $migration = require database_path('migrations/2026_10_19_054344_enforce_permission_pivot_foreign_keys.php');
+    $tables = ['model_has_roles', 'model_has_permissions', 'role_has_permissions'];
+    $before = array_map(static fn (string $table): array => Schema::getForeignKeys($table), $tables);
+
+    $migration->up();
+
+    expect(array_map(static fn (string $table): array => Schema::getForeignKeys($table), $tables))->toBe($before);
+});
+
+test('forward migration installs missing indexes and is safe to rerun', function () {
+    $indexes = [
+        'records_profile_id_is_archived_created_at_id_index',
+        'obligations_record_id_status_due_on_index',
+        'reminders_status_effective_date_index',
+        'notifications_notifiable_type_notifiable_id_created_at_index',
+        'notifications_notifiable_type_notifiable_id_read_at_index',
+        'repayment_plans_one_active_per_period',
+    ];
+    $migration = require database_path('migrations/2026_12_03_000001_ensure_promise_performance_indexes.php');
+    foreach ($indexes as $index) {
+        DB::statement('DROP INDEX '.$index);
+    }
+
+    $migration->up();
+    $migration->up();
+
+    $installed = DB::table('pg_indexes')->whereRaw('schemaname = current_schema()')->whereIn('indexname', $indexes)->pluck('indexdef', 'indexname');
+    expect($installed)->toHaveCount(6)
+        ->and($installed->get('reminders_status_effective_date_index'))->toContain('COALESCE(snoozed_until, remind_on)')
+        ->and($installed->get('repayment_plans_one_active_per_period'))->toContain('CREATE UNIQUE INDEX', 'budget_period_id', 'WHERE', 'active');
+});

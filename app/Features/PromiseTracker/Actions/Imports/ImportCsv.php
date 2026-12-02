@@ -28,7 +28,11 @@ final class ImportCsv
             throw new AuthorizationException;
         }
 
-        $hash = hash_file('sha256', $data->file->getRealPath());
+        $path = $data->file->getRealPath();
+        if ($path === false) {
+            throw ValidationException::withMessages(['file' => 'The CSV could not be read.']);
+        }
+        $hash = hash_file('sha256', $path);
         if ($hash === false) {
             throw ValidationException::withMessages(['file' => 'The CSV could not be read.']);
         }
@@ -36,23 +40,29 @@ final class ImportCsv
         if ($existing !== null) {
             return $existing->load('rows');
         }
-        $handle = fopen($data->file->getRealPath(), 'rb');
+        $handle = fopen($path, 'rb');
         if ($handle === false) {
             throw ValidationException::withMessages(['file' => 'The CSV could not be opened.']);
         }
-        $header = fgetcsv($handle, escape: '');
-        $required = ['occurred_on', 'currency', 'description'];
-        $hasMinorAmount = is_array($header) && in_array('amount_minor', $header, true);
-        $hasMajorAmount = is_array($header) && in_array('amount', $header, true);
-        if ($header === false || array_diff($required, $header) !== [] || $hasMinorAmount === $hasMajorAmount) {
-            fclose($handle);
-            throw ValidationException::withMessages(['file' => __('promises.csv_header_invalid')]);
-        }
-        $positions = array_flip($header);
-
         try {
-            return DB::transaction(function () use ($user, $profile, $hash, $data, $handle, $positions, $hasMinorAmount): ImportBatch {
-                FinancialProfile::query()->whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
+            $header = fgetcsv($handle, escape: '');
+            $offset = ftell($handle);
+            if ($offset === false) {
+                throw ValidationException::withMessages(['file' => 'The CSV could not be read.']);
+            }
+            $required = ['occurred_on', 'currency', 'description'];
+            $hasMinorAmount = is_array($header) && in_array('amount_minor', $header, true);
+            $hasMajorAmount = is_array($header) && in_array('amount', $header, true);
+            if ($header === false || in_array(null, $header, true) || in_array('', $header, true) || count(array_unique($header)) !== count($header) || array_diff($required, $header) !== [] || $hasMinorAmount === $hasMajorAmount) {
+                throw ValidationException::withMessages(['file' => __('promises.csv_header_invalid')]);
+            }
+            $positions = array_flip($header);
+
+            return DB::transaction(function () use ($user, $profile, $hash, $data, $handle, $offset, $positions, $hasMinorAmount): ImportBatch {
+                if (fseek($handle, $offset) !== 0) {
+                    throw ValidationException::withMessages(['file' => 'The CSV could not be read.']);
+                }
+                $profile = FinancialProfile::query()->whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
                 if (! $this->profileAccess->can($user, $profile, [MemberRole::Owner, MemberRole::Editor])) {
                     throw new AuthorizationException;
                 }
@@ -101,7 +111,7 @@ final class ImportCsv
                 $batch->forceFill(['row_count' => $count])->save();
 
                 return $batch->load('rows');
-            });
+            }, attempts: 3);
         } finally {
             fclose($handle);
         }
