@@ -80,19 +80,19 @@ final class PartyExposure
                 : $obligation->record->partyLinks
                     ->filter(static fn (RecordParty $link): bool => $link->role === PartyRole::Counterparty && $link->is_primary)
                     ->map(static fn (RecordParty $link): string => (string) $link->party_id);
-            $involvedIds = array_intersect_key($exposures, array_fill_keys($involved->all(), true));
+            $involvedIds = array_keys(array_intersect_key(array_fill_keys($involved->all(), true), $exposures));
 
             if ($involvedIds === []) {
                 continue;
             }
 
-            foreach (array_keys($involvedIds) as $partyId) {
-                $status = match ($obligation->status) {
-                    ObligationStatus::Open => 'open_count',
-                    ObligationStatus::Paused => 'paused_count',
-                    ObligationStatus::Disputed => 'disputed_count',
-                    ObligationStatus::Settled => 'settled_count',
-                };
+            $status = match ($obligation->status) {
+                ObligationStatus::Open => 'open_count',
+                ObligationStatus::Paused => 'paused_count',
+                ObligationStatus::Disputed => 'disputed_count',
+                ObligationStatus::Settled => 'settled_count',
+            };
+            foreach ($involvedIds as $partyId) {
                 $exposures[$partyId][$status]++;
             }
 
@@ -111,11 +111,11 @@ final class PartyExposure
                 }
 
                 $amounts = $shareBps === []
-                    ? array_fill_keys(array_keys($involvedIds), abs($balance))
+                    ? array_fill_keys($involvedIds, abs($balance))
                     : $this->shareAllocator->allocate(abs($balance), $shareBps);
                 $bucket = $obligation->direction->bucketForBalance($balance);
 
-                foreach (array_keys($involvedIds) as $partyId) {
+                foreach ($involvedIds as $partyId) {
                     $amount = $amounts[$partyId] ?? 0;
                     if ($amount !== 0) {
                         $exposures[$partyId][$bucket][$currency] = ($exposures[$partyId][$bucket][$currency] ?? 0) + $amount;
