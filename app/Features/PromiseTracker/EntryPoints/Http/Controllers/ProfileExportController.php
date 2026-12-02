@@ -83,7 +83,7 @@ class ProfileExportController extends Controller
                 throw new RuntimeException('The temporary JSON file could not be opened.');
             }
             try {
-                $export->write($profile, $user, 'json', $stream);
+                $recordIds = $export->write($profile, $user, 'json', $stream);
             } finally {
                 fclose($stream);
             }
@@ -91,7 +91,7 @@ class ProfileExportController extends Controller
                 throw new RuntimeException('The export payload could not be added to the ZIP.');
             }
             $disk = Storage::disk('private');
-            foreach ($export->attachmentFiles($profile, $user) as $attachment) {
+            foreach ($export->attachmentFiles($profile, $user, $recordIds) as $attachment) {
                 if ($attachment->link_url !== null) {
                     continue;
                 }
@@ -137,8 +137,10 @@ class ProfileExportController extends Controller
         abort_unless(Storage::disk('private')->exists($path), 404);
         $recordIdsPath = GenerateProfileExport::recordIdsPath($profile->getKey(), $export);
         abort_unless(Storage::disk('private')->exists($recordIdsPath), 404);
+        $manifest = Storage::disk('private')->get($recordIdsPath);
+        abort_unless(is_string($manifest), 404);
         try {
-            $recordIds = json_decode(Storage::disk('private')->get($recordIdsPath), true, flags: JSON_THROW_ON_ERROR);
+            $recordIds = json_decode($manifest, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             abort(404);
         }
@@ -147,11 +149,8 @@ class ProfileExportController extends Controller
             abort_unless(is_string($recordId) && Str::isUuid($recordId), 404);
         }
         abort_unless(count(array_unique($recordIds)) === count($recordIds), 404);
-        foreach (array_chunk($recordIds, 1000) as $batch) {
-            abort_unless($recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
-                ->whereIn('records.id', $batch)
-                ->count() === count($batch), 404);
-        }
+        $visible = $recordVisibilityQuery->forUser($profile->records()->getQuery(), $user);
+        abort_unless($recordVisibilityQuery->withinIds($visible, $recordIds)->count() === count($recordIds), 404);
 
         return Storage::disk('private')->download($path, "promises.{$format}");
     }

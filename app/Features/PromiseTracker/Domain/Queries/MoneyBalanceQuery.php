@@ -71,22 +71,29 @@ final class MoneyBalanceQuery
         return $this->profileBalances($profile, $viewer)->get();
     }
 
-    /** @return Collection<int, \stdClass> */
-    public function totalsForProfile(FinancialProfile $profile, User $viewer): Collection
+    /**
+     * @param  list<string>|null  $recordIds
+     * @return Collection<int, \stdClass>
+     */
+    public function totalsForProfile(FinancialProfile $profile, User $viewer, ?array $recordIds = null): Collection
     {
         return DB::query()
-            ->fromSub($this->profileBalances($profile, $viewer), 'balances')
+            ->fromSub($this->profileBalances($profile, $viewer, $recordIds), 'balances')
             ->where('balance', '!=', 0)
             ->selectRaw("currency, CASE WHEN (direction = 'payable' AND balance > 0) OR (direction = 'receivable' AND balance < 0) THEN 'to_pay' ELSE 'to_receive' END AS bucket, SUM(ABS(balance)) AS total")
             ->groupBy('currency', 'bucket')
             ->get();
     }
 
-    private function profileBalances(FinancialProfile $profile, User $viewer): Builder
+    /** @param list<string>|null $recordIds */
+    private function profileBalances(FinancialProfile $profile, User $viewer, ?array $recordIds = null): Builder
     {
         $visibleRecordIds = $this->recordVisibilityQuery
             ->forUser($profile->records()->getQuery(), $viewer)
             ->select('records.id');
+        if ($recordIds !== null) {
+            $this->recordVisibilityQuery->withinIds($visibleRecordIds, $recordIds);
+        }
 
         return DB::table('money_movements')
             ->join('obligations', 'obligations.id', '=', 'money_movements.obligation_id')

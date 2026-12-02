@@ -29,4 +29,14 @@ final class RecordVisibilityQuery
                     ->orWhereHas('profile', fn (Builder $profile): Builder => $profile->where('owner_user_id', $user->getKey()));
             });
     }
+
+    /**
+     * @param  Builder<Record>  $records
+     * @param  list<string>  $recordIds
+     * @return Builder<Record>
+     */
+    public function withinIds(Builder $records, array $recordIds): Builder
+    {
+        return $records->whereRaw('records.id = ANY(CAST(? AS uuid[]))', ['{'.implode(',', $recordIds).'}']);
+    }
 }
