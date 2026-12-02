@@ -1,0 +1,34 @@
+name: Resolve Commerce lockfile
+
+on:
+  push:
+    branches: [chore/resolve-promise-commerce-lock]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          tools: composer:2.11.3
+          coverage: none
+          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_pgsql, zip
+      - name: Resolve Commerce dependencies
+        run: composer update aiarmada/authz aiarmada/commerce-support aiarmada/filament-authz laravel/framework filament/filament spatie/laravel-medialibrary --with-all-dependencies --no-install --no-scripts --no-interaction --no-progress --prefer-dist
+      - name: Validate lock
+        run: composer validate --no-check-publish
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: composer-lock
+          path: composer.lock
+          retention-days: 1
+      - name: Emit lock diff for review
+        run: git diff --no-ext-diff -- composer.lock
