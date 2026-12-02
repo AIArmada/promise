@@ -42,6 +42,11 @@ final class OutstandingBalance
             $this->cache[$key] = $balance;
         }
 
-        return array_intersect_key($this->cache, array_fill_keys($keys, true));
+        $balances = [];
+        foreach ($keys as $key) {
+            $balances[$key] = $this->cache[$key];
+        }
+
+        return $balances;
     }
 }

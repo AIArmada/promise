@@ -33,7 +33,13 @@ final class PromiseController
             ->latest()
             ->get();
 
-        return response()->json(['data' => $records->map(fn (Record $record): array => $this->recordPayload($record, $outstandingBalance))->values()]);
+        $balances = $outstandingBalance->forObligations(
+            $records->flatMap(static fn (Record $record) => $record->obligations)
+                ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money)
+                ->values(),
+        );
+
+        return response()->json(['data' => $records->map(fn (Record $record): array => $this->recordPayload($record, $balances))->values()]);
     }
 
     public function store(Request $request, CreatePromise $createPromise): JsonResponse
@@ -75,31 +81,33 @@ final class PromiseController
     }
 
     /**
+     * @param  array<string, array<string, int>>  $balances
      * @return array{id: mixed, title: string, note: string|null, parts: Collection<int, array{id: mixed, direction: string, subject_type: string, status: string, balances: array<string, int>}>}
      */
-    private function recordPayload(Record $record, OutstandingBalance $outstandingBalance): array
+    private function recordPayload(Record $record, array $balances): array
     {
         return [
             'id' => $record->getKey(),
             'title' => $record->title,
             'note' => $record->note,
             'parts' => $record->obligations
-                ->map(fn (Obligation $obligation): array => $this->obligationPayload($obligation, $outstandingBalance))
+                ->map(fn (Obligation $obligation): array => $this->obligationPayload($obligation, $balances))
                 ->values(),
         ];
     }
 
     /**
+     * @param  array<string, array<string, int>>  $balances
      * @return array{id: mixed, direction: string, subject_type: string, status: string, balances: array<string, int>}
      */
-    private function obligationPayload(Obligation $obligation, OutstandingBalance $outstandingBalance): array
+    private function obligationPayload(Obligation $obligation, array $balances): array
     {
         return [
             'id' => $obligation->getKey(),
             'direction' => $obligation->direction->value,
             'subject_type' => $obligation->subject_type->value,
             'status' => $obligation->status->value,
-            'balances' => $obligation->subject_type === SubjectType::Money ? $outstandingBalance->forObligation($obligation) : [],
+            'balances' => $obligation->subject_type === SubjectType::Money ? ($balances[(string) $obligation->getKey()] ?? []) : [],
         ];
     }
 }

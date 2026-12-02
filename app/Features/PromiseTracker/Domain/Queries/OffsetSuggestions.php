@@ -38,15 +38,17 @@ class OffsetSuggestions
         $payable = [];
         $receivable = [];
 
-        foreach ($records->flatMap->obligations as $obligation) {
-            if ($obligation->subject_type !== SubjectType::Money || $obligation->status === ObligationStatus::Settled) {
-                continue;
-            }
+        $obligations = $records->flatMap(static fn (Record $record) => $record->obligations)
+            ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money && $obligation->status !== ObligationStatus::Settled)
+            ->values();
+        $balances = $this->outstandingBalance->forObligations($obligations);
+
+        foreach ($obligations as $obligation) {
             $currency = $obligation->moneySubject?->currency;
             if ($currency === null) {
                 continue;
             }
-            $balance = $this->outstandingBalance->forObligation($obligation)[$currency] ?? 0;
+            $balance = $balances[(string) $obligation->getKey()][$currency] ?? 0;
             if ($balance === 0) {
                 continue;
             }
@@ -54,16 +56,13 @@ class OffsetSuggestions
             if ($obligation->direction === Direction::Payable) {
                 $payable[] = $item;
             } else {
-                $receivable[] = $item;
+                $receivable[$currency][] = $item;
             }
         }
 
         $suggestions = [];
         foreach ($payable as $payableItem) {
-            foreach ($receivable as $receivableItem) {
-                if ($payableItem['currency'] !== $receivableItem['currency']) {
-                    continue;
-                }
+            foreach ($receivable[$payableItem['currency']] ?? [] as $receivableItem) {
                 /** @var Obligation $payableObligation */
                 $payableObligation = $payableItem['obligation'];
                 /** @var Obligation $receivableObligation */

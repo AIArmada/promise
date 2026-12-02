@@ -46,6 +46,11 @@ final class PromiseFreeProjection
             ->get();
         $obligations = $records->flatMap(static fn (Record $record): EloquentCollection => $record->obligations);
         $breakdowns = $this->balanceBreakdown->forObligations($obligations);
+        $openMoneyObligations = $obligations->filter(
+            static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money && $obligation->status === ObligationStatus::Open,
+        )->values();
+        $balances = $this->outstandingBalance->forObligations($openMoneyObligations);
+        $recordsById = $records->keyBy('id');
         $graceObligationIds = $obligations->filter(
             static fn (Obligation $obligation): bool => $obligation->chargeTerms instanceof ObligationChargeTerm
                 && $obligation->chargeTerms->grace_days > 0,
@@ -69,13 +74,10 @@ final class PromiseFreeProjection
         /** @var list<array{title: string, party: string, amount_minor: int, currency: string}> $receivables */
         $receivables = [];
 
-        foreach ($obligations as $obligation) {
-            if ($obligation->subject_type !== SubjectType::Money || $obligation->status !== ObligationStatus::Open) {
-                continue;
-            }
-            $balance = $this->outstandingBalance->forObligation($obligation)[$period->currency] ?? 0;
+        foreach ($openMoneyObligations as $obligation) {
+            $balance = $balances[(string) $obligation->getKey()][$period->currency] ?? 0;
             if ($obligation->direction === Direction::Receivable && $balance > 0) {
-                $record = $records->firstWhere('id', $obligation->record_id);
+                $record = $recordsById->get($obligation->record_id);
                 if ($record === null) {
                     continue;
                 }
