@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bd873c1b62aec86a92ae9f369e730999",
+    "content-hash": "71473e793ed1886bd814848fc539d323",
     "packages": [
         {
             "name": "aiarmada/authz",
@@ -16757,7 +16757,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.4"
+        "php": "^8.5"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
