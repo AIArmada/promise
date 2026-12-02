@@ -9,6 +9,7 @@ use App\Features\PromiseTracker\Persistence\ProfileExportStorage;
 use App\Features\PromiseTracker\Services\ProfileAccess;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use RuntimeException;
 
 final class GenerateProfileExport implements ShouldQueue
 {
@@ -27,14 +28,24 @@ final class GenerateProfileExport implements ShouldQueue
         $profile = FinancialProfile::query()->findOrFail($this->profileId);
         $user = User::query()->findOrFail($this->userId);
         $profileAccess->accessibleProfiles($user)->whereKey($profile->getKey())->firstOrFail();
-        $file = $export->file($profile, $user, $this->format);
-        $storage->put(
-            $this->profileId,
-            $this->exportId,
-            $this->format,
-            $file['contents'],
-            json_encode($file['record_ids'], JSON_THROW_ON_ERROR),
-        );
+        $stream = fopen('php://temp', 'w+');
+        if ($stream === false) {
+            throw new RuntimeException('The export stream could not be opened.');
+        }
+
+        try {
+            $recordIds = $export->write($profile, $user, $this->format, $stream);
+            rewind($stream);
+            $storage->put(
+                $this->profileId,
+                $this->exportId,
+                $this->format,
+                $stream,
+                json_encode($recordIds, JSON_THROW_ON_ERROR),
+            );
+        } finally {
+            fclose($stream);
+        }
     }
 
     public static function path(string $profileId, string $exportId, string $format): string

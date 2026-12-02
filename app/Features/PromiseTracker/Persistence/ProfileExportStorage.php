@@ -3,6 +3,7 @@
 namespace App\Features\PromiseTracker\Persistence;
 
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 final class ProfileExportStorage
 {
@@ -16,10 +17,20 @@ final class ProfileExportStorage
         return "exports/{$profileId}/{$exportId}.records.json";
     }
 
-    public function put(string $profileId, string $exportId, string $format, string $contents, string $recordIds): void
+    /** @param resource $contents */
+    public function put(string $profileId, string $exportId, string $format, $contents, string $recordIds): void
     {
         $disk = Storage::disk('private');
-        $disk->put(self::path($profileId, $exportId, $format), $contents);
-        $disk->put(self::recordIdsPath($profileId, $exportId), $recordIds);
+        $path = self::path($profileId, $exportId, $format);
+        $manifest = self::recordIdsPath($profileId, $exportId);
+        $disk->delete($manifest);
+
+        if (! $disk->put($path, $contents)) {
+            throw new RuntimeException('The export could not be stored.');
+        }
+        if (! $disk->put($manifest, $recordIds)) {
+            $disk->delete($path);
+            throw new RuntimeException('The export manifest could not be stored.');
+        }
     }
 }

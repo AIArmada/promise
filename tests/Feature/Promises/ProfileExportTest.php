@@ -299,3 +299,18 @@ test('CSV exports distinguish voided returns from confirmed returns', function (
         ->and($rows->get($voided->getKey())[6])->toBe('voided')
         ->and($export->payload($profile, $user)['records'][0]['obligations'][0]['quantity']['returned'])->toBe('1.0000');
 });
+
+test('streamed JSON preserves the full payload and manifest across record batches', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $other = User::factory()->create();
+    Record::factory()->create(['profile_id' => $other->financialProfiles()->firstOrFail()->getKey()]);
+    Record::factory()->count(205)->create(['profile_id' => $profile->getKey()]);
+    $export = app(ProfileExport::class);
+    $file = $export->file($profile, $user, 'json');
+    $payload = json_decode($file['contents'], true, flags: JSON_THROW_ON_ERROR);
+
+    expect($payload)->toBe($export->payload($profile, $user))
+        ->and($payload['records'])->toHaveCount(205)
+        ->and($file['record_ids'])->toBe(array_column($payload['records'], 'id'));
+});

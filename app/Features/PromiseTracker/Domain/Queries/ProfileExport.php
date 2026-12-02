@@ -20,10 +20,12 @@ use App\Features\PromiseTracker\Models\RecordParty;
 use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Models\Reminder;
 use App\Features\PromiseTracker\Models\User;
+use Generator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\URL;
+use RuntimeException;
 
 final class ProfileExport
 {
@@ -54,28 +56,227 @@ final class ProfileExport
     /** @return array<string, mixed> */
     public function payload(FinancialProfile $profile, User $viewer): array
     {
-        $records = $this->visibleRecords($profile, $viewer)
-            ->with([
-                'partyLinks.party',
-                'creator',
-                'shares.creator',
-                'obligations.moneySubject',
-                'obligations.quantitySubject',
-                'obligations.commitmentSubject',
-                'obligations.chargeTerms.fixedTotalAgreedBy',
-                'obligations.shares.party',
-                'obligations.instalments.allocations',
-                'obligations.moneyMovements' => function (Relation $query): void {
-                    $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
-                },
-                'obligations.quantityReturns' => function (Relation $query): void {
-                    $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
-                },
-            ])
+        $records = [];
+        $parties = [];
+        foreach ($this->recordBatches($profile, $viewer) as $batch) {
+            $this->collectParties($batch, $parties);
+            foreach ($batch as $record) {
+                $records[] = $this->record($record);
+            }
+        }
+        ksort($parties);
+
+        return [
+            ...$this->header($profile, $viewer),
+            'parties' => array_values($parties),
+            'records' => $records,
+            'attachments' => iterator_to_array($this->attachmentManifest($profile, $viewer), false),
+            'activity' => iterator_to_array($this->activities($profile, $viewer), false),
+        ];
+    }
+
+    public function toJson(FinancialProfile $profile, User $viewer): string
+    {
+        return $this->file($profile, $viewer, 'json')['contents'];
+    }
+
+    /** @return iterable<int, Attachment> */
+    public function attachmentFiles(FinancialProfile $profile, User $viewer): iterable
+    {
+        return $this->attachmentQuery($profile, $viewer)
             ->oldest('created_at')
             ->oldest('id')
-            ->get();
+            ->lazy(200);
+    }
 
+    public function toCsv(FinancialProfile $profile, User $viewer): string
+    {
+        return $this->file($profile, $viewer, 'csv')['contents'];
+    }
+
+    /** @return array{contents: string, record_ids: list<string>} */
+    public function file(FinancialProfile $profile, User $viewer, string $format): array
+    {
+        $handle = $this->temporaryStream();
+
+        try {
+            $recordIds = $this->write($profile, $viewer, $format, $handle);
+            rewind($handle);
+            $contents = stream_get_contents($handle);
+            if ($contents === false) {
+                throw new RuntimeException('The export stream could not be read.');
+            }
+
+            return ['contents' => $contents, 'record_ids' => $recordIds];
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return list<string>
+     */
+    public function write(FinancialProfile $profile, User $viewer, string $format, $handle): array
+    {
+        return match ($format) {
+            'csv' => $this->writeCsv($profile, $viewer, $handle),
+            'json' => $this->writeJson($profile, $viewer, $handle),
+            default => throw new RuntimeException('Unsupported export format.'),
+        };
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return list<string>
+     */
+    private function writeCsv(FinancialProfile $profile, User $viewer, $handle): array
+    {
+        $recordIds = [];
+
+        fputcsv($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
+        $totals = $this->profileTotals->forProfile($profile, $viewer);
+        foreach (['to_pay', 'to_receive'] as $bucket) {
+            foreach ($totals[$bucket] as $currency => $amount) {
+                fputcsv($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
+            }
+        }
+
+        $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
+        foreach ($ids->chunk(200) as $batch) {
+            $records = $this->visibleRecords($profile, $viewer)
+                ->whereKey($batch->all())
+                ->with([
+                    'obligations.moneySubject',
+                    'obligations.quantitySubject',
+                    'obligations.moneyMovements' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
+                    },
+                    'obligations.quantityReturns' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
+                    },
+                ])
+                ->oldest('created_at')
+                ->oldest('id')
+                ->get();
+
+            foreach ($records as $record) {
+                $recordIds[] = (string) $record->getKey();
+                fputcsv($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
+                foreach ($record->obligations as $obligation) {
+                    fputcsv($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject?->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject?->total ?? '', '']);
+                    foreach ($obligation->moneyMovements as $movement) {
+                        fputcsv($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
+                    }
+                    foreach ($obligation->quantityReturns as $return) {
+                        fputcsv($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
+                    }
+                }
+            }
+        }
+
+        foreach ($this->attachmentManifest($profile, $viewer) as $attachment) {
+            fputcsv($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
+        }
+        foreach ($this->activities($profile, $viewer) as $activity) {
+            fputcsv($handle, [
+                'activity',
+                $activity['id'],
+                '',
+                '',
+                $activity['action'],
+                '',
+                '',
+                '',
+                '',
+                $activity['occurred_at'],
+                '',
+                '',
+                $activity['actor'],
+                json_encode($activity['before'], JSON_THROW_ON_ERROR),
+                json_encode($activity['after'], JSON_THROW_ON_ERROR),
+            ]);
+        }
+
+        return $recordIds;
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return list<string>
+     */
+    private function writeJson(FinancialProfile $profile, User $viewer, $handle): array
+    {
+        $records = $this->temporaryStream();
+        $recordIds = [];
+        $parties = [];
+
+        try {
+            foreach ($this->recordBatches($profile, $viewer) as $batch) {
+                $this->collectParties($batch, $parties);
+                foreach ($batch as $record) {
+                    if ($recordIds !== []) {
+                        $this->writeBytes($records, ",\n");
+                    }
+                    $this->writeBytes($records, json_encode($this->record($record), JSON_THROW_ON_ERROR));
+                    $recordIds[] = (string) $record->getKey();
+                }
+            }
+            ksort($parties);
+
+            $header = json_encode([...$this->header($profile, $viewer), 'parties' => array_values($parties)], JSON_THROW_ON_ERROR);
+            $this->writeBytes($handle, substr($header, 0, -1).",\n\"records\":[\n");
+            rewind($records);
+            if (stream_copy_to_stream($records, $handle) === false) {
+                throw new RuntimeException('The export records could not be copied.');
+            }
+            $this->writeBytes($handle, "\n],\n\"attachments\":[");
+            $this->writeJsonRows($handle, $this->attachmentManifest($profile, $viewer));
+            $this->writeBytes($handle, "],\n\"activity\":[");
+            $this->writeJsonRows($handle, $this->activities($profile, $viewer));
+            $this->writeBytes($handle, ']}');
+
+            return $recordIds;
+        } finally {
+            fclose($records);
+        }
+    }
+
+    /**
+     * @param  resource  $handle
+     * @param  iterable<array<string, mixed>>  $rows
+     */
+    private function writeJsonRows($handle, iterable $rows): void
+    {
+        $first = true;
+        foreach ($rows as $row) {
+            $this->writeBytes($handle, ($first ? '' : ',').json_encode($row, JSON_THROW_ON_ERROR));
+            $first = false;
+        }
+    }
+
+    /** @param resource $handle */
+    private function writeBytes($handle, string $contents): void
+    {
+        if (fwrite($handle, $contents) !== strlen($contents)) {
+            throw new RuntimeException('The export stream could not be written.');
+        }
+    }
+
+    /** @return resource */
+    private function temporaryStream()
+    {
+        $handle = fopen('php://temp', 'w+');
+        if ($handle === false) {
+            throw new RuntimeException('The export stream could not be opened.');
+        }
+
+        return $handle;
+    }
+
+    /** @return array<string, mixed> */
+    private function header(FinancialProfile $profile, User $viewer): array
+    {
         return [
             'version' => 2,
             'profile' => [
@@ -87,141 +288,47 @@ final class ProfileExport
                 'show_hijri' => $profile->show_hijri,
             ],
             'totals' => $this->profileTotals->forProfile($profile, $viewer),
-            'parties' => $this->partyDirectory($records),
-            'records' => $records->map(fn (Record $record): array => $this->record($record))->values()->all(),
-            'attachments' => $this->attachmentManifest($profile, $viewer),
-            'activity' => $this->activities($profile, $viewer),
         ];
     }
 
-    public function toJson(FinancialProfile $profile, User $viewer): string
+    /** @return Generator<int, Collection<int, Record>> */
+    private function recordBatches(FinancialProfile $profile, User $viewer): Generator
     {
-        return json_encode($this->payload($profile, $viewer), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
-    }
+        $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
 
-    /** @return list<Attachment> */
-    public function attachmentFiles(FinancialProfile $profile, User $viewer): array
-    {
-        return array_values($this->attachmentQuery($profile, $viewer)
-            ->oldest('created_at')
-            ->oldest('id')
-            ->get()
-            ->all());
-    }
+        foreach ($ids->chunk(200) as $batch) {
+            yield $this->visibleRecords($profile, $viewer)
+                ->whereKey($batch->all())
+                ->with([
 
-    public function toCsv(FinancialProfile $profile, User $viewer): string
-    {
-        return $this->csvFile($profile, $viewer)['contents'];
-    }
-
-    /** @return array{contents: string, record_ids: list<string>} */
-    public function file(FinancialProfile $profile, User $viewer, string $format): array
-    {
-        if ($format === 'csv') {
-            return $this->csvFile($profile, $viewer);
-        }
-
-        $payload = $this->payload($profile, $viewer);
-
-        return [
-            'contents' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT),
-            'record_ids' => array_values(array_map(static fn (array $record): string => (string) $record['id'], $payload['records'])),
-        ];
-    }
-
-    /** @return array{contents: string, record_ids: list<string>} */
-    private function csvFile(FinancialProfile $profile, User $viewer): array
-    {
-        $handle = fopen('php://temp', 'w+');
-        if ($handle === false) {
-            throw new \RuntimeException('The export stream could not be opened.');
-        }
-
-        $recordIds = [];
-
-        try {
-            fputcsv($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
-            $totals = $this->profileTotals->forProfile($profile, $viewer);
-            foreach (['to_pay', 'to_receive'] as $bucket) {
-                foreach ($totals[$bucket] as $currency => $amount) {
-                    fputcsv($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
-                }
-            }
-
-            $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
-            foreach ($ids->chunk(200) as $batch) {
-                $records = $this->visibleRecords($profile, $viewer)
-                    ->whereKey($batch->all())
-                    ->with([
-                        'obligations.moneySubject',
-                        'obligations.quantitySubject',
-                        'obligations.moneyMovements' => function (Relation $query): void {
-                            $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
-                        },
-                        'obligations.quantityReturns' => function (Relation $query): void {
-                            $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
-                        },
-                    ])
-                    ->oldest('created_at')
-                    ->oldest('id')
-                    ->get();
-
-                foreach ($records as $record) {
-                    $recordIds[] = (string) $record->getKey();
-                    fputcsv($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
-                    foreach ($record->obligations as $obligation) {
-                        fputcsv($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject?->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject?->total ?? '', '']);
-                        foreach ($obligation->moneyMovements as $movement) {
-                            fputcsv($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
-                        }
-                        foreach ($obligation->quantityReturns as $return) {
-                            fputcsv($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
-                        }
-                    }
-                }
-            }
-
-            foreach ($this->attachmentManifest($profile, $viewer) as $attachment) {
-                fputcsv($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
-            }
-            foreach ($this->activities($profile, $viewer) as $activity) {
-                fputcsv($handle, [
-                    'activity',
-                    $activity['id'],
-                    '',
-                    '',
-                    $activity['action'],
-                    '',
-                    '',
-                    '',
-                    '',
-                    $activity['occurred_at'],
-                    '',
-                    '',
-                    $activity['actor'],
-                    json_encode($activity['before'], JSON_THROW_ON_ERROR),
-                    json_encode($activity['after'], JSON_THROW_ON_ERROR),
-                ]);
-            }
-
-            rewind($handle);
-            $csv = stream_get_contents($handle);
-            if ($csv === false) {
-                throw new \RuntimeException('The export stream could not be read.');
-            }
-
-            return ['contents' => $csv, 'record_ids' => $recordIds];
-        } finally {
-            fclose($handle);
+                    'partyLinks.party',
+                    'creator',
+                    'shares.creator',
+                    'obligations.moneySubject',
+                    'obligations.quantitySubject',
+                    'obligations.commitmentSubject',
+                    'obligations.chargeTerms.fixedTotalAgreedBy',
+                    'obligations.shares.party',
+                    'obligations.instalments.allocations',
+                    'obligations.moneyMovements' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
+                    },
+                    'obligations.quantityReturns' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
+                    },
+                ])
+                ->oldest('created_at')
+                ->oldest('id')
+                ->get();
         }
     }
 
-    /** @param Collection<int, Record> $records
-     * @return list<array{id: string, name: string, kind: string, status: string}>
+    /**
+     * @param  Collection<int, Record>  $records
+     * @param  array<string, array{id: string, name: string, kind: string, status: string}>  $parties
      */
-    private function partyDirectory(Collection $records): array
+    private function collectParties(Collection $records, array &$parties): void
     {
-        $parties = [];
         foreach ($records as $record) {
             foreach ($record->partyLinks as $link) {
                 if ($link->party instanceof Party) {
@@ -246,9 +353,6 @@ final class ProfileExport
                 }
             }
         }
-        ksort($parties);
-
-        return array_values($parties);
     }
 
     /** @return array<string, mixed> */
@@ -384,14 +488,14 @@ final class ProfileExport
         ];
     }
 
-    /** @return list<array<string, mixed>> */
-    private function attachmentManifest(FinancialProfile $profile, User $viewer): array
+    /** @return Generator<int, array<string, mixed>> */
+    private function attachmentManifest(FinancialProfile $profile, User $viewer): Generator
     {
-        return array_values($this->attachmentQuery($profile, $viewer)
+        foreach ($this->attachmentQuery($profile, $viewer)
             ->oldest('created_at')
             ->oldest('id')
-            ->get()
-            ->map(fn (Attachment $attachment): array => [
+            ->lazy(200) as $attachment) {
+            yield [
                 'id' => $attachment->getKey(),
                 'parent_type' => $attachment->attachable_type,
                 'parent_id' => $attachment->attachable_id,
@@ -405,20 +509,19 @@ final class ProfileExport
                     'profile' => $profile,
                     'attachment' => $attachment,
                 ]),
-            ])
-            ->values()
-            ->all());
+            ];
+        }
     }
 
-    /** @return list<array<string, mixed>> */
-    private function activities(FinancialProfile $profile, User $viewer): array
+    /** @return Generator<int, array<string, mixed>> */
+    private function activities(FinancialProfile $profile, User $viewer): Generator
     {
-        return array_values($this->activityQuery($profile, $viewer)
+        foreach ($this->activityQuery($profile, $viewer)
             ->with('actor')
             ->oldest('occurred_at')
             ->oldest('id')
-            ->get()
-            ->map(fn (ActivityEntry $activity): array => [
+            ->lazy(200) as $activity) {
+            yield [
                 'id' => $activity->getKey(),
                 'action' => $activity->action,
                 'subject_type' => $activity->subject_type,
@@ -427,9 +530,8 @@ final class ProfileExport
                 'before' => $activity->before,
                 'after' => $activity->after,
                 'occurred_at' => $activity->occurred_at->toIso8601String(),
-            ])
-            ->values()
-            ->all());
+            ];
+        }
     }
 
     /** @return Builder<Record> */

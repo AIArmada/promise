@@ -70,8 +70,24 @@ class ProfileExportController extends Controller
             throw new RuntimeException('The ZIP export could not be opened.');
         }
 
+        $jsonPath = null;
+
         try {
-            if (! $archive->addFromString('export.json', $export->toJson($profile, $user))) {
+            $temporaryPath = tempnam(sys_get_temp_dir(), 'promise-export-json-');
+            if ($temporaryPath === false) {
+                throw new RuntimeException('A temporary JSON file could not be created.');
+            }
+            $jsonPath = $temporaryPath;
+            $stream = fopen($jsonPath, 'wb');
+            if ($stream === false) {
+                throw new RuntimeException('The temporary JSON file could not be opened.');
+            }
+            try {
+                $export->write($profile, $user, 'json', $stream);
+            } finally {
+                fclose($stream);
+            }
+            if (! $archive->addFile($jsonPath, 'export.json')) {
                 throw new RuntimeException('The export payload could not be added to the ZIP.');
             }
             $disk = Storage::disk('private');
@@ -98,6 +114,10 @@ class ProfileExportController extends Controller
             }
             @unlink($path);
             throw $exception;
+        } finally {
+            if ($jsonPath !== null) {
+                @unlink($jsonPath);
+            }
         }
 
         return response()->download($path, 'promise-profile.zip', [
