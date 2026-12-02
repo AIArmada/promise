@@ -10,6 +10,7 @@ use App\Features\PromiseTracker\Actions\Records\AddRecordGuarantor;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
+use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
@@ -258,4 +259,43 @@ test('queued CSV and JSON use a manifest from the exact exported records', funct
 
         expect(json_decode($manifest, true, flags: JSON_THROW_ON_ERROR))->toBe([$record->getKey()]);
     }
+});
+
+test('CSV exports distinguish voided returns from confirmed returns', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Quantity export',
+        'direction' => Direction::Payable->value,
+        'subjectType' => SubjectType::Quantity->value,
+        'quantityName' => 'Books',
+        'quantityTotal' => '3',
+        'quantityUnit' => 'items',
+    ], 'MYR'));
+    $obligation = $record->obligations->firstOrFail();
+    $confirmed = $obligation->quantityReturns()->create([
+        'quantity' => '1.0000',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Confirmed,
+        'recorded_by' => $user->getKey(),
+    ]);
+    $voided = $obligation->quantityReturns()->create([
+        'quantity' => '1.0000',
+        'occurred_on' => today(),
+        'status' => MovementStatus::Voided,
+        'void_reason' => 'Incorrect return',
+        'recorded_by' => $user->getKey(),
+    ]);
+
+    $export = app(ProfileExport::class);
+    $csv = $export->file($profile, $user, 'csv');
+    $rows = collect(explode("\n", trim($csv['contents'])))
+        ->map(static fn (string $line): array => str_getcsv($line))
+        ->filter(static fn (array $row): bool => ($row[0] ?? '') === 'return')
+        ->keyBy(static fn (array $row): string => (string) $row[1]);
+
+    expect($csv['record_ids'])->toBe([$record->getKey()])
+        ->and($rows->get($confirmed->getKey())[6])->toBe('confirmed')
+        ->and($rows->get($voided->getKey())[6])->toBe('voided')
+        ->and($export->payload($profile, $user)['records'][0]['obligations'][0]['quantity']['returned'])->toBe('1.0000');
 });

@@ -111,77 +111,109 @@ final class ProfileExport
 
     public function toCsv(FinancialProfile $profile, User $viewer): string
     {
-        return $this->csvPayload($this->payload($profile, $viewer));
+        return $this->csvFile($profile, $viewer)['contents'];
     }
 
     /** @return array{contents: string, record_ids: list<string>} */
     public function file(FinancialProfile $profile, User $viewer, string $format): array
     {
+        if ($format === 'csv') {
+            return $this->csvFile($profile, $viewer);
+        }
+
         $payload = $this->payload($profile, $viewer);
 
         return [
-            'contents' => $format === 'csv'
-                ? $this->csvPayload($payload)
-                : json_encode($payload, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT),
+            'contents' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT),
             'record_ids' => array_values(array_map(static fn (array $record): string => (string) $record['id'], $payload['records'])),
         ];
     }
 
-    /** @param array<string, mixed> $payload */
-    private function csvPayload(array $payload): string
+    /** @return array{contents: string, record_ids: list<string>} */
+    private function csvFile(FinancialProfile $profile, User $viewer): array
     {
         $handle = fopen('php://temp', 'w+');
         if ($handle === false) {
             throw new \RuntimeException('The export stream could not be opened.');
         }
 
-        fputcsv($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
-        foreach (['to_pay', 'to_receive'] as $bucket) {
-            foreach ($payload['totals'][$bucket] as $currency => $amount) {
-                fputcsv($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
-            }
-        }
+        $recordIds = [];
 
-        foreach ($payload['records'] as $record) {
-            fputcsv($handle, ['record', $record['id'], '', '', $record['title'], '', $record['is_archived'] ? 'archived' : 'active', '', '', '', '', '']);
-            foreach ($record['obligations'] as $obligation) {
-                fputcsv($handle, ['obligation', $obligation['id'], $record['id'], '', $obligation['title'], $obligation['direction'], $obligation['status'], $obligation['currency'] ?? '', '', $obligation['due_on'] ?? '', $obligation['quantity']['total'] ?? '', '']);
-                foreach ($obligation['confirmed_movements'] as $movement) {
-                    fputcsv($handle, ['movement', $movement['id'], $record['id'], $obligation['id'], '', $obligation['direction'], $movement['status'], $movement['currency'], $movement['amount_minor'], $movement['occurred_on'], '', '']);
-                }
-                foreach ($obligation['confirmed_returns'] as $return) {
-                    fputcsv($handle, ['return', $return['id'], $record['id'], $obligation['id'], '', $obligation['direction'], 'confirmed', '', '', $return['occurred_on'], $return['quantity'], '']);
+        try {
+            fputcsv($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
+            $totals = $this->profileTotals->forProfile($profile, $viewer);
+            foreach (['to_pay', 'to_receive'] as $bucket) {
+                foreach ($totals[$bucket] as $currency => $amount) {
+                    fputcsv($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
                 }
             }
-        }
-        foreach ($payload['attachments'] as $attachment) {
-            fputcsv($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
-        }
-        foreach ($payload['activity'] as $activity) {
-            fputcsv($handle, [
-                'activity',
-                $activity['id'],
-                '',
-                '',
-                $activity['action'],
-                '',
-                '',
-                '',
-                '',
-                $activity['occurred_at'],
-                '',
-                '',
-                $activity['actor'],
-                json_encode($activity['before'], JSON_THROW_ON_ERROR),
-                json_encode($activity['after'], JSON_THROW_ON_ERROR),
-            ]);
-        }
 
-        rewind($handle);
-        $csv = stream_get_contents($handle);
-        fclose($handle);
+            $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
+            foreach ($ids->chunk(200) as $batch) {
+                $records = $this->visibleRecords($profile, $viewer)
+                    ->whereKey($batch->all())
+                    ->with([
+                        'obligations.moneySubject',
+                        'obligations.quantitySubject',
+                        'obligations.moneyMovements' => function (Relation $query): void {
+                            $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
+                        },
+                        'obligations.quantityReturns' => function (Relation $query): void {
+                            $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
+                        },
+                    ])
+                    ->oldest('created_at')
+                    ->oldest('id')
+                    ->get();
 
-        return $csv === false ? '' : $csv;
+                foreach ($records as $record) {
+                    $recordIds[] = (string) $record->getKey();
+                    fputcsv($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
+                    foreach ($record->obligations as $obligation) {
+                        fputcsv($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject?->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject?->total ?? '', '']);
+                        foreach ($obligation->moneyMovements as $movement) {
+                            fputcsv($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
+                        }
+                        foreach ($obligation->quantityReturns as $return) {
+                            fputcsv($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
+                        }
+                    }
+                }
+            }
+
+            foreach ($this->attachmentManifest($profile, $viewer) as $attachment) {
+                fputcsv($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
+            }
+            foreach ($this->activities($profile, $viewer) as $activity) {
+                fputcsv($handle, [
+                    'activity',
+                    $activity['id'],
+                    '',
+                    '',
+                    $activity['action'],
+                    '',
+                    '',
+                    '',
+                    '',
+                    $activity['occurred_at'],
+                    '',
+                    '',
+                    $activity['actor'],
+                    json_encode($activity['before'], JSON_THROW_ON_ERROR),
+                    json_encode($activity['after'], JSON_THROW_ON_ERROR),
+                ]);
+            }
+
+            rewind($handle);
+            $csv = stream_get_contents($handle);
+            if ($csv === false) {
+                throw new \RuntimeException('The export stream could not be read.');
+            }
+
+            return ['contents' => $csv, 'record_ids' => $recordIds];
+        } finally {
+            fclose($handle);
+        }
     }
 
     /** @param Collection<int, Record> $records
