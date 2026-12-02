@@ -6,52 +6,84 @@ use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
-use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
+use App\Features\PromiseTracker\Domain\Queries\MoneyBalanceQuery;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Domain\StringNormalizer;
+use App\Features\PromiseTracker\Models\ImportBatch;
 use App\Features\PromiseTracker\Models\ImportRow;
 use App\Features\PromiseTracker\Models\Obligation;
-use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Builder;
 
 final class ImportMatcher
 {
     public function __construct(
-        private readonly OutstandingBalance $outstandingBalance,
+        private readonly MoneyBalanceQuery $moneyBalanceQuery,
         private readonly RecordVisibilityQuery $recordVisibilityQuery,
     ) {}
 
-    public function suggest(ImportRow $row, User $user): ?Obligation
+    public function suggestForBatch(ImportBatch $batch, User $user): void
     {
-        $row->loadMissing('batch.profile');
-        $obligations = $this->recordVisibilityQuery->forUser($row->batch->profile->records()->getQuery(), $user)
-            ->where('is_archived', false)
-            ->with(['obligations.moneySubject', 'obligations.record.partyLinks.party'])
-            ->get()
-            ->flatMap(static fn (Record $record): EloquentCollection => $record->obligations)
-            ->filter(fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money
-                && $obligation->status === ObligationStatus::Open
-                && $obligation->moneySubject?->currency === $row->currency
-                && ($this->outstandingBalance->forObligation($obligation)[$row->currency] ?? 0) >= $row->amount_minor)
-            ->sortBy(function (Obligation $obligation) use ($row): array {
-                $dateDistance = abs($obligation->due_on?->diffInDays($row->occurred_on) ?? 3650);
-                $description = StringNormalizer::lowercase((string) $row->description);
-                $nameMatch = $description !== '' && str_contains(StringNormalizer::lowercase((string) $obligation->title), $description) ? 0 : 1;
-
-                return [$nameMatch, $dateDistance, $obligation->getKey()];
-            })
-            ->first();
-
-        if (! $obligations instanceof Obligation) {
-            return null;
+        $batch->loadMissing('profile');
+        $currencies = $batch->rows()->distinct()->pluck('currency');
+        if ($currencies->isEmpty()) {
+            return;
         }
 
-        $row->forceFill([
-            'suggested_obligation_id' => $obligations->getKey(),
-            'suggested_entry' => ($obligations->direction === Direction::Payable ? MoneyEntry::Payment : MoneyEntry::Collection)->value,
-        ])->save();
+        $visibleRecords = $this->recordVisibilityQuery->forUser($batch->profile->records()->getQuery(), $user)
+            ->where('is_archived', false)
+            ->select('records.id');
+        $obligations = Obligation::query()
+            ->whereIn('record_id', $visibleRecords)
+            ->where('subject_type', SubjectType::Money->value)
+            ->where('status', ObligationStatus::Open->value)
+            ->whereHas('moneySubject', fn (Builder $query): Builder => $query->whereIn('currency', $currencies))
+            ->with('moneySubject')
+            ->get();
+        $balances = $this->moneyBalanceQuery->forObligations($obligations->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())->all());
+        $candidates = [];
+        foreach ($obligations as $obligation) {
+            $currency = $obligation->moneySubject?->currency;
+            if ($currency === null) {
+                continue;
+            }
+            $balance = $balances[(string) $obligation->getKey()][$currency] ?? 0;
+            if ($balance > 0) {
+                $candidates[$currency][] = [
+                    'obligation' => $obligation,
+                    'balance' => $balance,
+                    'title' => StringNormalizer::lowercase((string) $obligation->title),
+                ];
+            }
+        }
 
-        return $obligations;
+        $batch->rows()->eachById(function (ImportRow $row) use ($candidates): void {
+            $description = StringNormalizer::lowercase((string) $row->description);
+            $best = null;
+            $bestRank = null;
+
+            foreach ($candidates[$row->currency] ?? [] as $candidate) {
+                if ($candidate['balance'] < $row->amount_minor) {
+                    continue;
+                }
+                $obligation = $candidate['obligation'];
+                $nameMatch = $description !== '' && str_contains($candidate['title'], $description) ? 0 : 1;
+                $dateDistance = abs($obligation->due_on?->diffInDays($row->occurred_on) ?? 3650);
+                $rank = [$nameMatch, $dateDistance, (string) $obligation->getKey()];
+                if ($bestRank === null || $rank < $bestRank) {
+                    $best = $obligation;
+                    $bestRank = $rank;
+                }
+            }
+
+            if ($best === null) {
+                return;
+            }
+
+            $row->forceFill([
+                'suggested_obligation_id' => $best->getKey(),
+                'suggested_entry' => ($best->direction === Direction::Payable ? MoneyEntry::Payment : MoneyEntry::Collection)->value,
+            ])->save();
+        }, 200);
     }
 }
