@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/authz.git",
-                "reference": "e391f392095c762e41b8c1e6036a93fdfa18f7b6"
+                "reference": "2b546a14ba872d19129989ca4363f7d1350ce1b9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/authz/zipball/e391f392095c762e41b8c1e6036a93fdfa18f7b6",
-                "reference": "e391f392095c762e41b8c1e6036a93fdfa18f7b6",
+                "url": "https://api.github.com/repos/AIArmada/authz/zipball/2b546a14ba872d19129989ca4363f7d1350ce1b9",
+                "reference": "2b546a14ba872d19129989ca4363f7d1350ce1b9",
                 "shasum": ""
             },
             "require": {
@@ -58,8 +58,7 @@
                 "issues": "https://github.com/AIArmada/authz/issues",
                 "source": "https://github.com/AIArmada/authz/tree/main"
             },
-            "time": "2026-12-02T22:49:36+00:00",
-            "published-time": "2026-12-02T22:49:41+00:00"
+            "time": "2026-12-04T14:44:00+00:00"
         },
         {
             "name": "aiarmada/commerce-support",
@@ -67,18 +66,19 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/commerce-support.git",
-                "reference": "9f3b62ba89efb56e258e87f02073843740e15ad9"
+                "reference": "2556e6cab2e402b829575965fce2daba63c72cad"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/commerce-support/zipball/9f3b62ba89efb56e258e87f02073843740e15ad9",
-                "reference": "9f3b62ba89efb56e258e87f02073843740e15ad9",
+                "url": "https://api.github.com/repos/AIArmada/commerce-support/zipball/2556e6cab2e402b829575965fce2daba63c72cad",
+                "reference": "2556e6cab2e402b829575965fce2daba63c72cad",
                 "shasum": ""
             },
             "require": {
                 "akaunting/laravel-money": "^6.0.3",
                 "brick/math": "^1.0",
                 "ext-intl": "*",
+                "ext-pdo_pgsql": "*",
                 "illuminate/contracts": "^13.40.0",
                 "illuminate/database": "^13.40.0",
                 "illuminate/http": "^13.40.0",
@@ -134,8 +134,7 @@
                 "issues": "https://github.com/aiarmada/commerce/issues",
                 "source": "https://github.com/aiarmada/commerce"
             },
-            "time": "2026-12-02T22:50:05+00:00",
-            "published-time": "2026-12-02T22:50:21+00:00"
+            "time": "2026-12-05T06:54:13+00:00"
         },
         {
             "name": "aiarmada/filament-authz",
