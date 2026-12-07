@@ -10,7 +10,7 @@ use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Enums\ReminderChannel;
 use App\Features\PromiseTracker\Domain\Enums\ReminderStatus;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
-use App\Features\PromiseTracker\Models\NotificationPreference;
+use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Reminder;
 use App\Features\PromiseTracker\Models\User;
@@ -154,10 +154,7 @@ test('due evaluation uses each profile timezone across a midnight boundary', fun
 test('disabled reminder preference suppresses only delivery and re-enabling restores the next delivery', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
-    NotificationPreference::factory()->for($user)->create([
-        'type' => NotificationType::ReminderDue,
-        'enabled' => false,
-    ]);
+    app(SetNotificationPreference::class)->handle($user, NotificationType::ReminderDue, false);
     $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Preference target',
         'direction' => Direction::Payable->value,
@@ -177,7 +174,7 @@ test('disabled reminder preference suppresses only delivery and re-enabling rest
     expect(Reminder::query()->whereKey($first->getKey())->firstOrFail()->status->value)->toBe(ReminderStatus::Sent->value)
         ->and($user->fresh()->notifications()->count())->toBe(0);
 
-    NotificationPreference::query()->where('user_id', $user->getKey())->update(['enabled' => true]);
+    app(SetNotificationPreference::class)->handle($user, NotificationType::ReminderDue, true);
     $second = Reminder::query()->create([
         'obligation_id' => $obligation->getKey(),
         'remind_on' => today(),

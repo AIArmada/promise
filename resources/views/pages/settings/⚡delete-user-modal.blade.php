@@ -1,7 +1,9 @@
 <?php
 
 use App\Features\PromiseTracker\Concerns\PasswordValidationRules;
+use App\Features\PromiseTracker\Actions\Auth\DeleteUserAccount;
 use App\Features\PromiseTracker\Actions\Auth\Logout;
+use App\Features\PromiseTracker\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -13,13 +15,16 @@ new class extends Component {
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(Logout $logout, DeleteUserAccount $delete): void
     {
         $this->validate([
             'password' => $this->currentPasswordRules(),
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        $delete->handle($user);
+        $logout();
 
         $this->redirect('/', navigate: true);
     }

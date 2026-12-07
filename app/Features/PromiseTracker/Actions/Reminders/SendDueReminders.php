@@ -2,9 +2,11 @@
 
 namespace App\Features\PromiseTracker\Actions\Reminders;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationChannel;
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
+use App\Features\PromiseTracker\Domain\Enums\ReminderChannel;
 use App\Features\PromiseTracker\Domain\Enums\ReminderStatus;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Models\FinancialProfile;
@@ -89,8 +91,11 @@ final class SendDueReminders
 
         return User::query()
             ->whereIn('id', $recipientIds->unique()->values())
-            ->whereDoesntHave('notificationPreferences', function (Builder $query): void {
-                $query->where('type', NotificationType::ReminderDue->value)->where('enabled', false);
+            ->whereDoesntHave('notificationPreferences', function (Builder $query) use ($reminder): void {
+                $channel = $reminder->channel === ReminderChannel::Mail ? NotificationChannel::Email : NotificationChannel::InApp;
+                $query->where('category', NotificationType::ReminderDue->value)
+                    ->where('channel', $channel->value)
+                    ->where('is_enabled', false);
             })
             ->get()
             ->filter(fn (User $recipient): bool => Gate::forUser($recipient)->allows('view', $record))

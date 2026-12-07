@@ -1,34 +1,35 @@
 <?php
 
-use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::create('notification_preferences', function (Blueprint $table): void {
+        Schema::create(config('commerce-support.database.tables.notification_preferences', 'notification_preferences'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
-            $table->string('type', 80);
-            $table->boolean('enabled')->default(true);
-            $table->timestamps();
-            $table->unique(['user_id', 'type']);
+            $table->string('user_type')->index();
+            $table->string('user_id')->index();
+            $table->string('category')->nullable()->index();
+            $table->string('channel')->index();
+            $table->boolean('is_enabled')->default(true);
+            $table->time('quiet_hours_start')->nullable();
+            $table->time('quiet_hours_end')->nullable();
+            $table->string('digest_frequency')->default('instant')->index();
+            $table->time('digest_delivery_time')->nullable();
+            $table->jsonb('channels_ordering')->nullable();
+            $table->jsonb('fallback_channels')->nullable();
+            $table->jsonb('meta')->nullable();
+            $table->timestampsTz();
+            $table->unique(['user_type', 'user_id', 'category', 'channel'], 'notification_preferences_owner_category_channel_unique');
+            $table->index(['user_type', 'user_id', 'channel']);
         });
-
-        Schema::getConnection()->statement("ALTER TABLE notification_preferences ADD CONSTRAINT notification_preferences_type_valid CHECK (type IN ('".implode("','", array_column(NotificationType::cases(), 'value'))."'))");
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('notification_preferences');
+        Schema::dropIfExists(config('commerce-support.database.tables.notification_preferences', 'notification_preferences'));
     }
 };

@@ -4,7 +4,7 @@ use App\Features\PromiseTracker\Concerns\ProfileValidationRules;
 use App\Features\PromiseTracker\Actions\Data\UpdateUserLocaleData;
 use App\Features\PromiseTracker\Actions\Profiles\UpdateUserLocale;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
-use App\Features\PromiseTracker\Models\NotificationPreference;
+use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
@@ -32,19 +32,12 @@ new #[Title('Profile settings')] class extends Component {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
         $this->locale = Auth::user()->locale;
-        $preference = NotificationPreference::query()->firstOrCreate(
-            ['user_id' => Auth::id(), 'type' => NotificationType::ReminderDue],
-            ['enabled' => true],
-        );
-        $this->reminderNotificationsEnabled = $preference->enabled;
-        $this->shareAcceptedNotificationsEnabled = NotificationPreference::query()->firstOrCreate(
-            ['user_id' => Auth::id(), 'type' => NotificationType::ShareAccepted],
-            ['enabled' => true],
-        )->enabled;
-        $this->shareDisputedNotificationsEnabled = NotificationPreference::query()->firstOrCreate(
-            ['user_id' => Auth::id(), 'type' => NotificationType::ShareDisputed],
-            ['enabled' => true],
-        )->enabled;
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        $preferences = app(SetNotificationPreference::class);
+        $this->reminderNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ReminderDue);
+        $this->shareAcceptedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareAccepted);
+        $this->shareDisputedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareDisputed);
     }
 
     /**
@@ -79,10 +72,9 @@ new #[Title('Profile settings')] class extends Component {
 
     public function updatedReminderNotificationsEnabled(bool $enabled): void
     {
-        NotificationPreference::query()->updateOrCreate(
-            ['user_id' => Auth::id(), 'type' => NotificationType::ReminderDue],
-            ['enabled' => $enabled],
-        );
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        app(SetNotificationPreference::class)->handle($user, NotificationType::ReminderDue, $enabled);
 
         Flux::toast(variant: 'success', text: $enabled ? __('Reminder notifications enabled.') : __('Reminder notifications disabled.'));
     }
@@ -99,10 +91,9 @@ new #[Title('Profile settings')] class extends Component {
 
     private function updateNotificationPreference(NotificationType $type, bool $enabled, string $label): void
     {
-        NotificationPreference::query()->updateOrCreate(
-            ['user_id' => Auth::id(), 'type' => $type],
-            ['enabled' => $enabled],
-        );
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        app(SetNotificationPreference::class)->handle($user, $type, $enabled);
 
         Flux::toast(variant: 'success', text: $enabled ? $label.' enabled.' : $label.' disabled.');
     }
