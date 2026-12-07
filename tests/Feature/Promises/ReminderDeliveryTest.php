@@ -2,6 +2,7 @@
 
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
 use App\Features\PromiseTracker\Actions\Data\ScheduleReminderData;
+use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Actions\Reminders\ScheduleReminder;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
@@ -10,7 +11,6 @@ use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Enums\ReminderChannel;
 use App\Features\PromiseTracker\Domain\Enums\ReminderStatus;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
-use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Reminder;
 use App\Features\PromiseTracker\Models\User;
