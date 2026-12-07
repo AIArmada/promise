@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create(config('commerce-support.database.tables.notification_preferences', 'notification_preferences'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('user_type')->index();
-            $table->string('user_id')->index();
+            $table->uuid('user_id')->index();
             $table->string('category')->nullable()->index();
             $table->string('channel')->index();
             $table->boolean('is_enabled')->default(true);
