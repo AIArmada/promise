@@ -12,17 +12,17 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/authz.git",
-                "reference": "7dd80bd244089fa47d5881c1b75267c3bdaa6bb5"
+                "reference": "2e46ba99f51900b173ff6d190891df0b26c56b0f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/authz/zipball/7dd80bd244089fa47d5881c1b75267c3bdaa6bb5",
-                "reference": "7dd80bd244089fa47d5881c1b75267c3bdaa6bb5",
+                "url": "https://api.github.com/repos/AIArmada/authz/zipball/2e46ba99f51900b173ff6d190891df0b26c56b0f",
+                "reference": "2e46ba99f51900b173ff6d190891df0b26c56b0f",
                 "shasum": ""
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-permission": "^8.5.2"
             },
@@ -58,7 +58,7 @@
                 "issues": "https://github.com/AIArmada/authz/issues",
                 "source": "https://github.com/AIArmada/authz/tree/main"
             },
-            "time": "2026-12-07T11:50:55+00:00",
+            "time": "2026-12-07T13:44:27+00:00",
             "published-time": "2026-12-07T11:51:00+00:00"
         },
         {
@@ -67,12 +67,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/commerce-support.git",
-                "reference": "fabd6e5290c05e82fa27321f9919c8bdff828544"
+                "reference": "19081caaf07225dd6273b8947585e5536c06b540"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/commerce-support/zipball/fabd6e5290c05e82fa27321f9919c8bdff828544",
-                "reference": "fabd6e5290c05e82fa27321f9919c8bdff828544",
+                "url": "https://api.github.com/repos/AIArmada/commerce-support/zipball/19081caaf07225dd6273b8947585e5536c06b540",
+                "reference": "19081caaf07225dd6273b8947585e5536c06b540",
                 "shasum": ""
             },
             "require": {
@@ -87,7 +87,7 @@
                 "lorisleiva/laravel-actions": "^2.13.0",
                 "nunomaduro/essentials": "^1.2.0",
                 "owen-it/laravel-auditing": "^14.0.7",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-activitylog": "^5.1.6",
                 "spatie/laravel-data": "^4.23.1",
                 "spatie/laravel-health": "^1.42.0",
@@ -135,7 +135,7 @@
                 "issues": "https://github.com/aiarmada/commerce/issues",
                 "source": "https://github.com/aiarmada/commerce"
             },
-            "time": "2026-12-07T11:50:31+00:00",
+            "time": "2026-12-07T13:38:45+00:00",
             "published-time": "2026-12-07T11:50:47+00:00"
         },
         {
@@ -144,19 +144,19 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/filament-authz.git",
-                "reference": "083601a8262ed41b4d1d297fcbd9a22f38a773e7"
+                "reference": "6dcba4104320b7ac817282dedabae1511057f241"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/filament-authz/zipball/083601a8262ed41b4d1d297fcbd9a22f38a773e7",
-                "reference": "083601a8262ed41b4d1d297fcbd9a22f38a773e7",
+                "url": "https://api.github.com/repos/AIArmada/filament-authz/zipball/6dcba4104320b7ac817282dedabae1511057f241",
+                "reference": "6dcba4104320b7ac817282dedabae1511057f241",
                 "shasum": ""
             },
             "require": {
                 "aiarmada/authz": "self.version",
                 "aiarmada/commerce-support": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-permission": "^8.5.2"
             },
@@ -190,7 +190,7 @@
                 "issues": "https://github.com/AIArmada/filament-authz/issues",
                 "source": "https://github.com/AIArmada/filament-authz/tree/main"
             },
-            "time": "2026-12-07T11:46:58+00:00",
+            "time": "2026-12-07T13:40:37+00:00",
             "published-time": "2026-12-07T11:47:03+00:00"
         },
         {
