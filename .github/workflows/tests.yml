@@ -54,10 +54,15 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.5'
+          php-version: '8.6'
           tools: composer:2.11.3
           coverage: none
           extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_pgsql, zip
+
+      - name: Verify stable PHP 8.6 runtime
+        run: |
+          php -v
+          php -r 'if (PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 6 || PHP_EXTRA_VERSION !== "") { exit(1); }'
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -74,9 +79,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-composer-${{ hashFiles('composer.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.6-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-php-8.5-composer-
+            ${{ runner.os }}-${{ runner.arch }}-php-8.6-composer-
 
       - name: Prepare Laravel runtime
         run: |
