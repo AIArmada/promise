@@ -7,7 +7,7 @@
 #   1. Laravel caches (config/route/view/compiled) are cleared.
 #   2. PHP-FPM is reloaded so OPcache drops stale bytecode.
 #
-# Step 2 is not optional: /etc/php/8.5/fpm/php.ini sets
+# Step 2 is not optional: /etc/php/8.6/fpm/php.ini sets
 # opcache.validate_timestamps = 0, so edited PHP and compiled Blade views are
 # served from cache until the pool is reloaded. Clearing caches alone rewrites
 # the compiled view at the same path, which the cached Opcodes still shadow.
@@ -16,7 +16,7 @@
 # the change touches resources/.
 #
 # Usage: ./scripts/deploy.sh                 (or: composer deploy)
-#        PHP_FPM_SERVICE=php8.4-fpm ./scripts/deploy.sh
+#        PHP_FPM_SERVICE=php8.6-fpm ./scripts/deploy.sh
 set -e
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
