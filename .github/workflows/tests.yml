@@ -102,5 +102,8 @@ jobs:
       - name: Migrate test database
         run: php artisan migrate --force
 
+      - name: Commerce source inventory (temporary audit)
+        run: php tools/commerce-source-inventory.php
+
       - name: Run CI checks
         run: composer ci:check
