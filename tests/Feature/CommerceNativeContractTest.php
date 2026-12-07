@@ -24,6 +24,11 @@ final class CommerceNativeContractTest extends TestCase
         self::assertFalse(config('filament-authz.impersonate.enabled'));
         self::assertSame(Role::class, config('permission.models.role'));
         self::assertSame(Permission::class, config('permission.models.permission'));
+        self::assertSame('roles', config('permission.table_names.roles'));
+        self::assertSame('permissions', config('permission.table_names.permissions'));
+        self::assertFalse(config('permission.teams'));
+        self::assertFalse(config('permission.enable_wildcard_permission'));
+        self::assertFileDoesNotExist(config_path('permission.php'));
     }
 
     public function test_explicit_commerce_source_references_resolve_to_installed_packages(): void
