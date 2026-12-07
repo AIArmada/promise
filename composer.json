@@ -9,7 +9,7 @@
     ],
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "aiarmada/authz": "dev-main",
         "aiarmada/commerce-support": "dev-main",
         "aiarmada/filament-authz": "dev-main",
