@@ -69,9 +69,6 @@
       "App\\Features\\PromiseTracker\\Actions\\Notifications\\MarkNotificationsRead",
       "App\\Features\\PromiseTracker\\Actions\\Reminders\\SendDueReminders"
     ],
-    "table:notification_preferences": [
-      "App\\Features\\PromiseTracker\\Actions\\Profiles\\UpdateFinancialProfile"
-    ],
     "table:obligation_charge_terms": [
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\SaveChargeTerms",
@@ -195,7 +192,8 @@
       "App\\Features\\PromiseTracker\\Actions\\Auth\\CreateNewUser",
       "App\\Features\\PromiseTracker\\Actions\\Auth\\ResetUserPassword",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\UpdateUserLocale",
-      "App\\Features\\PromiseTracker\\Persistence\\SaveAppAuthenticationSecret"
+      "App\\Features\\PromiseTracker\\Persistence\\SaveAppAuthenticationSecret",
+      "App\\Features\\PromiseTracker\\Actions\\Auth\\DeleteUserAccount"
     ],
     "store:private": [
       "App\\Features\\PromiseTracker\\Actions\\Evidence\\AttachEvidence",

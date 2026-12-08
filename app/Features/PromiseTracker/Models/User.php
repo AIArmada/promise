@@ -2,7 +2,7 @@
 
 namespace App\Features\PromiseTracker\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasNotificationPreferences;
 use App\Features\PromiseTracker\Persistence\SaveAppAuthenticationSecret;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
@@ -49,7 +49,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     protected $table = 'users';
 
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, HasUuids, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasNotificationPreferences, HasRoles, HasUuids, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /** @var list<string> */
     public const STAFF_ROLES = ['support_agent', 'support_lead', 'support_auditor', 'security_admin'];
@@ -103,12 +103,6 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function financialProfiles(): HasMany
     {
         return $this->hasMany(FinancialProfile::class, 'owner_user_id');
-    }
-
-    /** @return HasMany<NotificationPreference, $this> */
-    public function notificationPreferences(): HasMany
-    {
-        return $this->hasMany(NotificationPreference::class);
     }
 
     /**

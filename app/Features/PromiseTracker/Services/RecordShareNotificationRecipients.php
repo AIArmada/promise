@@ -2,6 +2,7 @@
 
 namespace App\Features\PromiseTracker\Services;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationChannel;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Record;
@@ -27,7 +28,9 @@ final class RecordShareNotificationRecipients
         return User::query()
             ->whereIn('id', $recipientIds)
             ->whereDoesntHave('notificationPreferences', function (Builder $query) use ($type): void {
-                $query->where('type', $type->value)->where('enabled', false);
+                $query->where('category', $type->value)
+                    ->where('channel', NotificationChannel::InApp->value)
+                    ->where('is_enabled', false);
             })
             ->get()
             ->filter(fn (User $user): bool => Gate::forUser($user)->allows('view', $record))

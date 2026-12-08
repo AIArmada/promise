@@ -1,5 +1,7 @@
 <?php
 
+use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
+use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -48,6 +50,9 @@ test('email verification status is unchanged when email address is unchanged', f
 
 test('user can delete their account', function () {
     $user = User::factory()->create();
+    $other = User::factory()->create();
+    app(SetNotificationPreference::class)->handle($user, NotificationType::ReminderDue, false);
+    app(SetNotificationPreference::class)->handle($other, NotificationType::ReminderDue, false);
 
     $this->actingAs($user);
 
@@ -60,7 +65,9 @@ test('user can delete their account', function () {
         ->assertRedirect('/');
 
     expect($user->fresh())->toBeNull()
-        ->and(auth()->check())->toBeFalse();
+        ->and(auth()->check())->toBeFalse()
+        ->and($user->notificationPreferences()->count())->toBe(0)
+        ->and($other->notificationPreferences()->count())->toBe(2);
 });
 
 test('correct password must be provided to delete account', function () {

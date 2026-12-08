@@ -2,9 +2,11 @@
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\PromiseTracker\Actions\Staff\ApproveSupportAccess;
+use App\Features\PromiseTracker\Actions\Staff\AssignStaffRole;
 use App\Features\PromiseTracker\Actions\Staff\CloseSupportCase;
 use App\Features\PromiseTracker\Actions\Staff\OpenSupportCase;
 use App\Features\PromiseTracker\Actions\Staff\RequestSupportAccess;
+use App\Features\PromiseTracker\Actions\Staff\RevokeStaffRole;
 use App\Features\PromiseTracker\Actions\Staff\RevokeSupportAccess;
 use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
 use App\Features\PromiseTracker\Domain\Enums\SupportCaseStatus;
@@ -90,4 +92,29 @@ test('closed cases cannot receive new access requests', function () {
 
     expect(fn () => app(RequestSupportAccess::class)->handle($requester, $case->fresh()))
         ->toThrow(AuthorizationException::class);
+});
+
+test('staff role mutations require security authorization and preserve the audit trail', function (): void {
+    $security = lifecycleStaffUser('security_admin');
+    $agent = lifecycleStaffUser('support_agent');
+    $target = User::factory()->create();
+
+    expect(fn () => app(AssignStaffRole::class)->handle($agent, $target, 'support_lead'))
+        ->toThrow(AuthorizationException::class);
+
+    expect(fn () => app(AssignStaffRole::class)->handle($security, $target, 'unseeded'))
+        ->toThrow(ValidationException::class);
+
+    app(AssignStaffRole::class)->handle($security, $target, 'support_lead');
+
+    expect($target->fresh()->hasRole('support_lead', 'web'))->toBeTrue();
+
+    expect(fn () => app(RevokeStaffRole::class)->handle($agent, $target, 'support_lead'))
+        ->toThrow(AuthorizationException::class);
+
+    app(RevokeStaffRole::class)->handle($security, $target, 'support_lead');
+
+    expect($target->fresh()->hasRole('support_lead', 'web'))->toBeFalse()
+        ->and(SupportAuditEntry::query()->where('action', 'staff.role.assigned')->count())->toBe(1)
+        ->and(SupportAuditEntry::query()->where('action', 'staff.role.revoked')->count())->toBe(1);
 });

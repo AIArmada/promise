@@ -3,7 +3,6 @@
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
-use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\SupportAuditLogger;
@@ -21,18 +20,19 @@ class AssignStaffRole
             throw ValidationException::withMessages(['role' => 'Only seeded staff roles can be assigned.']);
         }
 
-        $role = Role::query()->where('name', $roleName)->where('guard_name', 'web')->first();
-
-        if ($role === null) {
-            throw ValidationException::withMessages(['role' => 'The selected staff role has not been seeded.']);
-        }
-
-        DB::transaction(function () use ($actor, $roleName, $role, $target): void {
+        DB::transaction(function () use ($actor, $roleName, $target): void {
             $lockedTarget = User::query()->whereKey($target->getKey())->lockForUpdate()->firstOrFail();
-            app(RoleAdministrationApi::class)->assignRole(
+            $assigned = app(RoleAdministrationApi::class)->assignExistingRole(
                 new RecordReference($lockedTarget->getMorphClass(), (string) $lockedTarget->getKey()),
-                (string) $role->getKey(),
+                $roleName,
+                'web',
+                null,
             );
+
+            if (! $assigned) {
+                throw ValidationException::withMessages(['role' => 'The selected staff role could not be assigned.']);
+            }
+
             app(SupportAuditLogger::class)->record($actor, 'staff.role.assigned', subject: $lockedTarget, metadata: ['result' => $roleName]);
         });
     }
