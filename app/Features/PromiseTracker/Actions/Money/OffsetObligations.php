@@ -15,6 +15,7 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordParty;
 use App\Features\PromiseTracker\Models\User;
+use App\Features\PromiseTracker\Persistence\ConfirmedMovementWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +24,7 @@ class OffsetObligations
 {
     public function __construct(
         private readonly OutstandingBalance $outstandingBalance,
-        private readonly RecordMoneyMovement $recordMoneyMovement,
+        private readonly ConfirmedMovementWriter $writer,
     ) {}
 
     /** @return array{payable: MoneyMovement, receivable: MoneyMovement} */
@@ -87,7 +88,7 @@ class OffsetObligations
                 throw ValidationException::withMessages(['occurredOn' => 'An offset cannot be recorded in the future.']);
             }
 
-            $payableMovement = $this->recordMoneyMovement->handle(
+            $payableMovement = $this->writer->handle(
                 $user,
                 $payable,
                 RecordMovementData::confirmed(
@@ -99,7 +100,7 @@ class OffsetObligations
                     activityAction: 'offset_applied',
                 ),
             );
-            $receivableMovement = $this->recordMoneyMovement->handle(
+            $receivableMovement = $this->writer->handle(
                 $user,
                 $receivable,
                 RecordMovementData::confirmed(

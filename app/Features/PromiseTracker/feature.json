@@ -55,7 +55,7 @@
     "table:money_movements": [
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Money\\OffsetObligations",
-      "App\\Features\\PromiseTracker\\Actions\\Money\\RecordMoneyMovement",
+      "App\\Features\\PromiseTracker\\Persistence\\ConfirmedMovementWriter",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",
       "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
@@ -75,7 +75,7 @@
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\SaveChargeTerms",
       "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
-      "App\\Features\\PromiseTracker\\Actions\\Money\\RecordMoneyMovement"
+      "App\\Features\\PromiseTracker\\Persistence\\ConfirmedMovementWriter"
     ],
     "table:obligation_shares": [
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
@@ -90,7 +90,7 @@
       "App\\Features\\PromiseTracker\\Actions\\Shares\\DisputeShare",
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Money\\OffsetObligations",
-      "App\\Features\\PromiseTracker\\Actions\\Money\\RecordMoneyMovement",
+      "App\\Features\\PromiseTracker\\Persistence\\ConfirmedMovementWriter",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\ReopenCommitment",
       "App\\Features\\PromiseTracker\\Actions\\Records\\UpdatePromiseDetails",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",

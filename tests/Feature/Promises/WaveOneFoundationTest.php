@@ -2,6 +2,7 @@
 
 use App\Features\PromiseTracker\Actions\Data\CreateBudgetPeriodData;
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
+use App\Features\PromiseTracker\Actions\Data\OffsetObligationsData;
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
 use App\Features\PromiseTracker\Actions\Data\ReduceObligationData;
 use App\Features\PromiseTracker\Actions\Data\ScheduleReminderData;
@@ -9,6 +10,7 @@ use App\Features\PromiseTracker\Actions\Data\SetExchangeRateData;
 use App\Features\PromiseTracker\Actions\Data\SettleObligationData;
 use App\Features\PromiseTracker\Actions\Data\SnoozeReminderData;
 use App\Features\PromiseTracker\Actions\Data\VoidMovementData;
+use App\Features\PromiseTracker\Actions\Money\OffsetObligations;
 use App\Features\PromiseTracker\Actions\Money\RecordMoneyMovement;
 use App\Features\PromiseTracker\Actions\Money\VoidMovement;
 use App\Features\PromiseTracker\Actions\Obligations\DisputeObligation;
@@ -219,7 +221,7 @@ test('forgiveness, write-off, and offset bounds are checked under lock and settl
     expect(fn () => app(RecordMoneyMovement::class)->handle(
         $user,
         $obligation,
-        RecordMovementData::confirmed(1001, 'MYR', MoneyEntry::Offset, today()->toDateString()),
+        RecordMovementData::confirmed(100, 'MYR', MoneyEntry::Offset, today()->toDateString(), calculation: ['counterparty_agreement_attested' => true]),
     ))->toThrow(ValidationException::class);
     expect($obligation->moneyMovements()->count())->toBe(1);
 
@@ -247,28 +249,30 @@ test('voiding a linked offset reverses both movements and reopens both obligatio
     $profile = $user->financialProfiles()->firstOrFail();
     $createPromise = app(CreatePromise::class);
     $payable = $createPromise->handle($user, $profile, CreatePromiseData::fromInput([
-        'partyName' => 'Offset payable',
+        'partyName' => 'Offset counterparty',
+        'purpose' => 'Offset payable',
         'direction' => Direction::Payable->value,
         'amount' => '10.00',
     ], 'MYR'));
     $receivable = $createPromise->handle($user, $profile, CreatePromiseData::fromInput([
-        'partyName' => 'Offset receivable',
+        'partyName' => 'Offset counterparty',
+        'partyId' => $payable->partyLinks()->where('is_primary', true)->firstOrFail()->party_id,
+        'purpose' => 'Offset receivable',
         'direction' => Direction::Receivable->value,
         'amount' => '10.00',
     ], 'MYR'));
     $payableObligation = $payable->obligations->firstOrFail();
     $receivableObligation = $receivable->obligations->firstOrFail();
-    $firstMovement = app(RecordMoneyMovement::class)->handle(
-        $user,
-        $payableObligation,
-        RecordMovementData::confirmed(1000, 'MYR', MoneyEntry::Offset, today()->toDateString()),
-    );
-    $secondMovement = app(RecordMoneyMovement::class)->handle(
-        $user,
-        $receivableObligation,
-        RecordMovementData::confirmed(1000, 'MYR', MoneyEntry::Offset, today()->toDateString()),
-    );
-    $firstMovement->forceFill(['linked_movement_id' => $secondMovement->getKey()])->save();
+    $pair = app(OffsetObligations::class)->handle($user, OffsetObligationsData::fromInput([
+        'payableObligationId' => $payableObligation->getKey(),
+        'receivableObligationId' => $receivableObligation->getKey(),
+        'amount' => '10.00',
+        'currency' => 'MYR',
+        'occurredOn' => today()->toDateString(),
+        'agreementAttested' => true,
+    ]));
+    $firstMovement = $pair['payable'];
+    $secondMovement = $pair['receivable'];
 
     app(VoidMovement::class)->handle($user, $firstMovement, VoidMovementData::fromInput(['reason' => 'Offset reversed']));
 
