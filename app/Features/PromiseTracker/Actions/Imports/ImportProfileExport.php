@@ -183,7 +183,11 @@ class ImportProfileExport
             throw ValidationException::withMessages(['file' => __('promises.restore_version_unsupported')]);
         }
 
-        if (! is_array($decoded['profile'] ?? null)) {
+        if (($decoded['restorable'] ?? null) === false) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_export_partial')]);
+        }
+
+        if (($decoded['restorable'] ?? null) !== true || ! is_array($decoded['profile'] ?? null)) {
             throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
         }
 

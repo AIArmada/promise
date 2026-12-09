@@ -1,13 +1,19 @@
 <?php
 
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
+use App\Features\PromiseTracker\Actions\Data\OffsetObligationsData;
 use App\Features\PromiseTracker\Actions\Data\RecordGuarantorData;
 use App\Features\PromiseTracker\Actions\Data\RecordQuantityReturnData;
 use App\Features\PromiseTracker\Actions\Data\SaveChargeTermsData;
+use App\Features\PromiseTracker\Actions\Data\SetRecordVisibilityData;
+use App\Features\PromiseTracker\Actions\Data\VoidMovementData;
+use App\Features\PromiseTracker\Actions\Money\OffsetObligations;
+use App\Features\PromiseTracker\Actions\Money\VoidMovement;
 use App\Features\PromiseTracker\Actions\Obligations\SaveChargeTerms;
 use App\Features\PromiseTracker\Actions\Quantities\ReturnQuantity;
 use App\Features\PromiseTracker\Actions\Records\AddRecordGuarantor;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
+use App\Features\PromiseTracker\Actions\Records\SetRecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
@@ -371,4 +377,50 @@ test('export totals and ZIP attachments are constrained to the exported record s
     ]);
     expect(collect(app(ProfileExport::class)->attachmentFiles($profile, $user, $ids))->pluck('id')->all())->toBe([$attachment->getKey()])
         ->and(collect(app(ProfileExport::class)->attachmentFiles($profile, $user, [])))->toBeEmpty();
+});
+
+test('exports redact linked movement identities outside the viewer scope without losing visible history', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    ProfileMember::query()->forceCreate([
+        'profile_id' => $profile->getKey(),
+        'user_id' => $member->getKey(),
+        'role' => MemberRole::Viewer,
+        'accepted_at' => now(),
+    ]);
+    $records = [];
+    foreach ([Direction::Payable, Direction::Receivable] as $direction) {
+        $records[] = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+            'partyName' => 'Offset counterparty',
+            'purpose' => $direction->value,
+            'direction' => $direction->value,
+            'amount' => '100.00',
+            'visibility' => RecordVisibility::Shared->value,
+        ], 'MYR'));
+    }
+    $pair = app(OffsetObligations::class)->handle($owner, OffsetObligationsData::fromInput([
+        'payableObligationId' => $records[0]->obligations()->firstOrFail()->getKey(),
+        'receivableObligationId' => $records[1]->obligations()->firstOrFail()->getKey(),
+        'amount' => '25.00',
+        'currency' => 'MYR',
+        'occurredOn' => today($profile->timezone)->toDateString(),
+        'agreementAttested' => true,
+    ]));
+    app(VoidMovement::class)->handle($owner, $pair['payable'], VoidMovementData::fromInput(['reason' => 'Correction']));
+    app(SetRecordVisibility::class)->handle($owner, $records[1], SetRecordVisibilityData::fromInput(['visibility' => RecordVisibility::Private->value]));
+
+    $export = app(ProfileExport::class);
+    $ownerPayload = $export->payload($profile, $owner);
+    $memberPayload = $export->payload($profile, $member);
+    $memberJson = $export->toJson($profile, $member);
+    $memberCsv = $export->toCsv($profile, $member);
+
+    expect($ownerPayload['restorable'])->toBeTrue()
+        ->and($memberPayload['restorable'])->toBeFalse()
+        ->and($memberPayload['records'])->toHaveCount(1)
+        ->and($memberJson)->toContain($pair['payable']->getKey())
+        ->and($memberJson)->not->toContain($pair['receivable']->getKey())
+        ->and($memberCsv)->not->toContain($pair['receivable']->getKey())
+        ->and(json_decode($memberJson, true, flags: JSON_THROW_ON_ERROR))->toBe($memberPayload);
 });

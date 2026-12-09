@@ -2,6 +2,7 @@
 
 namespace App\Features\PromiseTracker\Domain\Queries;
 
+use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Models\ActivityEntry;
 use App\Features\PromiseTracker\Models\Attachment;
@@ -63,17 +64,19 @@ final class ProfileExport
         $records = [];
         $recordIds = [];
         $parties = [];
+        $restorable = true;
         foreach ($this->recordBatches($profile, $viewer) as $batch) {
             $this->collectParties($batch, $parties);
             foreach ($batch as $record) {
                 $records[] = $this->record($record);
+                $restorable = $restorable && $this->hasCompleteOffsetPairs($record);
                 $recordIds[] = (string) $record->getKey();
             }
         }
         ksort($parties);
 
         return [
-            ...$this->header($profile, $viewer, $recordIds),
+            ...$this->header($profile, $viewer, $recordIds, $restorable),
             'parties' => array_values($parties),
             'records' => $records,
             'attachments' => iterator_to_array($this->attachmentManifest($profile, $viewer, $recordIds), false),
@@ -224,6 +227,7 @@ final class ProfileExport
         $records = $this->temporaryStream();
         $recordIds = [];
         $parties = [];
+        $restorable = true;
 
         try {
             foreach ($this->recordBatches($profile, $viewer) as $batch) {
@@ -233,12 +237,13 @@ final class ProfileExport
                         $this->writeBytes($records, ",\n");
                     }
                     $this->writeBytes($records, json_encode($this->record($record), JSON_THROW_ON_ERROR));
+                    $restorable = $restorable && $this->hasCompleteOffsetPairs($record);
                     $recordIds[] = (string) $record->getKey();
                 }
             }
             ksort($parties);
 
-            $header = json_encode([...$this->header($profile, $viewer, $recordIds), 'parties' => array_values($parties)], JSON_THROW_ON_ERROR);
+            $header = json_encode([...$this->header($profile, $viewer, $recordIds, $restorable), 'parties' => array_values($parties)], JSON_THROW_ON_ERROR);
             $this->writeBytes($handle, substr($header, 0, -1).",\n\"records\":[\n");
             rewind($records);
             if (stream_copy_to_stream($records, $handle) === false) {
@@ -303,10 +308,11 @@ final class ProfileExport
      * @param  list<string>  $recordIds
      * @return array<string, mixed>
      */
-    private function header(FinancialProfile $profile, User $viewer, array $recordIds): array
+    private function header(FinancialProfile $profile, User $viewer, array $recordIds, bool $restorable): array
     {
         return [
             'version' => 3,
+            'restorable' => $restorable,
             'profile' => [
                 'id' => $profile->getKey(),
                 'name' => $profile->name,
@@ -324,6 +330,7 @@ final class ProfileExport
     private function recordBatches(FinancialProfile $profile, User $viewer): Generator
     {
         $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
+        $snapshotIds = array_values($ids->all());
 
         foreach ($ids->chunk(200) as $batch) {
             yield $this->visibleRecords($profile, $viewer)
@@ -338,8 +345,14 @@ final class ProfileExport
                     'obligations.chargeTerms.fixedTotalAgreedBy',
                     'obligations.shares.party',
                     'obligations.instalments.allocations',
-                    'obligations.moneyMovements' => function (Relation $query): void {
-                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
+                    'obligations.moneyMovements' => function (Relation $query) use ($profile, $viewer, $snapshotIds): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with([
+                            'attachments',
+                            'linkedMovement' => function (Relation $linked) use ($profile, $viewer, $snapshotIds): void {
+                                $linked->whereIn('obligation_id', $this->visibleObligationIds($profile, $viewer, $snapshotIds))
+                                    ->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
+                            },
+                        ]);
                     },
                     'obligations.quantityReturns' => function (Relation $query): void {
                         $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
@@ -383,6 +396,19 @@ final class ProfileExport
                 }
             }
         }
+    }
+
+    private function hasCompleteOffsetPairs(Record $record): bool
+    {
+        foreach ($record->obligations as $obligation) {
+            foreach ($obligation->moneyMovements as $movement) {
+                if ($movement->entry === MoneyEntry::Offset && $movement->linkedMovement === null) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /** @return array<string, mixed> */
@@ -503,7 +529,7 @@ final class ProfileExport
                 'void_reason' => $movement->void_reason,
                 'period_key' => $movement->period_key,
                 'calculation' => $movement->calculation,
-                'linked_movement_id' => $movement->linked_movement_id,
+                'linked_movement_id' => $movement->linkedMovement?->getKey(),
                 'attachments' => $movement->attachments->modelKeys(),
             ])->values()->all(),
             'confirmed_returns' => $obligation->quantityReturns->map(fn (QuantityReturn $return): array => [
@@ -563,11 +589,29 @@ final class ProfileExport
                 'subject_type' => $activity->subject_type,
                 'subject_id' => $activity->subject_id,
                 'actor' => $activity->actor?->name,
-                'before' => $activity->before,
-                'after' => $activity->after,
+                'before' => $this->visibleActivityData($activity->before, $profile, $viewer, $recordIds),
+                'after' => $this->visibleActivityData($activity->after, $profile, $viewer, $recordIds),
                 'occurred_at' => $activity->occurred_at->toIso8601String(),
             ];
         }
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $data
+     * @param  list<string>  $recordIds
+     * @return array<string, mixed>|null
+     */
+    private function visibleActivityData(?array $data, FinancialProfile $profile, User $viewer, array $recordIds): ?array
+    {
+        $linkedId = $data['paired_movement_id'] ?? null;
+        if (is_string($linkedId) && ! MoneyMovement::query()
+            ->whereKey($linkedId)
+            ->whereIn('obligation_id', $this->visibleObligationIds($profile, $viewer, $recordIds))
+            ->exists()) {
+            $data['paired_movement_id'] = null;
+        }
+
+        return $data;
     }
 
     /** @return Builder<Record> */

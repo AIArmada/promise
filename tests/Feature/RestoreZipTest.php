@@ -215,6 +215,14 @@ class RestoreZipTest extends TestCase
         self::assertSame(7500, app(OutstandingBalance::class)->forObligation($restoredReceivable)['MYR']);
 
         $profileCount = $user->financialProfiles()->count();
+        try {
+            $this->restorePayload($user, array_replace($payload, ['restorable' => false]));
+            self::fail('A partial offset export must not be restored.');
+        } catch (ValidationException $exception) {
+            self::assertSame(__('promises.restore_export_partial'), $exception->errors()['file'][0]);
+            self::assertSame($profileCount, $user->financialProfiles()->count());
+        }
+
         foreach ([
             ['linked_movement_id' => null],
             ['linked_movement_id' => $pair['payable']->getKey()],
@@ -294,6 +302,7 @@ class RestoreZipTest extends TestCase
         self::assertSame(true, $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE));
         $zip->addFromString('export.json', json_encode([
             'version' => 3,
+            'restorable' => true,
             'profile' => [],
             'parties' => [],
             'records' => [],
