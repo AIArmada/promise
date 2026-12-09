@@ -19,3 +19,15 @@ Status: implementation draft. Depends on W00–09; global/locale/security founda
 
 ## Acceptance
 Global core runs Malaysia plus a second-country test fixture; currency precision/timezone/localization/payment capabilities and privacy correct. Entitlements cannot lock users out of personal records; billing retry safe. Performance and usability targets independently measured, recovery rehearsed, legal/provider/trademark reviews documented, exact-head CI green. No production launch if external required gates missing. No completion claim based solely on this document. Follow master invariants.
+
+## Mandatory clean-cut gate (all waves, no exceptions)
+
+- [ ] No backward compatibility: replace the superseded contract in the same change; no aliases, shims, dual reads/writes, old endpoints, old payload readers, version bridges, compatibility adapters or fallback branches for obsolete behavior. Update every caller, consumer, fixture and test to the canonical contract.
+- [ ] No legacy and no leftovers: remove superseded classes, files, routes, views, assets, config/env keys, translations, jobs, commands, schema objects, dependencies, dead branches, stale docs and obsolete tests. One canonical implementation per responsibility; keep only currently supported product behavior, not its previous implementation.
+- [ ] No backfill: existing-table schema changes belong directly in the original creating migration; consolidate historical alter/drop/rename/repair migrations into canonical creation definitions and delete obsolete migration files. Create new migrations only for genuinely new tables. No transitional schema, data conversion scripts, silent data repair or upgrade-only paths.
+- [ ] Verify fresh PostgreSQL 19 migrate/seed and the complete exact-head CI; audit the resulting schema, source tree, callers, tests and documentation for obsolete names/paths and duplicate responsibilities. Record the actual removed paths and commands/results in the PR. A green CI alone is insufficient. Do not merge while any scoped violation remains.
+- [ ] A clean cut does not authorize destruction of actual user records or production resets. Use disposable environments for fresh-schema verification; if deployment/data preservation conflicts with the clean-cut contract, disclose the blocker and keep the PR unmerged rather than adding a compatibility layer or backfill. Legitimate current-format user export/restore, immutable ledger corrections, business audit history, and the iPromise Legacy continuity feature are product functionality, not obsolete compatibility mechanisms.
+
+This is a binding acceptance criterion for every PR in W00–11, not a final-wave cleanup task.
+
+**Wave-specific audit:** Verify all W00–11 clean-cut gates across the entire repository, including schema, dependencies, artifacts, docs and tests. Remove obsolete contracts instead of deferring cleanup; final gate cannot waive earlier gates.
