@@ -66,7 +66,7 @@ final class Create extends Component
         $this->partyId = $prefill['partyId'] ?? null;
         $this->purpose = $prefill['purpose'] ?? '';
         $direction = $prefill['direction'] ?? request()->query('direction');
-        $this->direction = (is_string($direction) ? Direction::tryFrom($direction) : null)?->value ?? $this->direction;
+        $this->direction = (is_string($direction) ? Direction::tryFrom($direction) : null)->value ?? $this->direction;
         $subject = $prefill['subjectType'] ?? request()->query('subjectType');
         $this->subjectType = (is_string($subject) ? SubjectType::tryFrom($subject) : null) ?? $this->subjectType;
         $this->amount = $prefill['amount'] ?? '';
