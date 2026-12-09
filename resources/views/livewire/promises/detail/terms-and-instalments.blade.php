@@ -77,7 +77,7 @@
                 <div><dt class="text-zinc-500">{{ __('promises.basis_period') }}</dt><dd class="font-medium">{{ $chargeTermsGuardedAccrual ? ($chargeTerms->kind === 'interest' ? __('charges.guard.interest_blocked') : __('charges.guard.non_fixed_profit_blocked')) : ($chargeTerms->basis ? ($chargeTerms->basis === 'fixed_total' ? __('charges.fixed_total.label') : __('promises.charge_basis_values.'.$chargeTerms->basis)) : '—').' · '.($chargeTerms->period ? __('promises.charge_period_values.'.$chargeTerms->period) : '—') }}</dd></div>
                 <div><dt class="text-zinc-500">{{ __('promises.lifetime_cap') }}</dt><dd class="font-medium">{{ $chargeTerms->cap_minor === null ? __('app.none') : \App\Features\PromiseTracker\Domain\Money\Money::display((int) $chargeTerms->cap_minor, (string) $chargeObligation->moneySubject->currency) }}</dd></div>
                 <div><dt class="text-zinc-500">{{ __('promises.allocation') }}</dt><dd class="font-medium">{{ __('promises.allocation_values.'.$chargeTerms->allocation_order) }}</dd></div>
-                <div><dt class="text-zinc-500">{{ __('promises.terms_acceptance') }}</dt><dd class="font-medium">{{ $chargeTermsAccepted ? __('promises.accepted') : __('promises.not_accepted') }}</dd></div>
+                <div><dt class="text-zinc-500">{{ __('promises.terms_attestation') }}</dt><dd class="font-medium">{{ $chargeTermsAttested ? __('promises.attested') : __('promises.not_attested') }}</dd></div>
                 @if ($chargeTerms->basis === 'fixed_total')
                     <div><dt class="text-zinc-500">{{ __('charges.fixed_total.label') }}</dt><dd class="font-medium">{{ $chargeTerms->fixed_total_agreed_upfront_at ? __('app.yes') : __('app.no') }}</dd></div>
                 @endif
@@ -165,7 +165,6 @@
                 </div>
                 <div class="flex flex-wrap gap-5 text-sm">
                     <label class="flex items-center gap-3"><input wire:model="chargeIsFormal" type="checkbox" class="rounded border-zinc-300 text-emerald-600" /> {{ __('promises.formal_promise_description') }}</label>
-                    <label class="flex items-center gap-3"><input wire:model="chargeAutoApplyOnAcceptance" type="checkbox" class="rounded border-zinc-300 text-emerald-600" /> {{ __('promises.auto_apply_after_acceptance') }}</label>
                 </div>
                 @foreach (['chargeTerms', 'kind', 'basis', 'period', 'rate', 'cap', 'totalPayable', 'penaltyKind', 'penaltyValue', 'currency'] as $chargeError)
                     @error($chargeError)<flux:text class="text-red-700">{{ $message }}</flux:text>@enderror

@@ -133,7 +133,6 @@ test('member activity exports exclude private charge terms and guarantor subject
         'penaltyValue' => '',
         'allocationOrder' => 'charges_first',
         'isFormal' => false,
-        'autoApplyOnAcceptance' => false,
         'fixedTotalAgreedUpfront' => false,
     ]));
     $party = $profile->parties()->create([

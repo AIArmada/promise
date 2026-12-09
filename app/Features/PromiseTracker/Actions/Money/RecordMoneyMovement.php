@@ -102,7 +102,7 @@ final class RecordMoneyMovement
             $this->instalmentAllocator->allocateConfirmedReduction($movement, $currentBalance);
 
             if (in_array($entry, [MoneyEntry::OpeningBalance, MoneyEntry::Advance], true)) {
-                $this->invalidateChargeAcceptanceAfterPrincipalChange($lockedObligation, $user);
+                $this->invalidateChargeAttestationAfterPrincipalChange($lockedObligation, $user);
             }
 
             $this->outstandingBalance->forget($lockedObligation);
@@ -136,7 +136,7 @@ final class RecordMoneyMovement
         });
     }
 
-    private function invalidateChargeAcceptanceAfterPrincipalChange(Obligation $obligation, User $user): void
+    private function invalidateChargeAttestationAfterPrincipalChange(Obligation $obligation, User $user): void
     {
         $terms = ObligationChargeTerm::query()
             ->whereKey($obligation->getKey())
@@ -148,15 +148,13 @@ final class RecordMoneyMovement
 
         $before = [
             'mode' => $terms->mode,
-            'accepted_terms_hash' => $terms->accepted_terms_hash,
+            'is_formal' => $terms->is_formal,
             'fixed_total_agreed_upfront_at' => $terms->fixed_total_agreed_upfront_at?->toIso8601String(),
         ];
         $mode = $terms->mode === 'auto_apply' ? 'auto_propose' : $terms->mode;
         $terms->forceFill([
             'mode' => $mode,
-            'accepted_terms_hash' => null,
-            'accepted_at' => null,
-            'accepted_name' => null,
+            'is_formal' => false,
             'fixed_total_agreed_upfront_at' => null,
             'fixed_total_agreed_upfront_by' => null,
         ]);
@@ -172,7 +170,7 @@ final class RecordMoneyMovement
             before: $before,
             after: [
                 'mode' => $terms->mode,
-                'accepted_terms_hash' => null,
+                'is_formal' => false,
                 'fixed_total_agreed_upfront_at' => null,
                 'terms_hash' => $newHash,
             ],

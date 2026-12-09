@@ -74,7 +74,6 @@ final class RecordShareView
                     'penalty_value' => $obligation->chargeTerms->penalty_value,
                     'allocation_order' => $obligation->chargeTerms->allocation_order,
                     'is_formal' => $obligation->chargeTerms->is_formal,
-                    'auto_apply_on_acceptance' => $obligation->chargeTerms->auto_apply_on_acceptance,
                     'fixed_total_agreed_upfront_at' => $obligation->chargeTerms->fixed_total_agreed_upfront_at,
                     'currency' => $obligation->moneySubject->currency,
                 ];
@@ -143,7 +142,6 @@ final class RecordShareView
             'terms' => $terms,
             'agreement_hash' => $hash,
             'agreement' => $snapshot,
-            'has_terms' => $terms !== [],
             'acknowledgement_current' => $share->acknowledged_hash === $hash,
             'balances' => $balances,
             'breakdowns' => $breakdowns,

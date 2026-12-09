@@ -98,9 +98,7 @@ final class GenerateCharges
 
             $currency = (string) $lockedObligation->moneySubject->currency;
             $termsHash = $this->chargeTermsHash->forObligation($lockedObligation);
-            $termsAccepted = $terms->accepted_terms_hash !== null
-                && hash_equals((string) $terms->accepted_terms_hash, $termsHash);
-            $autoApplyAllowed = $termsAccepted || $terms->is_formal;
+            $autoApplyAllowed = $this->chargeTermsHash->isAttested($terms, $termsHash);
             if ($terms->mode === 'auto_apply' && ! $autoApplyAllowed) {
                 return 0;
             }

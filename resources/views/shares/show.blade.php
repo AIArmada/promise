@@ -117,9 +117,6 @@
                                 <div class="mt-1 text-zinc-600 dark:text-zinc-300">{{ __('share.percentage_penalty', ['percent' => number_format($term['penalty_value'] / 100, 2)]) }}</div>
                             @endif
                         @endif
-                        @if ($term['auto_apply_on_acceptance'])
-                            <div class="mt-1 text-zinc-600 dark:text-zinc-300">{{ __('share.automatic_after_acceptance') }}</div>
-                        @endif
                         @if ($term['is_formal'])
                             <div class="mt-1 text-zinc-600 dark:text-zinc-300">{{ __('share.formal_promise') }}</div>
                         @endif
@@ -171,8 +168,9 @@
                     <label class="block text-sm font-medium">{{ __('share.your_name') }}
                         <input name="name" required maxlength="255" class="mt-1 block w-full rounded-lg border-zinc-300 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
                     </label>
+                    <p class="text-sm text-zinc-600 dark:text-zinc-300">{{ __('share.acknowledgement_evidence_only') }}</p>
                     <input type="hidden" name="agreementHash" value="{{ $agreement_hash }}" />
-                    <button type="submit" class="app-primary-link rounded-lg px-4 py-2.5 text-sm font-semibold">{{ $has_terms ? __('share.accept_terms') : __('share.acknowledge') }}</button>
+                    <button type="submit" class="app-primary-link rounded-lg px-4 py-2.5 text-sm font-semibold">{{ __('share.acknowledge') }}</button>
                     @error('share')<p class="text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
                     @error('agreementHash')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
                 </form>

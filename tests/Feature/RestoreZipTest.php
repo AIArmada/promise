@@ -160,7 +160,7 @@ class RestoreZipTest extends TestCase
         self::assertSame('reducing_simple', $restoredObligation->chargeTerms->basis);
         self::assertSame('0.01000000', (string) $restoredObligation->chargeTerms->rate);
         self::assertNotSame('source-terms-hash', $restoredObligation->chargeTerms->terms_hash);
-        self::assertNull($restoredObligation->chargeTerms->accepted_at);
+        self::assertFalse($restoredObligation->chargeTerms->is_formal);
         self::assertArrayNotHasKey(
             'record_count',
             $restored->activityEntries()->where('action', 'profile_restored')->firstOrFail()->after,

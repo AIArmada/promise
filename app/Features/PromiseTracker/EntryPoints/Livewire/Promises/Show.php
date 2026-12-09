@@ -200,8 +200,6 @@ final class Show extends Component
 
     public bool $chargeIsFormal = false;
 
-    public bool $chargeAutoApplyOnAcceptance = false;
-
     public bool $fixedTotalAgreedUpfront = false;
 
     public ?TemporaryUploadedFile $evidenceFile = null;
@@ -587,7 +585,6 @@ final class Show extends Component
             'penaltyValue' => $this->chargePenaltyValue,
             'allocationOrder' => $this->chargeAllocationOrder,
             'isFormal' => $this->chargeIsFormal,
-            'autoApplyOnAcceptance' => $this->chargeAutoApplyOnAcceptance,
             'fixedTotalAgreedUpfront' => $this->fixedTotalAgreedUpfront,
         ]));
         $this->record->refresh();
@@ -799,7 +796,7 @@ final class Show extends Component
             ? $balanceBreakdown->forObligation($chargeObligation)
             : [];
         $chargeTerms = $chargeObligation?->chargeTerms;
-        $chargeTermsAccepted = false;
+        $chargeTermsAttested = false;
         $chargeTermsGuardedAccrual = false;
         $chargeTermsGuardedPenalty = false;
         $chargePreview = [];
@@ -844,9 +841,9 @@ final class Show extends Component
                 && $chargeTerms instanceof ObligationChargeTerm
                 && $chargeTerms->penalty_kind === 'percent_of_overdue';
 
-            if ($chargeTerms instanceof ObligationChargeTerm && $chargeTerms->accepted_terms_hash !== null) {
+            if ($chargeTerms instanceof ObligationChargeTerm) {
                 $currentTermsHash = $chargeTermsHash->forObligation($chargeObligation);
-                $chargeTermsAccepted = hash_equals((string) $chargeTerms->accepted_terms_hash, $currentTermsHash);
+                $chargeTermsAttested = $chargeTermsHash->isAttested($chargeTerms, $currentTermsHash);
             }
 
             $previewTerms = new ObligationChargeTerm([
@@ -901,7 +898,7 @@ final class Show extends Component
             'movements' => $obligation->moneyMovements,
             'chargeObligation' => $chargeObligation,
             'chargeTerms' => $chargeTerms,
-            'chargeTermsAccepted' => $chargeTermsAccepted,
+            'chargeTermsAttested' => $chargeTermsAttested,
             'chargeTermsGuardedAccrual' => $chargeTermsGuardedAccrual,
             'chargeTermsGuardedPenalty' => $chargeTermsGuardedPenalty,
             'chargePreview' => $chargePreview,
@@ -997,7 +994,6 @@ final class Show extends Component
                 : (string) $terms->penalty_value);
         $this->chargeAllocationOrder = $terms->allocation_order;
         $this->chargeIsFormal = $terms->is_formal;
-        $this->chargeAutoApplyOnAcceptance = $terms->auto_apply_on_acceptance;
         $this->fixedTotalAgreedUpfront = $terms->fixed_total_agreed_upfront_at !== null;
 
         if ($this->profile->interest_free_mode) {

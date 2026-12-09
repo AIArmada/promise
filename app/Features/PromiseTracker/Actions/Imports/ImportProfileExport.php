@@ -486,8 +486,7 @@ class ImportProfileExport
     {
         foreach ($terms as [$obligation, $termData]) {
             $mode = $this->requiredString($termData, 'mode');
-            $isFormal = $this->optionalBool($termData, 'is_formal', false);
-            if ($mode === 'auto_apply' && ! $isFormal) {
+            if ($mode === 'auto_apply') {
                 $mode = 'auto_propose';
             }
             $terms = $obligation->chargeTerms()->create([
@@ -502,13 +501,9 @@ class ImportProfileExport
                 'penalty_kind' => $this->requiredString($termData, 'penalty_kind'),
                 'penalty_value' => $this->optionalInt($termData, 'penalty_value'),
                 'allocation_order' => $this->requiredString($termData, 'allocation_order'),
-                'is_formal' => $isFormal,
-                'auto_apply_on_acceptance' => $this->optionalBool($termData, 'auto_apply_on_acceptance', false),
+                'is_formal' => false,
                 'next_charge_on' => $this->optionalString($termData, 'next_charge_on'),
                 'last_charge_on' => $this->optionalString($termData, 'last_charge_on'),
-                'accepted_terms_hash' => null,
-                'accepted_at' => null,
-                'accepted_name' => null,
                 'fixed_total_agreed_upfront_at' => null,
                 'fixed_total_agreed_upfront_by' => null,
                 'fixed_total_posted_at' => $this->optionalString($termData, 'fixed_total_posted_at'),

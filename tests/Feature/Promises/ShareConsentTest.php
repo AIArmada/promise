@@ -17,7 +17,6 @@ use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
-use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Notifications\NotificationCenter;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as PromiseShow;
 use App\Features\PromiseTracker\Models\Attachment;
@@ -27,6 +26,8 @@ use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Notifications\ShareAccepted;
 use App\Features\PromiseTracker\Notifications\ShareDisputed;
+use App\Features\PromiseTracker\Persistence\GenerateCharges;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -145,7 +146,8 @@ test('share page exposes confirmed history and terms without private evidence na
         ->assertSee('Lifetime cap:')
         ->assertSee('Percentage penalty on overdue amount: 2.50%')
         ->assertDontSee('agreement.pdf')
-        ->assertSee('I accept these terms')
+        ->assertSee('Acknowledge this promise')
+        ->assertSee('It does not authorize or post any charge or payment.')
         ->assertDontSee('Private internal note')
         ->assertDontSee('Unrelated promise')
         ->assertDontSee('Proposed charge must stay hidden')
@@ -190,7 +192,7 @@ test('share pages translate stored flat and reducing-simple charge bases', funct
         ->assertDontSee('share.charge_bases.reducing_simple');
 });
 
-test('versioned matching terms acceptance promotes auto-apply without posting a charge', function () {
+test('unverified guest acknowledgement preserves evidence without authorizing or posting charges', function () {
     $owner = User::factory()->create();
     $profile = $owner->financialProfiles()->firstOrFail();
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
@@ -206,13 +208,12 @@ test('versioned matching terms acceptance promotes auto-apply without posting a 
         'basis' => 'fixed_total',
         'period' => 'monthly',
         'total_payable_minor' => 6000,
-        'auto_apply_on_acceptance' => true,
         'fixed_total_agreed_upfront_at' => now(),
         'fixed_total_agreed_upfront_by' => $owner->getKey(),
         'fixed_total_posted_at' => null,
     ]);
     $shareResult = app(CreateRecordShare::class)->handle($owner, $record, CreateRecordShareData::fromInput([]));
-    $hash = app(ChargeTermsHash::class)->forObligation($obligation->fresh());
+    $hash = app(AgreementSnapshot::class)->hash(app(AgreementSnapshot::class)->forRecord($record));
 
     $this->post(route('shares.acknowledge', ['token' => $shareResult['token']]), [
         'name' => 'Amina',
@@ -220,18 +221,18 @@ test('versioned matching terms acceptance promotes auto-apply without posting a 
     ])->assertRedirect(route('shares.show', ['token' => $shareResult['token']]));
 
     $term = $term->fresh();
-    expect($term->accepted_terms_hash)->toBe($hash)
-        ->and($term->terms_hash)->toBe($hash)
-        ->and($term->accepted_name)->toBe('Amina')
-        ->and($term->accepted_at)->not->toBeNull()
-        ->and($term->mode)->toBe('auto_apply')
-        ->and($term->fixed_total_posted_at)->not->toBeNull()
-        ->and($obligation->moneyMovements()->count())->toBe(2)
-        ->and($obligation->moneyMovements()->where('entry', MoneyEntry::ProfitCharge->value)->where('status', MovementStatus::Confirmed->value)->exists())->toBeTrue();
+    expect($shareResult['share']->fresh()->acknowledged_hash)->toBe($hash)
+        ->and($shareResult['share']->fresh()->acknowledged_name)->toBe('Amina')
+        ->and($term->is_formal)->toBeFalse()
+        ->and($term->mode)->toBe('auto_propose')
+        ->and($term->fixed_total_posted_at)->toBeNull()
+        ->and($obligation->moneyMovements()->count())->toBe(1);
+    app(GenerateCharges::class)->forObligation($obligation, CarbonImmutable::now($profile->timezone));
+    expect($obligation->moneyMovements()->where('entry', MoneyEntry::ProfitCharge->value)->where('status', MovementStatus::Confirmed->value)->exists())->toBeFalse();
 
     $this->get(route('shares.show', ['token' => $shareResult['token']]))
         ->assertOk()
-        ->assertDontSee('I accept these terms')
+        ->assertDontSee('Acknowledge this promise')
         ->assertSee('Acknowledged by Amina');
 });
 
@@ -280,7 +281,7 @@ test('plain acknowledgement works without charge terms and records share notific
         ->assertSee('Acknowledge this promise')
         ->assertSee('Counterparty owes the recording profile')
         ->assertDontSee('They owe you')
-        ->assertDontSee('I accept these terms');
+        ->assertSee('It does not authorize or post any charge or payment.');
     $this->post(route('shares.acknowledge', ['token' => $shareResult['token']]), ['name' => 'Sam', 'agreementHash' => app(AgreementSnapshot::class)->hash(app(AgreementSnapshot::class)->forRecord($record))])
         ->assertRedirect(route('shares.show', ['token' => $shareResult['token']]));
 
