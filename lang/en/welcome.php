@@ -107,7 +107,7 @@ return [
     'trust_heading' => 'A record your family could rely on.',
     'trust_description' => 'Simple rules for recording balances, evidence and access.',
     'principle_visibility_title' => 'Visibility follows your choice',
-    'principle_visibility_desc' => 'New records are shared with profile members. Private records stay visible only to their creator and the profile owner.',
+    'principle_visibility_desc' => 'Choose whether to share a record with profile members. Restricted records are visible to their creator and the profile owner.',
     'principle_movement_title' => 'Confirmed movements count',
     'principle_movement_desc' => 'Only confirmed movements change the balance; past updates stay in the record.',
     'principle_currency_title' => 'Currencies stay separate',

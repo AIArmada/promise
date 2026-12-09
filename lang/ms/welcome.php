@@ -107,7 +107,7 @@ return [
     'trust_heading' => 'Rekod yang boleh diharapkan keluarga.',
     'trust_description' => 'Peraturan mudah untuk merekod baki, bukti dan akses.',
     'principle_visibility_title' => 'Keterlihatan mengikut pilihan',
-    'principle_visibility_desc' => 'Rekod baharu dikongsi dengan ahli profil. Rekod peribadi hanya dapat dilihat oleh pencipta dan pemilik profil.',
+    'principle_visibility_desc' => 'Pilih sama ada mahu berkongsi rekod dengan ahli profil. Rekod terhad dapat dilihat oleh pencipta dan pemilik profil.',
     'principle_movement_title' => 'Baki berdasarkan pergerakan disahkan',
     'principle_movement_desc' => 'Hanya pergerakan yang disahkan mengubah baki; kemas kini lalu kekal dalam rekod.',
     'principle_currency_title' => 'Mata wang kekal berasingan',

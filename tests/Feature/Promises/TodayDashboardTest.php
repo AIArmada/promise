@@ -3,7 +3,10 @@
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Money\Money;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Create;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Today\Index;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,4 +46,18 @@ test('today dashboard shows scoped attention items and masks balances until requ
         ->assertDontSee(Money::display(56789, 'MYR'))
         ->set('showBalances', false)
         ->assertDontSee(Money::display(12345, 'MYR'));
+});
+
+test('goal shortcuts select the subject and direction without putting private details in URLs', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+
+    Livewire::withQueryParams(['direction' => 'receivable', 'subjectType' => 'quantity', 'partyName' => 'Ignored', 'note' => 'Ignored'])
+        ->actingAs($user)
+        ->test(Create::class, ['profile' => $profile])
+        ->assertSet('direction', Direction::Receivable->value)
+        ->assertSet('subjectType', SubjectType::Quantity)
+        ->assertSet('visibility', RecordVisibility::Private)
+        ->assertSet('partyName', '')
+        ->assertSet('note', '');
 });

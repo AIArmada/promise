@@ -22,7 +22,7 @@ final class PromiseShowData
     }
 
     /** @return array<string, string> */
-    public function restartQuery(Record $record): array
+    public function prefill(Record $record): array
     {
         $obligation = $record->obligations()
             ->with(['quantitySubject', 'commitmentSubject', 'moneySubject'])
@@ -34,7 +34,7 @@ final class PromiseShowData
             ->where('is_primary', true)
             ->with('party')
             ->first()?->party;
-        $query = [
+        $prefill = [
             'partyName' => $primaryParty->display_name ?? '',
             'purpose' => $record->title,
             'direction' => $obligation->direction->value,
@@ -43,16 +43,16 @@ final class PromiseShowData
             'note' => (string) ($record->note ?? ''),
         ];
         if ($primaryParty !== null) {
-            $query['partyId'] = $primaryParty->getKey();
+            $prefill['partyId'] = $primaryParty->getKey();
         }
 
         if ($obligation->moneySubject !== null) {
-            $query['amount'] = '';
-            $query['currency'] = $obligation->moneySubject->currency;
+            $prefill['amount'] = '';
+            $prefill['currency'] = $obligation->moneySubject->currency;
         }
 
         if ($obligation->quantitySubject !== null) {
-            $query += [
+            $prefill += [
                 'quantityName' => $obligation->quantitySubject->name,
                 'quantityTotal' => (string) $obligation->quantitySubject->total,
                 'quantityUnit' => $obligation->quantitySubject->unit,
@@ -61,10 +61,10 @@ final class PromiseShowData
         }
 
         if ($obligation->commitmentSubject !== null) {
-            $query['doneCriteria'] = $obligation->commitmentSubject->done_criteria;
+            $prefill['doneCriteria'] = $obligation->commitmentSubject->done_criteria;
         }
 
-        return $query;
+        return $prefill;
     }
 
     public function evidenceParent(Record $record, ?string $movementId, ?string $returnId): Model

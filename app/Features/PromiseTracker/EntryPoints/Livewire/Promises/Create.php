@@ -57,23 +57,30 @@ final class Create extends Component
         $this->profile = $profile;
         Gate::authorize('createObligation', $profile);
 
-        $this->partyName = (string) request()->query('partyName', '');
-        $this->partyId = filled(request()->query('partyId')) ? (string) request()->query('partyId') : null;
-        $this->purpose = (string) request()->query('purpose', '');
-        $direction = Direction::tryFrom((string) request()->query('direction', $this->direction));
-        $this->direction = $direction === null ? $this->direction : $direction->value;
-        $this->subjectType = SubjectType::tryFrom((string) request()->query('subjectType', $this->subjectType->value)) ?? $this->subjectType;
-        $this->amount = (string) request()->query('amount', '');
-        $requestedCurrency = (string) request()->query('currency', $profile->base_currency);
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+
+        /** @var array<string, string> $prefill */
+        $prefill = session()->pull('promise-prefill.'.$user->getKey().'.'.$profile->getKey(), []);
+        $this->partyName = $prefill['partyName'] ?? '';
+        $this->partyId = $prefill['partyId'] ?? null;
+        $this->purpose = $prefill['purpose'] ?? '';
+        $direction = $prefill['direction'] ?? request()->query('direction');
+        $this->direction = (is_string($direction) ? Direction::tryFrom($direction) : null)?->value ?? $this->direction;
+        $subject = $prefill['subjectType'] ?? request()->query('subjectType');
+        $this->subjectType = (is_string($subject) ? SubjectType::tryFrom($subject) : null) ?? $this->subjectType;
+        $this->amount = $prefill['amount'] ?? '';
+        $requestedCurrency = $prefill['currency'] ?? (string) $profile->base_currency;
         $this->currency = Currency::isSupported($requestedCurrency) ? $requestedCurrency : (string) $profile->base_currency;
-        $this->dueOn = filled(request()->query('dueOn')) ? (string) request()->query('dueOn') : null;
-        $this->note = (string) request()->query('note', '');
-        $this->visibility = RecordVisibility::tryFrom((string) request()->query('visibility', $this->visibility->value)) ?? $this->visibility;
-        $this->quantityName = (string) request()->query('quantityName', '');
-        $this->quantityTotal = (string) request()->query('quantityTotal', '');
-        $this->quantityUnit = (string) request()->query('quantityUnit', '');
-        $this->isFractionable = request()->boolean('isFractionable');
-        $this->doneCriteria = (string) request()->query('doneCriteria', '');
+        $this->dueOn = filled($prefill['dueOn'] ?? null) ? $prefill['dueOn'] : null;
+        $this->note = $prefill['note'] ?? '';
+        $visibility = request()->query('visibility');
+        $this->visibility = (is_string($visibility) ? RecordVisibility::tryFrom($visibility) : null) ?? $this->visibility;
+        $this->quantityName = $prefill['quantityName'] ?? '';
+        $this->quantityTotal = $prefill['quantityTotal'] ?? '';
+        $this->quantityUnit = $prefill['quantityUnit'] ?? '';
+        $this->isFractionable = ($prefill['isFractionable'] ?? '') === '1';
+        $this->doneCriteria = $prefill['doneCriteria'] ?? '';
     }
 
     public function updatedPartyName(): void

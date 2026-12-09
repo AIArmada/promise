@@ -431,16 +431,19 @@ final class Show extends Component
     {
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
-        $query = $promiseShowData->restartQuery($this->record);
+        Gate::authorize('view', $this->record);
+        $prefill = $promiseShowData->prefill($this->record);
         $deleteRecord->handle($user, $this->record);
-        $this->redirectRoute('promises.create', ['profile' => $this->profile] + $query, navigate: true);
+        session()->flash('promise-prefill.'.$user->getKey().'.'.$this->profile->getKey(), $prefill);
+        $this->redirectRoute('promises.create', ['profile' => $this->profile], navigate: true);
     }
 
     public function addAnotherLikeThis(PromiseShowData $promiseShowData): void
     {
         Gate::authorize('createObligation', $this->profile);
-        $query = $promiseShowData->restartQuery($this->record);
-        $this->redirectRoute('promises.create', ['profile' => $this->profile] + $query, navigate: true);
+        Gate::authorize('view', $this->record);
+        session()->flash('promise-prefill.'.$this->user()->getKey().'.'.$this->profile->getKey(), $promiseShowData->prefill($this->record));
+        $this->redirectRoute('promises.create', ['profile' => $this->profile], navigate: true);
     }
 
     public function archive(ArchiveRecord $archiveRecord): void
@@ -755,6 +758,8 @@ final class Show extends Component
         LargestRemainderAllocator $shareAllocator,
         HijriDatePresenter $hijriDatePresenter,
     ): View {
+        abort_unless(Gate::allows('view', $this->record), 404);
+
         $obligations = $promiseShowData->obligations($this->record);
         $this->record->loadMissing('attachments', 'partyLinks.party');
         $obligation = $obligations->firstOrFail();
