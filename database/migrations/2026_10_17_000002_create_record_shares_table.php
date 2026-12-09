@@ -17,6 +17,8 @@ return new class extends Migration
             $table->timestamp('revoked_at')->nullable();
             $table->timestamp('acknowledged_at')->nullable();
             $table->string('acknowledged_name')->nullable();
+            $table->char('acknowledged_hash', 64)->nullable();
+            $table->jsonb('acknowledged_snapshot')->nullable();
             $table->timestamp('disputed_at')->nullable();
             $table->foreignUuid('disputed_obligation_id')->nullable()->constrained('obligations')->restrictOnDelete();
             $table->string('disputed_name')->nullable();

@@ -16,7 +16,7 @@ final class RecordShareView
     public function __construct(
         private readonly MoneyBalanceQuery $moneyBalanceQuery,
         private readonly BalanceBreakdown $balanceBreakdown,
-        private readonly ChargeTermsHash $chargeTermsHash,
+        private readonly AgreementSnapshot $agreementSnapshot,
     ) {}
 
     /** @return array<string, mixed> */
@@ -38,7 +38,6 @@ final class RecordShareView
         ]);
 
         $terms = [];
-        $termsHashes = [];
         $balances = [];
         $breakdowns = [];
         $instalments = [];
@@ -73,8 +72,6 @@ final class RecordShareView
             }
 
             if ($obligation->chargeTerms !== null && $obligation->moneySubject !== null) {
-                $hash = $this->chargeTermsHash->forObligation($obligation);
-                $termsHashes[$obligation->getKey()] = $hash;
                 $terms[] = [
                     'obligation_title' => $obligation->title,
                     'mode' => $obligation->chargeTerms->mode,
@@ -135,13 +132,8 @@ final class RecordShareView
             }
         }
 
-        $allTermsAccepted = $termsHashes !== [];
-        foreach ($record->obligations as $obligation) {
-            if (isset($termsHashes[$obligation->getKey()])
-                && $obligation->chargeTerms?->accepted_terms_hash !== $termsHashes[$obligation->getKey()]) {
-                $allTermsAccepted = false;
-            }
-        }
+        $snapshot = $this->agreementSnapshot->forRecord($record);
+        $hash = $this->agreementSnapshot->hash($snapshot);
 
         return [
             'share' => [
@@ -164,15 +156,16 @@ final class RecordShareView
                 ->values()
                 ->all(),
             'terms' => $terms,
-            'terms_hashes' => $termsHashes,
+            'agreement_hash' => $hash,
+            'agreement' => $snapshot,
             'has_terms' => $terms !== [],
-            'all_terms_accepted' => $allTermsAccepted,
+            'acknowledgement_current' => $share->acknowledged_hash === $hash,
             'balances' => $balances,
             'breakdowns' => $breakdowns,
             'instalments' => $instalments,
             'movements' => $movements,
             'returns' => $returns,
-            'show_acknowledge_form' => $share->disputed_at === null && ($terms === [] ? $share->acknowledged_at === null : ! $allTermsAccepted),
+            'show_acknowledge_form' => $share->disputed_at === null && $share->acknowledged_at === null,
             'dispute_options' => $share->disputed_at === null ? $record->obligations
                 ->filter(static fn (Obligation $obligation): bool => in_array($obligation->status, [ObligationStatus::Open, ObligationStatus::Paused], true))
                 ->map(fn (Obligation $obligation): array => [

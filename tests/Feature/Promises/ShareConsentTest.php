@@ -16,6 +16,7 @@ use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Notifications\NotificationCenter;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as PromiseShow;
@@ -215,7 +216,7 @@ test('versioned matching terms acceptance promotes auto-apply without posting a 
 
     $this->post(route('shares.acknowledge', ['token' => $shareResult['token']]), [
         'name' => 'Amina',
-        'termsHashes' => [$obligation->getKey() => $hash],
+        'agreementHash' => app(AgreementSnapshot::class)->hash(app(AgreementSnapshot::class)->forRecord($record)),
     ])->assertRedirect(route('shares.show', ['token' => $shareResult['token']]));
 
     $term = $term->fresh();
@@ -252,14 +253,14 @@ test('acceptance refuses a stale versioned terms hash', function () {
         'period' => 'monthly',
     ]);
     $share = app(CreateRecordShare::class)->handle($owner, $record, CreateRecordShareData::fromInput([]));
-    $oldHash = app(ChargeTermsHash::class)->forObligation($obligation->fresh());
+    $oldHash = app(AgreementSnapshot::class)->hash(app(AgreementSnapshot::class)->forRecord($record));
     $term->forceFill(['rate' => '0.04000000'])->save();
 
     expect(fn () => app(AcknowledgeShare::class)->handle(
         $share['share'],
         AcknowledgeShareData::fromInput([
             'name' => 'Sam',
-            'termsHashes' => [$obligation->getKey() => $oldHash],
+            'agreementHash' => $oldHash,
         ]),
     ))->toThrow(ValidationException::class);
     expect($share['share']->fresh()->acknowledged_at)->toBeNull();
@@ -280,7 +281,7 @@ test('plain acknowledgement works without charge terms and records share notific
         ->assertSee('Counterparty owes the recording profile')
         ->assertDontSee('They owe you')
         ->assertDontSee('I accept these terms');
-    $this->post(route('shares.acknowledge', ['token' => $shareResult['token']]), ['name' => 'Sam'])
+    $this->post(route('shares.acknowledge', ['token' => $shareResult['token']]), ['name' => 'Sam', 'agreementHash' => app(AgreementSnapshot::class)->hash(app(AgreementSnapshot::class)->forRecord($record))])
         ->assertRedirect(route('shares.show', ['token' => $shareResult['token']]));
 
     expect($shareResult['share']->fresh()->acknowledged_name)->toBe('Sam')
@@ -507,4 +508,32 @@ test('guest disputes affect only a selected unsettled obligation on the shared r
         ->and($settled->fresh()->status)->toBe(ObligationStatus::Settled)
         ->and($unrelated->fresh()->status)->toBe(ObligationStatus::Open)
         ->and($share['share']->fresh()->disputed_obligation_id)->toBe($other->getKey());
+});
+
+test('agreement acknowledgements are single-use snapshots and due date changes require a new review', function () {
+    $owner = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Snapshot person',
+        'direction' => Direction::Payable->value,
+        'amount' => '60.00',
+        'dueOn' => today()->addDay()->toDateString(),
+    ], 'MYR'));
+    $snapshots = app(AgreementSnapshot::class);
+    $original = $snapshots->forRecord($record);
+    $hash = $snapshots->hash($original);
+    $share = app(CreateRecordShare::class)->handle($owner, $record, CreateRecordShareData::fromInput([]));
+    $url = route('shares.acknowledge', ['token' => $share['token']]);
+    $obligation = $record->obligations->firstOrFail();
+    $obligation->forceFill(['due_on' => today()->addDays(2)])->save();
+    $this->postJson($url, ['name' => 'Guest', 'agreementHash' => $hash])->assertUnprocessable();
+    $newHash = $snapshots->hash($snapshots->forRecord($record));
+    $this->post($url, ['name' => 'Guest', 'agreementHash' => $newHash])->assertRedirect();
+    $accepted = $share['share']->fresh();
+    expect($accepted->acknowledged_hash)->toBe($newHash)
+        ->and($snapshots->hash($accepted->acknowledged_snapshot))->toBe($newHash);
+    $this->postJson($url, ['name' => 'Other guest', 'agreementHash' => $newHash])->assertUnprocessable();
+    $obligation->forceFill(['due_on' => today()->addDays(3)])->save();
+    $this->get(route('shares.show', ['token' => $share['token']]))->assertSee('The agreement has changed since this link was acknowledged')->assertDontSee('Acknowledged by Guest');
+    expect($share['share']->fresh()->acknowledged_hash)->toBe($newHash);
 });

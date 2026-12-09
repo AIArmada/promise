@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'agreement_changed' => 'Perjanjian telah berubah sejak pautan ini diakui. Minta pautan baharu untuk menyemak dan mengakui terma yang disemak.',
+    'identity_unverified' => 'Identiti orang yang menggunakan pautan ini tidak disahkan.',
+    'agreement_details' => 'Butiran perjanjian',
+    'recording_profile' => 'Profil yang merekod',
+    'agreement_due' => 'Tarikh akhir: :date',
+    'party_roles' => ['counterparty' => 'Pihak satu lagi', 'guarantor' => 'Penjamin'],
     'title' => 'Janji dikongsi', 'shared_promise' => 'Janji dikongsi', 'balance' => 'Baki',
     'recorded_payable' => 'Profil yang merekod berhutang kepada pihak satu lagi',
     'recorded_receivable' => 'Pihak satu lagi berhutang kepada profil yang merekod',

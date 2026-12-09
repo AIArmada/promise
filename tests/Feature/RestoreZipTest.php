@@ -22,6 +22,7 @@ use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\ProfileExportController;
+use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\User;
@@ -102,7 +103,10 @@ class RestoreZipTest extends TestCase
             $record,
             CreateRecordShareData::fromInput([]),
         )['share'];
+        $snapshot = app(AgreementSnapshot::class)->forRecord($record);
         $acknowledgedShare->forceFill([
+            'acknowledged_hash' => app(AgreementSnapshot::class)->hash($snapshot),
+            'acknowledged_snapshot' => $snapshot,
             'acknowledged_at' => now(),
             'acknowledged_name' => 'Counterparty',
         ])->save();

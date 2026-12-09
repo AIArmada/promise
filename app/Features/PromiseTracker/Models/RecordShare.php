@@ -13,6 +13,8 @@ use Illuminate\Support\Carbon;
 /**
  * @property Carbon $expires_at
  * @property Carbon|null $revoked_at
+ * @property string|null $acknowledged_hash
+ * @property array<string, mixed>|null $acknowledged_snapshot
  * @property Carbon|null $acknowledged_at
  * @property Carbon|null $disputed_at
  */
@@ -25,7 +27,7 @@ class RecordShare extends Model
 
     protected $fillable = [
         'record_id', 'token_hash', 'created_by', 'expires_at', 'revoked_at', 'acknowledged_at',
-        'acknowledged_name', 'disputed_at', 'disputed_obligation_id', 'disputed_name', 'dispute_note',
+        'acknowledged_name', 'acknowledged_hash', 'acknowledged_snapshot', 'disputed_at', 'disputed_obligation_id', 'disputed_name', 'dispute_note',
     ];
 
     protected $hidden = ['token_hash'];
@@ -36,6 +38,7 @@ class RecordShare extends Model
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
             'acknowledged_at' => 'datetime',
+            'acknowledged_snapshot' => 'array',
             'disputed_at' => 'datetime',
         ];
     }

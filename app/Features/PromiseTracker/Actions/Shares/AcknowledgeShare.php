@@ -4,6 +4,7 @@ namespace App\Features\PromiseTracker\Actions\Shares;
 
 use App\Features\PromiseTracker\Actions\Data\AcknowledgeShareData;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
+use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
@@ -21,6 +22,7 @@ use Illuminate\Validation\ValidationException;
 final class AcknowledgeShare
 {
     public function __construct(
+        private readonly AgreementSnapshot $agreementSnapshot,
         private readonly ChargeTermsHash $chargeTermsHash,
         private readonly ActivityLogger $activityLogger,
         private readonly RecordShareNotificationRecipients $recipients,
@@ -54,11 +56,14 @@ final class AcknowledgeShare
                 }
             }
 
-            $suppliedHashes = $data->termsHashes;
-            ksort($expectedHashes);
-            ksort($suppliedHashes);
-            if ($expectedHashes !== $suppliedHashes) {
-                throw ValidationException::withMessages(['termsHashes' => 'The displayed charge terms have changed. Reload this page and review them again.']);
+            $snapshot = $this->agreementSnapshot->forRecord($record);
+            $hash = $this->agreementSnapshot->hash($snapshot);
+            if (! hash_equals($hash, $data->agreementHash)) {
+                throw ValidationException::withMessages(['agreementHash' => 'The displayed agreement has changed. Reload this page and review it again.']);
+            }
+
+            if ($lockedShare->acknowledged_at !== null) {
+                throw ValidationException::withMessages(['share' => 'This link has already been acknowledged.']);
             }
 
             if ($lockedShare->disputed_at !== null) {
@@ -91,6 +96,8 @@ final class AcknowledgeShare
             $lockedShare->forceFill([
                 'acknowledged_at' => now(),
                 'acknowledged_name' => $data->name,
+                'acknowledged_hash' => $data->agreementHash,
+                'acknowledged_snapshot' => $snapshot,
             ])->save();
             $this->activityLogger->record(
                 $record->profile,
@@ -101,6 +108,7 @@ final class AcknowledgeShare
                     'record_id' => $record->getKey(),
                     'share_id' => $lockedShare->getKey(),
                     'acknowledged_name' => $data->name,
+                    'acknowledged_hash' => $data->agreementHash,
                     'accepted_terms_hashes' => array_values($expectedHashes),
                 ],
             );

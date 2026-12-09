@@ -20,6 +20,7 @@ use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Queries\BalanceBreakdown;
 use App\Features\PromiseTracker\Domain\Queries\ChargeSchedulePreview;
+use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as PromiseShow;
@@ -479,12 +480,12 @@ test('fixed total proposals confirm once and acceptance auto applies once', func
         SaveChargeTermsData::fromInput(array_replace($termsInput, ['autoApplyOnAcceptance' => true])),
     );
     $shareResult = app(CreateRecordShare::class)->handle($user, $acceptanceRecord, CreateRecordShareData::fromInput([]));
-    $displayedHash = app(ChargeTermsHash::class)->forObligation($acceptanceObligation->fresh());
+    $displayedHash = app(AgreementSnapshot::class)->hash(app(AgreementSnapshot::class)->forRecord($acceptanceRecord));
     app(AcknowledgeShare::class)->handle(
         $shareResult['share'],
         AcknowledgeShareData::fromInput([
             'name' => 'Sam',
-            'termsHashes' => [$acceptanceObligation->getKey() => $displayedHash],
+            'agreementHash' => $displayedHash,
         ]),
     );
     app(GenerateCharges::class)->forObligation($acceptanceObligation, CarbonImmutable::now($profile->timezone));

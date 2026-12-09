@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'agreement_changed' => 'The agreement has changed since this link was acknowledged. Request a new link to review and acknowledge the revised terms.',
+    'identity_unverified' => 'The identity of the person using this link is not verified.',
+    'agreement_details' => 'Agreement details',
+    'recording_profile' => 'Recording profile',
+    'agreement_due' => 'Due: :date',
+    'party_roles' => ['counterparty' => 'Counterparty', 'guarantor' => 'Guarantor'],
     'title' => 'Shared promise', 'shared_promise' => 'Shared promise', 'balance' => 'Balance',
     'recorded_payable' => 'Recording profile owes the counterparty',
     'recorded_receivable' => 'Counterparty owes the recording profile',

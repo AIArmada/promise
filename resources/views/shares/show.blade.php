@@ -15,10 +15,33 @@
 
             @if ($share['disputed_at'])
                 <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ __('share.disputed_by', ['name' => $share['disputed_name']]) }}</div>
-            @elseif ($share['acknowledged_at'] && (! $has_terms || $all_terms_accepted))
+            @elseif ($share['acknowledged_at'] && $acknowledgement_current)
                 <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{{ __('share.acknowledged_by', ['name' => $share['acknowledged_name']]) }}</div>
+            @elseif ($share['acknowledged_at'])
+                <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ __('share.agreement_changed') }}</div>
             @endif
+            <p class="mt-3 text-sm text-zinc-500">{{ __('share.identity_unverified') }}</p>
         </div>
+
+        <section class="app-card rounded-2xl p-6 sm:p-8">
+            <h2 class="text-lg font-semibold">{{ __('share.agreement_details') }}</h2>
+            <p class="mt-2 text-sm">{{ __('share.recording_profile') }}: {{ $agreement['profile_name'] }}</p>
+            @foreach ($agreement['parties'] as $participant)
+                <p class="mt-1 text-sm">{{ $participant['name'] }} · {{ __('share.party_roles.'.$participant['role']) }}</p>
+            @endforeach
+            @foreach ($agreement['obligations'] as $part)
+                <div class="mt-4 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-700">
+                    <div class="font-semibold">{{ $part['title'] }}</div>
+                    <p>{{ __('share.recorded_'.$part['direction']) }} · {{ __('promises.subjects.'.$part['subject_type']) }}</p>
+                    @if ($part['due_on'])<p>{{ __('share.agreement_due', ['date' => $part['due_on']]) }}</p>@endif
+                    @if ($part['quantity'])<p>{{ $part['quantity']['name'] }} · {{ $part['quantity']['total'] }} {{ $part['quantity']['unit'] }}</p>@endif
+                    @if ($part['done_criteria'])<p>{{ $part['done_criteria'] }}</p>@endif
+                    @foreach ($part['shares'] as $allocation)
+                        <p>{{ $allocation['name'] }} · {{ $allocation['share_bps'] / 100 }}%</p>
+                    @endforeach
+                </div>
+            @endforeach
+        </section>
 
         <section class="app-card rounded-2xl p-6 sm:p-8">
             <h2 class="text-lg font-semibold">{{ __('share.balance') }}</h2>
@@ -148,11 +171,10 @@
                     <label class="block text-sm font-medium">{{ __('share.your_name') }}
                         <input name="name" required maxlength="255" class="mt-1 block w-full rounded-lg border-zinc-300 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
                     </label>
-                    @foreach ($terms_hashes as $obligationId => $hash)
-                        <input type="hidden" name="termsHashes[{{ $obligationId }}]" value="{{ $hash }}" />
-                    @endforeach
+                    <input type="hidden" name="agreementHash" value="{{ $agreement_hash }}" />
                     <button type="submit" class="app-primary-link rounded-lg px-4 py-2.5 text-sm font-semibold">{{ $has_terms ? __('share.accept_terms') : __('share.acknowledge') }}</button>
-                    @error('termsHashes')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    @error('share')<p class="text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                    @error('agreementHash')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
                 </form>
             </section>
         @endif

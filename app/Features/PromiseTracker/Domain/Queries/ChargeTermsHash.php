@@ -12,6 +12,12 @@ final class ChargeTermsHash
 {
     public function forObligation(Obligation $obligation): string
     {
+        return hash('sha256', json_encode($this->canonical($obligation), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** @return array<string, mixed> */
+    public function canonical(Obligation $obligation): array
+    {
         $obligation->loadMissing('moneySubject', 'chargeTerms');
         $terms = $obligation->chargeTerms;
 
@@ -50,6 +56,6 @@ final class ChargeTermsHash
         ];
         ksort($canonical);
 
-        return hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        return $canonical;
     }
 }

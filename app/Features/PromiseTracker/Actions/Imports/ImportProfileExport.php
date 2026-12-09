@@ -16,6 +16,7 @@ use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Money\Currency;
+use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\FinancialProfile;
@@ -528,11 +529,25 @@ class ImportProfileExport
                 }
             }
 
+            $acknowledgedAt = $this->optionalString($shareData, 'acknowledged_at');
+            $acknowledgedHash = null;
+            $acknowledgedSnapshot = null;
+            if ($acknowledgedAt !== null) {
+                $acknowledgedHash = $this->requiredString($shareData, 'acknowledged_hash');
+                $acknowledgedSnapshot = $shareData['acknowledged_snapshot'] ?? null;
+                if (! is_array($acknowledgedSnapshot) || ! hash_equals($acknowledgedHash, app(AgreementSnapshot::class)->hash($acknowledgedSnapshot))) {
+                    throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+                }
+            }
+
             $record->shares()->create([
                 'token_hash' => hash('sha256', Str::random(64)),
                 'created_by' => $user->getKey(),
                 'expires_at' => $this->requiredString($shareData, 'expires_at'),
-                'acknowledged_at' => $this->optionalString($shareData, 'acknowledged_at'),
+                'acknowledged_at' => $acknowledgedAt,
+                'acknowledged_hash' => $acknowledgedHash,
+                'acknowledged_snapshot' => $acknowledgedSnapshot,
+                'revoked_at' => now(),
                 'acknowledged_name' => $this->optionalString($shareData, 'acknowledged_name'),
                 'disputed_at' => $disputedAt,
                 'disputed_obligation_id' => $disputedObligation?->getKey(),

@@ -401,6 +401,8 @@ final class ProfileExport
                 'expires_at' => $share->expires_at->toIso8601String(),
                 'acknowledged_at' => $share->acknowledged_at?->toIso8601String(),
                 'acknowledged_name' => $share->acknowledged_name,
+                'acknowledged_hash' => $share->acknowledged_hash,
+                'acknowledged_snapshot' => $share->acknowledged_snapshot,
                 'disputed_at' => $share->disputed_at?->toIso8601String(),
                 'disputed_obligation_id' => $share->disputed_obligation_id,
                 'disputed_name' => $share->disputed_name,
