@@ -32,7 +32,7 @@
             @foreach ($agreement['obligations'] as $part)
                 <div class="mt-4 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-700">
                     <div class="font-semibold">{{ $part['title'] }}</div>
-                    <p>{{ __('share.recorded_'.$part['direction']) }} · {{ __('promises.subjects.'.$part['subject_type']) }}</p>
+                    <p>{{ $part['direction'] === 'payable' ? __('share.recorded_payable') : __('share.recorded_receivable') }} · {{ __('promises.subjects.'.$part['subject_type']) }}</p>
                     @if ($part['due_on'])<p>{{ __('share.agreement_due', ['date' => $part['due_on']]) }}</p>@endif
                     @if ($part['quantity'])<p>{{ $part['quantity']['name'] }} · {{ $part['quantity']['total'] }} {{ $part['quantity']['unit'] }}</p>@endif
                     @if ($part['done_criteria'])<p>{{ $part['done_criteria'] }}</p>@endif
