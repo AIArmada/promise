@@ -46,11 +46,11 @@ test('guest root renders Malay copy after changing the locale', function () {
         ->assertDontSee('welcome.');
 });
 
-test('authenticated user is sent to their promises home', function () {
+test('authenticated user is sent to their today dashboard', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
 
     $this->actingAs($user)
         ->get(route('home'))
-        ->assertRedirect(route('promises.index', ['profile' => $profile]));
+        ->assertRedirect(route('today.index', ['profile' => $profile]));
 });

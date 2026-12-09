@@ -19,6 +19,7 @@ use App\Features\PromiseTracker\EntryPoints\Livewire\Profiles\Tokens as ProfileT
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Create as CreatePromise;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Index as PromisesIndex;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as ShowPromise;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Today\Index as TodayIndex;
 use App\Features\PromiseTracker\Services\ProfileAccess;
 use Illuminate\Support\Facades\Route;
 
@@ -30,7 +31,7 @@ Route::middleware('web')->group(function (): void {
 
         $profile = app(ProfileAccess::class)->accessibleProfiles(auth()->user())->firstOrFail();
 
-        return redirect()->route('promises.index', ['profile' => $profile]);
+        return redirect()->route('today.index', ['profile' => $profile]);
     })->name('home');
 
     Route::view('legal/privacy', 'legal.page', ['page' => 'privacy'])->name('legal.privacy');
@@ -56,6 +57,7 @@ Route::middleware('web')->group(function (): void {
     Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('notifications', NotificationCenter::class)->name('notifications.index');
         Route::view('help/promise-support', 'help.promise-support')->name('help.promise-support');
+        Route::get('p/{profile}/today', TodayIndex::class)->name('today.index');
         Route::get('p/{profile}/promises', PromisesIndex::class)->name('promises.index');
         Route::get('p/{profile}/promises/create', CreatePromise::class)->name('promises.create');
         Route::get('p/{profile}/promises/{record}', ShowPromise::class)

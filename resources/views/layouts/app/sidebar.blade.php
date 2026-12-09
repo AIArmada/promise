@@ -22,7 +22,7 @@
                     </flux:button>
                     <flux:menu>
                         @foreach ($accessibleProfiles as $accessibleProfile)
-                            <flux:menu.item :href="route('promises.index', ['profile' => $accessibleProfile])" wire:navigate>{{ $accessibleProfile->name }}</flux:menu.item>
+                            <flux:menu.item :href="route('today.index', ['profile' => $accessibleProfile])" wire:navigate>{{ $accessibleProfile->name }}</flux:menu.item>
                         @endforeach
                     </flux:menu>
                 </flux:dropdown>
@@ -30,8 +30,11 @@
 
             <flux:sidebar.nav>
                 <flux:sidebar.group :heading="__('app.platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('home')" :current="request()->routeIs('promises.*')" wire:navigate>
-                        {{ __('app.home') }}
+                    <flux:sidebar.item icon="home" :href="$currentProfile ? route('today.index', $currentProfile) : route('home')" :current="request()->routeIs('today.*')" wire:navigate>
+                        {{ __('today.title') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="list-bullet" :href="$currentProfile ? route('promises.index', $currentProfile) : route('home')" :current="request()->routeIs('promises.*')" wire:navigate>
+                        {{ __('promises.title') }}
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="user-group" :href="$currentProfile ? route('people.index', ['profile' => $currentProfile]) : route('home')" :current="request()->routeIs('people.*')" wire:navigate>
                         {{ __('app.people') }}
