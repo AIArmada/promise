@@ -3,6 +3,7 @@
 namespace App\Features\PromiseTracker\Actions\Shares;
 
 use App\Features\PromiseTracker\Actions\Data\CreateRecordShareData;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Models\User;
@@ -22,6 +23,7 @@ final class CreateRecordShare
         Gate::forUser($user)->authorize('createShare', $record);
 
         return DB::transaction(function () use ($user, $record, $data): array {
+            FinancialProfile::query()->whereKey($record->profile_id)->lockForUpdate()->firstOrFail();
             $lockedRecord = Record::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
             $lockedRecord->loadMissing('profile');
             Gate::forUser($user)->authorize('createShare', $lockedRecord);

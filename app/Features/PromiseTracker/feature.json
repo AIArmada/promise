@@ -8,7 +8,8 @@
     "table:api_tokens": [
       "App\\Features\\PromiseTracker\\Actions\\Auth\\TouchApiToken",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\CreateApiToken",
-      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RevokeApiToken"
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RevokeApiToken",
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RevokeMemberCredentials"
     ],
     "table:attachments": [
       "App\\Features\\PromiseTracker\\Actions\\Evidence\\AttachEvidence",
@@ -125,7 +126,8 @@
     "table:profile_invites": [
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\AcceptInvitation",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\InviteMember",
-      "App\\Features\\PromiseTracker\\Actions\\Staff\\RevokeProfileInvite"
+      "App\\Features\\PromiseTracker\\Actions\\Staff\\RevokeProfileInvite",
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RevokeMemberCredentials"
     ],
     "table:profile_members": [
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\CreatePersonalProfile",
@@ -155,7 +157,8 @@
       "App\\Features\\PromiseTracker\\Actions\\Shares\\CreateRecordShare",
       "App\\Features\\PromiseTracker\\Actions\\Shares\\DisputeShare",
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
-      "App\\Features\\PromiseTracker\\Actions\\Shares\\RevokeRecordShare"
+      "App\\Features\\PromiseTracker\\Actions\\Shares\\RevokeRecordShare",
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RevokeMemberCredentials"
     ],
     "table:records": [
       "App\\Features\\PromiseTracker\\Actions\\Records\\ArchiveRecord",
