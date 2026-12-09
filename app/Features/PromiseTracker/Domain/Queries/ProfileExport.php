@@ -280,7 +280,15 @@ final class ProfileExport
      */
     private function writeCsvRow($handle, array $row): void
     {
-        if (fputcsv($handle, $row, escape: '') === false) {
+        $safeRow = array_map(static function (mixed $value): mixed {
+            if (is_string($value) && preg_match('/^(?:[\x00-\x20]*[=+\-@＝＋－＠]|[\t\r\n])/u', $value) === 1) {
+                return "'".$value;
+            }
+
+            return $value;
+        }, $row);
+
+        if (fputcsv($handle, $safeRow, escape: '') === false) {
             throw new RuntimeException('The CSV row could not be written.');
         }
     }

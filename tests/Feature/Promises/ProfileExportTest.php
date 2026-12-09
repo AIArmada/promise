@@ -424,3 +424,42 @@ test('exports redact linked movement identities outside the viewer scope without
         ->and($memberCsv)->not->toContain($pair['receivable']->getKey())
         ->and(json_decode($memberJson, true, flags: JSON_THROW_ON_ERROR))->toBe($memberPayload);
 });
+
+
+test('CSV export neutralizes spreadsheet formulas without modifying JSON or ledger amounts', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $title = '=HYPERLINK("https://example.test","Open")';
+    $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Formula test',
+        'purpose' => $title,
+        'direction' => Direction::Payable->value,
+        'amount' => '50.00',
+    ], (string) $profile->base_currency));
+    $filename = '@SUM(1,2).pdf';
+    Attachment::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'attachable_id' => $record->getKey(),
+        'recorded_by' => $user->getKey(),
+        'original_name' => $filename,
+        'link_url' => 'https://example.test/receipt.pdf',
+    ]);
+
+    $export = app(ProfileExport::class);
+    $csv = $export->toCsv($profile, $user);
+    $stream = fopen('php://temp', 'w+');
+    expect($stream)->not->toBeFalse();
+    fwrite($stream, $csv);
+    rewind($stream);
+    $rows = [];
+    while (($row = fgetcsv($stream, escape: '')) !== false) {
+        $rows[] = $row;
+    }
+    fclose($stream);
+
+    expect(collect($rows)->firstWhere(0, 'record')[4])->toBe("'".$title)
+        ->and(collect($rows)->firstWhere(0, 'attachment')[4])->toBe("'".$filename)
+        ->and(collect($rows)->firstWhere(0, 'movement')[8])->toBe('5000')
+        ->and($export->payload($profile, $user)['records'][0]['title'])->toBe($title)
+        ->and($export->payload($profile, $user)['attachments'][0]['original_name'])->toBe($filename);
+});
