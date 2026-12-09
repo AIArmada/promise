@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 final class PromiseController
 {
@@ -54,12 +55,14 @@ final class PromiseController
     public function storeMovement(Request $request, Obligation $obligation, RecordMoneyMovement $recordMoneyMovement, OutstandingBalance $outstandingBalance): JsonResponse
     {
         $profile = $this->profile($request);
-        $obligation->loadMissing('record.profile', 'moneySubject');
-        abort_unless($obligation->record->profile->is($profile), 404);
+        $user = $this->user($request);
+        $obligation->loadMissing('record.profile');
+        abort_unless($obligation->record->profile->is($profile) && Gate::forUser($user)->allows('view', $obligation->record), 404);
+        $obligation->loadMissing('moneySubject');
         abort_unless($obligation->subject_type === SubjectType::Money && $obligation->moneySubject !== null, 422);
         $currency = (string) $obligation->moneySubject->currency;
         $data = RecordMovementData::settlementFromInput($request->all(), $currency, today($profile->timezone)->toDateString());
-        $movement = $recordMoneyMovement->handle($this->user($request), $obligation, $data);
+        $movement = $recordMoneyMovement->handle($user, $obligation, $data);
 
         return response()->json(['data' => ['id' => $movement->getKey(), 'balance' => $outstandingBalance->forObligation($obligation->fresh())]], 201);
     }

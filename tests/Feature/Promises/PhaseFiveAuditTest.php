@@ -244,3 +244,40 @@ test('a promise route cannot cross profile tenancy', function () {
         ->get(route('promises.show', [$profile, $record]))
         ->assertNotFound();
 });
+
+test('movement API does not disclose private obligations to a workspace owner', function () {
+    $owner = User::factory()->create();
+    $editor = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    ProfileMember::query()->forceCreate([
+        'profile_id' => $profile->getKey(),
+        'user_id' => $editor->getKey(),
+        'role' => MemberRole::Editor,
+        'accepted_at' => now(),
+    ]);
+    $record = app(CreatePromise::class)->handle($editor, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Private API counterparty',
+        'direction' => Direction::Payable->value,
+        'amount' => '10.00',
+    ], 'MYR'));
+    $money = $record->obligations->firstOrFail();
+    $commitment = $record->obligations()->create([
+        'direction' => Direction::Payable,
+        'title' => 'Private commitment',
+        'status' => ObligationStatus::Open,
+        'subject_type' => SubjectType::Commitment,
+    ]);
+    $commitment->commitmentSubject()->create(['done_criteria' => 'Finish privately.']);
+    $token = app(CreateApiToken::class)->handle($owner, $profile, CreateApiTokenData::fromInput(['name' => 'Owner CLI']));
+    $this->withHeader('Authorization', 'Bearer '.(string) $token->getAttribute('plain_token'))
+        ->getJson('/api/v1/promises')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    foreach ([$money, $commitment] as $obligation) {
+        $this->postJson('/api/v1/promises/'.$obligation->getKey().'/movements', ['amount' => '1.00'])
+            ->assertNotFound();
+    }
+
+    expect($money->moneyMovements()->count())->toBe(1);
+});
