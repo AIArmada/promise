@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Features\PromiseTracker\Actions\Reminders;
+
+use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationChannel;
+use App\Features\PromiseTracker\Domain\Enums\MemberRole;
+use App\Features\PromiseTracker\Domain\Enums\NotificationType;
+use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
+use App\Features\PromiseTracker\Domain\Enums\ReminderChannel;
+use App\Features\PromiseTracker\Domain\Enums\ReminderStatus;
+use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
+use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\ProfileMember;
+use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\Reminder;
+use App\Features\PromiseTracker\Models\User;
+use App\Features\PromiseTracker\Notifications\ReminderDue;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
+
+final class SendDueReminders
+{
+    public function __construct(private readonly OutstandingBalance $outstandingBalance) {}
+
+    public function handle(): int
+    {
+        $outstandingBalance = $this->outstandingBalance;
+        $count = 0;
+        $this->dismissInactiveReminders();
+
+        $timezones = FinancialProfile::query()->distinct()->orderBy('timezone')->pluck('timezone');
+        foreach ($timezones as $timezone) {
+            $today = Carbon::now((string) $timezone)->toDateString();
+
+            Reminder::query()
+                ->whereIn('status', [ReminderStatus::Pending->value, ReminderStatus::Snoozed->value])
+                ->whereRaw('COALESCE(snoozed_until, remind_on) <= ?', [$today])
+                ->whereHas('obligation.record.profile', function (Builder $query) use ($timezone): void {
+                    $query->where('timezone', $timezone);
+                })
+                ->whereHas('obligation', fn (Builder $query): Builder => $query->where('status', ObligationStatus::Open->value))
+                ->eachById(function (Reminder $reminder) use (&$count, $outstandingBalance): void {
+                    DB::transaction(function () use ($reminder, &$count, $outstandingBalance): void {
+                        $locked = Reminder::query()->whereKey($reminder->getKey())->lockForUpdate()->first();
+                        if ($locked === null || ! in_array($locked->status, [ReminderStatus::Pending, ReminderStatus::Snoozed], true)) {
+                            return;
+                        }
+
+                        $locked->loadMissing(['obligation.record.profile.members']);
+                        $obligation = $locked->obligation;
+                        $record = $obligation->record;
+                        $profile = $record->profile;
+                        $recipients = $this->recipients($locked, $profile, $record);
+
+                        if ($recipients->isNotEmpty()) {
+                            Notification::send($recipients, new ReminderDue(
+                                $this->payload($locked, $outstandingBalance),
+                                $locked->channel,
+                            ));
+                            $count += $recipients->count();
+                        }
+
+                        $locked->forceFill(['status' => ReminderStatus::Sent])->save();
+                    });
+                });
+        }
+
+        return $count;
+    }
+
+    /** @return Collection<int, User> */
+    private function recipients(Reminder $reminder, FinancialProfile $profile, Record $record): Collection
+    {
+        $recipientIds = collect([$profile->owner_user_id]);
+        $writableMembers = $profile->members->filter(function (ProfileMember $member): bool {
+            return $member->accepted_at !== null
+                && $member->revoked_at === null
+                && in_array($member->role, [MemberRole::Owner, MemberRole::Editor], true);
+        });
+        $recipientIds = $recipientIds->merge($writableMembers->pluck('user_id'));
+
+        $creatorIsWritableMember = $profile->owner_user_id === $reminder->created_by
+            || $writableMembers->contains(fn (ProfileMember $member): bool => $member->user_id === $reminder->created_by);
+        if ($creatorIsWritableMember) {
+            $recipientIds->push($reminder->created_by);
+        }
+
+        return User::query()
+            ->whereIn('id', $recipientIds->unique()->values())
+            ->whereDoesntHave('notificationPreferences', function (Builder $query) use ($reminder): void {
+                $channel = $reminder->channel === ReminderChannel::Mail ? NotificationChannel::Email : NotificationChannel::InApp;
+                $query->where('category', NotificationType::ReminderDue->value)
+                    ->where('channel', $channel->value)
+                    ->where('is_enabled', false);
+            })
+            ->get()
+            ->filter(fn (User $recipient): bool => Gate::forUser($recipient)->allows('view', $record))
+            ->values();
+    }
+
+    private function dismissInactiveReminders(): void
+    {
+        Reminder::query()
+            ->whereIn('status', [ReminderStatus::Pending->value, ReminderStatus::Snoozed->value])
+            ->whereHas('obligation', fn (Builder $query): Builder => $query->whereIn('status', [
+                ObligationStatus::Settled->value,
+                ObligationStatus::Paused->value,
+                ObligationStatus::Disputed->value,
+            ]))
+            ->eachById(function (Reminder $reminder): void {
+                DB::transaction(function () use ($reminder): void {
+                    $locked = Reminder::query()->whereKey($reminder->getKey())->lockForUpdate()->first();
+                    if ($locked === null || ! in_array($locked->status, [ReminderStatus::Pending, ReminderStatus::Snoozed], true)) {
+                        return;
+                    }
+
+                    $locked->loadMissing('obligation');
+                    if (in_array($locked->obligation->status, [ObligationStatus::Settled, ObligationStatus::Paused, ObligationStatus::Disputed], true)) {
+                        $locked->forceFill(['status' => ReminderStatus::Dismissed])->save();
+                    }
+                });
+            });
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(Reminder $reminder, OutstandingBalance $outstandingBalance): array
+    {
+        $obligation = $reminder->obligation;
+        $record = $obligation->record;
+        $amountSnapshot = [];
+
+        foreach ($outstandingBalance->forObligation($obligation) as $currency => $amount) {
+            if ($amount !== 0) {
+                $amountSnapshot[$currency] = abs($amount);
+            }
+        }
+
+        $hasInstalments = $obligation->instalments()->exists();
+        $nextInstalmentDate = $hasInstalments
+            ? $obligation->instalments()
+                ->whereColumn('paid_minor', '<', 'amount_minor')
+                ->orderBy('sequence')
+                ->value('due_on')
+            : null;
+
+        return [
+            'reminder_id' => $reminder->getKey(),
+            'profile_id' => $record->profile->getKey(),
+            'profile_name' => $record->profile->name,
+            'record_id' => $record->getKey(),
+            'title' => $record->title,
+            'amount_snapshot' => $amountSnapshot,
+            'direction_snapshot' => $obligation->direction->value,
+            'due_on_snapshot' => $hasInstalments ? $nextInstalmentDate : $obligation->due_on?->toDateString(),
+            'action_url' => route('promises.show', ['profile' => $record->profile, 'record' => $record]),
+        ];
+    }
+}

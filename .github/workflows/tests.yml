@@ -2,34 +2,48 @@ name: tests
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17
+        image: postgres:19
         env:
-          POSTGRES_DB: debt_test
-          POSTGRES_USER: postgress
+          POSTGRES_DB: promise_test
+          POSTGRES_USER: postgres
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgress -d debt_test"
-          --health-interval 10s
+          --health-cmd "pg_isready -U postgres -d promise_test"
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
-    strategy:
-      fail-fast: false
-      matrix:
-        php-version: ['8.4', '8.5']
+          --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      DB_CONNECTION: pgsql
+      DB_DATABASE: promise_test
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_PASSWORD: ''
 
     steps:
       - name: Checkout code
@@ -37,47 +51,56 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: ${{ matrix.php-version }}
-          tools: composer:v2
+          php-version: '8.6'
+          tools: composer:2.11.3
           coverage: none
+          extensions: bcmath, exif, gd, intl, mbstring, pcntl, pdo_pgsql, zip
 
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Configure PostgreSQL environment
+      - name: Verify stable PHP 8.6 runtime
         run: |
-          {
-            echo "DB_CONNECTION=pgsql"
-            echo "DB_HOST=127.0.0.1"
-            echo "DB_PORT=5432"
-            echo "DB_DATABASE=debt_test"
-            echo "DB_USERNAME=postgress"
-            echo "DB_PASSWORD="
-          } >> "$GITHUB_ENV"
+          php -v
+          php -r 'if (PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 6 || PHP_EXTRA_VERSION !== "") { exit(1); }'
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Locate Composer cache
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Composer dependencies
-        uses: actions/cache@v4
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-php-${{ matrix.php-version }}-composer-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.6-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
-            ${{ runner.os }}-php-${{ matrix.php-version }}-composer-
+            ${{ runner.os }}-${{ runner.arch }}-php-8.6-composer-
 
-      - name: Setup Application
-        run: composer setup
+      - name: Prepare Laravel runtime
+        run: |
+          mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs
+          test -f .env || cp .env.example .env
 
-      - name: Verify built assets
-        run: test -f public/build/manifest.json
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
 
-      - name: Run CI Checks
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend assets
+        run: |
+          npm run build
+          test -f public/build/manifest.json
+
+      - name: Migrate test database
+        run: php artisan migrate --force
+
+      - name: Run CI checks
         run: composer ci:check

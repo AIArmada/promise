@@ -1,0 +1,693 @@
+<?php
+
+namespace App\Features\PromiseTracker\Domain\Queries;
+
+use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
+use App\Features\PromiseTracker\Models\ActivityEntry;
+use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\CommitmentSubject;
+use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\Instalment;
+use App\Features\PromiseTracker\Models\InstalmentAllocation;
+use App\Features\PromiseTracker\Models\MoneyMovement;
+use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Models\ObligationShare;
+use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\QuantityReturn;
+use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\RecordParty;
+use App\Features\PromiseTracker\Models\RecordShare;
+use App\Features\PromiseTracker\Models\Reminder;
+use App\Features\PromiseTracker\Models\User;
+use Generator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\URL;
+use RuntimeException;
+
+final class ProfileExport
+{
+    public const int ROW_CAP = 2000;
+
+    public function __construct(
+        private readonly ProfileTotals $profileTotals,
+        private readonly RecordVisibilityQuery $recordVisibilityQuery,
+    ) {}
+
+    public function rowCount(FinancialProfile $profile, User $viewer): int
+    {
+        $recordIds = $this->visibleRecordIds($profile, $viewer);
+        $obligationIds = Obligation::query()->whereIn('record_id', clone $recordIds)->select('id');
+
+        return (clone $recordIds)->count()
+            + (clone $obligationIds)->count()
+            + MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->count()
+            + QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->count()
+            + ObligationShare::query()->whereIn('obligation_id', clone $obligationIds)->count()
+            + Instalment::query()->whereIn('obligation_id', clone $obligationIds)->count()
+            + InstalmentAllocation::query()->whereIn('instalment_id', Instalment::query()->whereIn('obligation_id', clone $obligationIds)->select('id'))->count()
+            + RecordShare::query()->whereIn('record_id', clone $recordIds)->count()
+            + $this->attachmentQuery($profile, $viewer)->count()
+            + $this->activityQuery($profile, $viewer)->count();
+    }
+
+    /** @return array<string, mixed> */
+    public function payload(FinancialProfile $profile, User $viewer): array
+    {
+        $records = [];
+        $recordIds = [];
+        $parties = [];
+        foreach ($this->recordBatches($profile, $viewer) as $batch) {
+            $this->collectParties($batch, $parties);
+            foreach ($batch as $record) {
+                $records[] = $this->record($record);
+                $recordIds[] = (string) $record->getKey();
+            }
+        }
+        ksort($parties);
+
+        return [
+            ...$this->header($profile, $viewer, $recordIds),
+            'parties' => array_values($parties),
+            'records' => $records,
+            'attachments' => iterator_to_array($this->attachmentManifest($profile, $viewer, $recordIds), false),
+            'activity' => iterator_to_array($this->activities($profile, $viewer, $recordIds), false),
+        ];
+    }
+
+    public function toJson(FinancialProfile $profile, User $viewer): string
+    {
+        return $this->file($profile, $viewer, 'json')['contents'];
+    }
+
+    /**
+     * @param  list<string>  $recordIds
+     * @return iterable<int, Attachment>
+     */
+    public function attachmentFiles(FinancialProfile $profile, User $viewer, array $recordIds): iterable
+    {
+        return $this->attachmentQuery($profile, $viewer, $recordIds)
+            ->oldest('created_at')
+            ->oldest('id')
+            ->lazy(200);
+    }
+
+    public function toCsv(FinancialProfile $profile, User $viewer): string
+    {
+        return $this->file($profile, $viewer, 'csv')['contents'];
+    }
+
+    /** @return array{contents: string, record_ids: list<string>} */
+    public function file(FinancialProfile $profile, User $viewer, string $format): array
+    {
+        $handle = $this->temporaryStream();
+
+        try {
+            $recordIds = $this->write($profile, $viewer, $format, $handle);
+            rewind($handle);
+            $contents = stream_get_contents($handle);
+            if ($contents === false) {
+                throw new RuntimeException('The export stream could not be read.');
+            }
+
+            return ['contents' => $contents, 'record_ids' => $recordIds];
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return list<string>
+     */
+    public function write(FinancialProfile $profile, User $viewer, string $format, $handle): array
+    {
+        return match ($format) {
+            'csv' => $this->writeCsv($profile, $viewer, $handle),
+            'json' => $this->writeJson($profile, $viewer, $handle),
+            default => throw new RuntimeException('Unsupported export format.'),
+        };
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return list<string>
+     */
+    private function writeCsv(FinancialProfile $profile, User $viewer, $handle): array
+    {
+        $recordIds = [];
+        $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
+        $snapshotIds = array_values($ids->all());
+
+        $this->writeCsvRow($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
+        $totals = $this->profileTotals->forProfile($profile, $viewer, $snapshotIds);
+        foreach (['to_pay', 'to_receive'] as $bucket) {
+            foreach ($totals[$bucket] as $currency => $amount) {
+                $this->writeCsvRow($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
+            }
+        }
+
+        foreach ($ids->chunk(200) as $batch) {
+            $records = $this->visibleRecords($profile, $viewer)
+                ->whereKey($batch->all())
+                ->with([
+                    'obligations.moneySubject',
+                    'obligations.quantitySubject',
+                    'obligations.moneyMovements' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
+                    },
+                    'obligations.quantityReturns' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value]);
+                    },
+                ])
+                ->oldest('created_at')
+                ->oldest('id')
+                ->get();
+
+            foreach ($records as $record) {
+                $recordIds[] = (string) $record->getKey();
+                $this->writeCsvRow($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
+                foreach ($record->obligations as $obligation) {
+                    $this->writeCsvRow($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject->total ?? '', '']);
+                    foreach ($obligation->moneyMovements as $movement) {
+                        $this->writeCsvRow($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
+                    }
+                    foreach ($obligation->quantityReturns as $return) {
+                        $this->writeCsvRow($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
+                    }
+                }
+            }
+        }
+
+        if (count($recordIds) !== count($snapshotIds)) {
+            throw new RuntimeException('The visible records changed while generating the export.');
+        }
+
+        foreach ($this->attachmentManifest($profile, $viewer, $recordIds) as $attachment) {
+            $this->writeCsvRow($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
+        }
+        foreach ($this->activities($profile, $viewer, $recordIds) as $activity) {
+            $this->writeCsvRow($handle, [
+                'activity',
+                $activity['id'],
+                '',
+                '',
+                $activity['action'],
+                '',
+                '',
+                '',
+                '',
+                $activity['occurred_at'],
+                '',
+                '',
+                $activity['actor'],
+                json_encode($activity['before'], JSON_THROW_ON_ERROR),
+                json_encode($activity['after'], JSON_THROW_ON_ERROR),
+            ]);
+        }
+
+        return $recordIds;
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return list<string>
+     */
+    private function writeJson(FinancialProfile $profile, User $viewer, $handle): array
+    {
+        $records = $this->temporaryStream();
+        $recordIds = [];
+        $parties = [];
+
+        try {
+            foreach ($this->recordBatches($profile, $viewer) as $batch) {
+                $this->collectParties($batch, $parties);
+                foreach ($batch as $record) {
+                    if ($recordIds !== []) {
+                        $this->writeBytes($records, ",\n");
+                    }
+                    $this->writeBytes($records, json_encode($this->record($record), JSON_THROW_ON_ERROR));
+                    $recordIds[] = (string) $record->getKey();
+                }
+            }
+            ksort($parties);
+
+            $header = json_encode([...$this->header($profile, $viewer, $recordIds), 'parties' => array_values($parties)], JSON_THROW_ON_ERROR);
+            $this->writeBytes($handle, substr($header, 0, -1).",\n\"records\":[\n");
+            rewind($records);
+            if (stream_copy_to_stream($records, $handle) === false) {
+                throw new RuntimeException('The export records could not be copied.');
+            }
+            $this->writeBytes($handle, "\n],\n\"attachments\":[");
+            $this->writeJsonRows($handle, $this->attachmentManifest($profile, $viewer, $recordIds));
+            $this->writeBytes($handle, "],\n\"activity\":[");
+            $this->writeJsonRows($handle, $this->activities($profile, $viewer, $recordIds));
+            $this->writeBytes($handle, ']}');
+
+            return $recordIds;
+        } finally {
+            fclose($records);
+        }
+    }
+
+    /**
+     * @param  resource  $handle
+     * @param  iterable<array<string, mixed>>  $rows
+     */
+    private function writeJsonRows($handle, iterable $rows): void
+    {
+        $first = true;
+        foreach ($rows as $row) {
+            $this->writeBytes($handle, ($first ? '' : ',').json_encode($row, JSON_THROW_ON_ERROR));
+            $first = false;
+        }
+    }
+
+    /**
+     * @param  resource  $handle
+     * @param  list<mixed>  $row
+     */
+    private function writeCsvRow($handle, array $row): void
+    {
+        if (fputcsv($handle, $row, escape: '') === false) {
+            throw new RuntimeException('The CSV row could not be written.');
+        }
+    }
+
+    /** @param resource $handle */
+    private function writeBytes($handle, string $contents): void
+    {
+        if (fwrite($handle, $contents) !== strlen($contents)) {
+            throw new RuntimeException('The export stream could not be written.');
+        }
+    }
+
+    /** @return resource */
+    private function temporaryStream()
+    {
+        $handle = fopen('php://temp', 'w+');
+        if ($handle === false) {
+            throw new RuntimeException('The export stream could not be opened.');
+        }
+
+        return $handle;
+    }
+
+    /**
+     * @param  list<string>  $recordIds
+     * @return array<string, mixed>
+     */
+    private function header(FinancialProfile $profile, User $viewer, array $recordIds): array
+    {
+        return [
+            'version' => 2,
+            'profile' => [
+                'id' => $profile->getKey(),
+                'name' => $profile->name,
+                'base_currency' => $profile->base_currency,
+                'timezone' => $profile->timezone,
+                'interest_free_mode' => $profile->interest_free_mode,
+                'show_hijri' => $profile->show_hijri,
+            ],
+            'totals' => $this->profileTotals->forProfile($profile, $viewer, $recordIds),
+        ];
+    }
+
+    /** @return Generator<int, Collection<int, Record>> */
+    private function recordBatches(FinancialProfile $profile, User $viewer): Generator
+    {
+        $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
+
+        foreach ($ids->chunk(200) as $batch) {
+            yield $this->visibleRecords($profile, $viewer)
+                ->whereKey($batch->all())
+                ->with([
+                    'partyLinks.party',
+                    'creator',
+                    'shares.creator',
+                    'obligations.moneySubject',
+                    'obligations.quantitySubject',
+                    'obligations.commitmentSubject',
+                    'obligations.chargeTerms.fixedTotalAgreedBy',
+                    'obligations.shares.party',
+                    'obligations.instalments.allocations',
+                    'obligations.moneyMovements' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
+                    },
+                    'obligations.quantityReturns' => function (Relation $query): void {
+                        $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with('attachments');
+                    },
+                ])
+                ->oldest('created_at')
+                ->oldest('id')
+                ->get();
+        }
+    }
+
+    /**
+     * @param  Collection<int, Record>  $records
+     * @param  array<string, array{id: string, name: string, kind: string, status: string}>  $parties
+     */
+    private function collectParties(Collection $records, array &$parties): void
+    {
+        foreach ($records as $record) {
+            foreach ($record->partyLinks as $link) {
+                if ($link->party instanceof Party) {
+                    $parties[(string) $link->party->getKey()] = [
+                        'id' => (string) $link->party->getKey(),
+                        'name' => $link->party->display_name,
+                        'kind' => $link->party->kind->value,
+                        'status' => $link->party->status->value,
+                    ];
+                }
+            }
+            foreach ($record->obligations as $obligation) {
+                foreach ($obligation->shares as $share) {
+                    if ($share->party instanceof Party) {
+                        $parties[(string) $share->party->getKey()] = [
+                            'id' => (string) $share->party->getKey(),
+                            'name' => $share->party->display_name,
+                            'kind' => $share->party->kind->value,
+                            'status' => $share->party->status->value,
+                        ];
+                    }
+                }
+            }
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function record(Record $record): array
+    {
+        return [
+            'id' => $record->getKey(),
+            'title' => $record->title,
+            'note' => $record->note,
+            'is_archived' => $record->is_archived,
+            'visibility' => $record->visibility->value,
+            'created_by_name' => $record->creator?->name,
+            'parties' => $record->partyLinks->sortBy('id')->map(fn (RecordParty $link): array => [
+                'id' => $link->party?->getKey(),
+                'name' => $link->party?->display_name,
+                'kind' => $link->party?->kind->value,
+                'role' => $link->role->value,
+                'is_primary' => $link->is_primary,
+            ])->values()->all(),
+            'shares' => $record->shares->map(fn (RecordShare $share): array => [
+                'id' => $share->getKey(),
+                'created_by_name' => $share->creator?->name,
+                'expires_at' => $share->expires_at?->toIso8601String(),
+                'acknowledged_at' => $share->acknowledged_at?->toIso8601String(),
+                'acknowledged_name' => $share->acknowledged_name,
+                'disputed_at' => $share->disputed_at?->toIso8601String(),
+                'disputed_name' => $share->disputed_name,
+                'dispute_note' => $share->dispute_note,
+            ])->values()->all(),
+            'obligations' => $record->obligations->map(fn (Obligation $obligation): array => $this->obligation($obligation))->values()->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function obligation(Obligation $obligation): array
+    {
+        /** @var numeric-string $returned */
+        $returned = '0.0000';
+        if ($obligation->quantitySubject !== null) {
+            foreach ($obligation->quantityReturns as $return) {
+                if ($return->status === MovementStatus::Confirmed) {
+                    /** @var numeric-string $quantity */
+                    $quantity = $return->quantity;
+                    $returned = bcadd($returned, $quantity, 4);
+                }
+            }
+        }
+
+        return [
+            'id' => $obligation->getKey(),
+            'title' => $obligation->title,
+            'direction' => $obligation->direction->value,
+            'status' => $obligation->status->value,
+            'closure_reason' => $obligation->closure_reason?->value,
+            'subject_type' => $obligation->subject_type->value,
+            'due_on' => $obligation->due_on?->toDateString(),
+            'currency' => $obligation->moneySubject?->currency,
+            'quantity' => $obligation->quantitySubject === null ? null : [
+                'name' => $obligation->quantitySubject->name,
+                'total' => $obligation->quantitySubject->total,
+                'returned' => $returned,
+                'unit' => $obligation->quantitySubject->unit,
+                'is_fractionable' => $obligation->quantitySubject->is_fractionable,
+            ],
+            'commitment' => $obligation->commitmentSubject === null ? null : [
+                'done_criteria' => $obligation->commitmentSubject->done_criteria,
+                'completed_at' => $obligation->commitmentSubject->completed_at?->toIso8601String(),
+                'completion_note' => $obligation->commitmentSubject->completion_note,
+            ],
+            'charge_terms' => $obligation->chargeTerms === null ? null : [
+                'mode' => $obligation->chargeTerms->mode,
+                'kind' => $obligation->chargeTerms->kind,
+                'rate' => $obligation->chargeTerms->rate,
+                'basis' => $obligation->chargeTerms->basis,
+                'period' => $obligation->chargeTerms->period,
+                'grace_days' => $obligation->chargeTerms->grace_days,
+                'cap_minor' => $obligation->chargeTerms->cap_minor,
+                'total_payable_minor' => $obligation->chargeTerms->total_payable_minor,
+                'penalty_kind' => $obligation->chargeTerms->penalty_kind,
+                'penalty_value' => $obligation->chargeTerms->penalty_value,
+                'allocation_order' => $obligation->chargeTerms->allocation_order,
+                'is_formal' => $obligation->chargeTerms->is_formal,
+                'auto_apply_on_acceptance' => $obligation->chargeTerms->auto_apply_on_acceptance,
+                'next_charge_on' => $obligation->chargeTerms->next_charge_on?->toDateString(),
+                'last_charge_on' => $obligation->chargeTerms->last_charge_on?->toDateString(),
+                'accepted_at' => $obligation->chargeTerms->accepted_at?->toIso8601String(),
+                'accepted_name' => $obligation->chargeTerms->accepted_name,
+                'fixed_total_agreed_upfront_at' => $obligation->chargeTerms->fixed_total_agreed_upfront_at?->toIso8601String(),
+                'fixed_total_agreed_upfront_by_name' => $obligation->chargeTerms->fixedTotalAgreedBy?->name,
+                'fixed_total_posted_at' => $obligation->chargeTerms->fixed_total_posted_at?->toIso8601String(),
+            ],
+            'obligation_shares' => $obligation->shares->map(fn (ObligationShare $share): array => [
+                'party_id' => $share->party_id,
+                'party_name' => $share->party?->display_name,
+                'party_kind' => $share->party?->kind->value,
+                'share_bps' => $share->share_bps,
+            ])->values()->all(),
+            'instalments' => $obligation->instalments->map(fn (Instalment $instalment): array => [
+                'id' => $instalment->getKey(),
+                'sequence' => $instalment->sequence,
+                'due_on' => $instalment->due_on->toDateString(),
+                'amount_minor' => $instalment->amount_minor,
+                'currency' => $instalment->currency,
+                'paid_minor' => $instalment->paid_minor,
+                'allocations' => $instalment->allocations->map(static fn (InstalmentAllocation $allocation): array => [
+                    'movement_id' => $allocation->money_movement_id,
+                    'amount_minor' => $allocation->amount_minor,
+                ])->values()->all(),
+            ])->values()->all(),
+            'confirmed_movements' => $obligation->moneyMovements->map(fn (MoneyMovement $movement): array => [
+                'id' => $movement->getKey(),
+                'entry' => $movement->entry->value,
+                'status' => $movement->status->value,
+                'amount_minor' => $movement->amount_minor,
+                'currency' => $movement->currency,
+                'occurred_on' => $movement->occurred_on->toDateString(),
+                'note' => $movement->note,
+                'void_reason' => $movement->void_reason,
+                'period_key' => $movement->period_key,
+                'calculation' => $movement->calculation,
+                'linked_movement_id' => $movement->linked_movement_id,
+                'attachments' => $movement->attachments->modelKeys(),
+            ])->values()->all(),
+            'confirmed_returns' => $obligation->quantityReturns->map(fn (QuantityReturn $return): array => [
+                'id' => $return->getKey(),
+                'quantity' => $return->quantity,
+                'occurred_on' => $return->occurred_on->toDateString(),
+                'note' => $return->note,
+                'status' => $return->status->value,
+                'void_reason' => $return->void_reason,
+                'attachments' => $return->attachments->modelKeys(),
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * @param  list<string>  $recordIds
+     * @return Generator<int, array<string, mixed>>
+     */
+    private function attachmentManifest(FinancialProfile $profile, User $viewer, array $recordIds): Generator
+    {
+        foreach ($this->attachmentQuery($profile, $viewer, $recordIds)
+            ->oldest('created_at')
+            ->oldest('id')
+            ->lazy(200) as $attachment) {
+            yield [
+                'id' => $attachment->getKey(),
+                'parent_type' => $attachment->attachable_type,
+                'parent_id' => $attachment->attachable_id,
+                'original_name' => $attachment->original_name,
+                'mime' => $attachment->mime,
+                'size_bytes' => $attachment->size_bytes,
+                'category' => $attachment->category->value,
+                'link_url' => $attachment->link_url,
+                'created_at' => $attachment->created_at->toIso8601String(),
+                'url' => URL::temporarySignedRoute('attachments.download', now()->addDays(7), [
+                    'profile' => $profile,
+                    'attachment' => $attachment,
+                ]),
+            ];
+        }
+    }
+
+    /**
+     * @param  list<string>  $recordIds
+     * @return Generator<int, array<string, mixed>>
+     */
+    private function activities(FinancialProfile $profile, User $viewer, array $recordIds): Generator
+    {
+        foreach ($this->activityQuery($profile, $viewer, $recordIds)
+            ->with('actor')
+            ->oldest('occurred_at')
+            ->oldest('id')
+            ->lazy(200) as $activity) {
+            yield [
+                'id' => $activity->getKey(),
+                'action' => $activity->action,
+                'subject_type' => $activity->subject_type,
+                'subject_id' => $activity->subject_id,
+                'actor' => $activity->actor?->name,
+                'before' => $activity->before,
+                'after' => $activity->after,
+                'occurred_at' => $activity->occurred_at->toIso8601String(),
+            ];
+        }
+    }
+
+    /** @return Builder<Record> */
+    private function visibleRecords(FinancialProfile $profile, User $viewer): Builder
+    {
+        return $this->recordVisibilityQuery->forUser($profile->records()->getQuery(), $viewer);
+    }
+
+    /**
+     * @param  list<string>|null  $snapshotIds
+     * @return Builder<Record>
+     */
+    private function visibleRecordIds(FinancialProfile $profile, User $viewer, ?array $snapshotIds = null): Builder
+    {
+        $records = $this->visibleRecords($profile, $viewer)->select('records.id');
+
+        return $snapshotIds === null ? $records : $this->recordVisibilityQuery->withinIds($records, $snapshotIds);
+    }
+
+    /**
+     * @param  list<string>|null  $snapshotIds
+     * @return Builder<Obligation>
+     */
+    private function visibleObligationIds(FinancialProfile $profile, User $viewer, ?array $snapshotIds = null): Builder
+    {
+        return Obligation::query()
+            ->whereIn('record_id', $this->visibleRecordIds($profile, $viewer, $snapshotIds))
+            ->select('obligations.id');
+    }
+
+    /**
+     * @param  list<string>|null  $snapshotIds
+     * @return Builder<Attachment>
+     */
+    private function attachmentQuery(FinancialProfile $profile, User $viewer, ?array $snapshotIds = null): Builder
+    {
+        $recordIds = $this->visibleRecordIds($profile, $viewer, $snapshotIds);
+        $obligationIds = $this->visibleObligationIds($profile, $viewer, $snapshotIds);
+        $movementIds = MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->select('money_movements.id');
+        $returnIds = QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('quantity_returns.id');
+
+        return $profile->attachments()->getQuery()
+            ->where(function (Builder $query) use ($profile, $recordIds, $obligationIds, $movementIds, $returnIds): void {
+                $query->where(function (Builder $parent) use ($profile): void {
+                    $parent->where('attachable_type', (new FinancialProfile)->getMorphClass())
+                        ->where('attachable_id', $profile->getKey());
+                })->orWhere(function (Builder $parent) use ($recordIds): void {
+                    $parent->where('attachable_type', (new Record)->getMorphClass())
+                        ->whereIn('attachable_id', clone $recordIds);
+                })->orWhere(function (Builder $parent) use ($obligationIds): void {
+                    $parent->where('attachable_type', (new Obligation)->getMorphClass())
+                        ->whereIn('attachable_id', clone $obligationIds);
+                })->orWhere(function (Builder $parent) use ($movementIds): void {
+                    $parent->where('attachable_type', (new MoneyMovement)->getMorphClass())
+                        ->whereIn('attachable_id', clone $movementIds);
+                })->orWhere(function (Builder $parent) use ($returnIds): void {
+                    $parent->where('attachable_type', (new QuantityReturn)->getMorphClass())
+                        ->whereIn('attachable_id', clone $returnIds);
+                });
+            });
+    }
+
+    /**
+     * @param  list<string>|null  $snapshotIds
+     * @return Builder<ActivityEntry>
+     */
+    private function activityQuery(FinancialProfile $profile, User $viewer, ?array $snapshotIds = null): Builder
+    {
+        $recordIds = $this->visibleRecordIds($profile, $viewer, $snapshotIds);
+        $obligationIds = $this->visibleObligationIds($profile, $viewer, $snapshotIds);
+        $chargeTermIds = ObligationChargeTerm::query()->whereIn('obligation_id', clone $obligationIds)->select('obligation_charge_terms.obligation_id');
+        $recordPartyIds = RecordParty::query()->whereIn('record_id', clone $recordIds)->select('record_parties.id');
+        $movementIds = MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->select('money_movements.id');
+        $returnIds = QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('quantity_returns.id');
+        $reminderIds = Reminder::query()->whereIn('obligation_id', clone $obligationIds)->select('reminders.id');
+        $shareIds = RecordShare::query()->whereIn('record_id', clone $recordIds)->select('record_shares.id');
+        $attachmentIds = $this->attachmentQuery($profile, $viewer, $snapshotIds)->select('attachments.id');
+        $privateSubjectTypes = [
+            (new Record)->getMorphClass(),
+            (new Obligation)->getMorphClass(),
+            (new ObligationChargeTerm)->getMorphClass(),
+            (new RecordParty)->getMorphClass(),
+            (new MoneyMovement)->getMorphClass(),
+            (new QuantityReturn)->getMorphClass(),
+            (new CommitmentSubject)->getMorphClass(),
+            (new Reminder)->getMorphClass(),
+            (new RecordShare)->getMorphClass(),
+            (new Attachment)->getMorphClass(),
+        ];
+
+        return $profile->activityEntries()->getQuery()
+            ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
+                $query->whereNotIn('subject_type', $privateSubjectTypes)
+                    ->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
+                        $visible->where(function (Builder $subjects) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
+                            $subjects->where(function (Builder $subject) use ($recordIds): void {
+                                $subject->where('subject_type', (new Record)->getMorphClass())
+                                    ->whereIn('subject_id', clone $recordIds);
+                            })->orWhere(function (Builder $subject) use ($obligationIds): void {
+                                $subject->whereIn('subject_type', [
+                                    (new Obligation)->getMorphClass(),
+                                    (new CommitmentSubject)->getMorphClass(),
+                                ])->whereIn('subject_id', clone $obligationIds);
+                            })->orWhere(function (Builder $subject) use ($chargeTermIds): void {
+                                $subject->where('subject_type', (new ObligationChargeTerm)->getMorphClass())
+                                    ->whereIn('subject_id', clone $chargeTermIds);
+                            })->orWhere(function (Builder $subject) use ($recordPartyIds): void {
+                                $subject->where('subject_type', (new RecordParty)->getMorphClass())
+                                    ->whereIn('subject_id', clone $recordPartyIds);
+                            })->orWhere(function (Builder $subject) use ($movementIds): void {
+                                $subject->where('subject_type', (new MoneyMovement)->getMorphClass())
+                                    ->whereIn('subject_id', clone $movementIds);
+                            })->orWhere(function (Builder $subject) use ($returnIds): void {
+                                $subject->where('subject_type', (new QuantityReturn)->getMorphClass())
+                                    ->whereIn('subject_id', clone $returnIds);
+                            })->orWhere(function (Builder $subject) use ($reminderIds): void {
+                                $subject->where('subject_type', (new Reminder)->getMorphClass())
+                                    ->whereIn('subject_id', clone $reminderIds);
+                            })->orWhere(function (Builder $subject) use ($shareIds): void {
+                                $subject->where('subject_type', (new RecordShare)->getMorphClass())
+                                    ->whereIn('subject_id', clone $shareIds);
+                            })->orWhere(function (Builder $subject) use ($attachmentIds): void {
+                                $subject->where('subject_type', (new Attachment)->getMorphClass())
+                                    ->whereIn('subject_id', clone $attachmentIds);
+                            });
+                        });
+                    });
+            });
+    }
+}

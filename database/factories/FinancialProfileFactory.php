@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\FinancialProfile;
-use App\Models\User;
+use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class FinancialProfileFactory extends Factory
 {
+    protected $model = FinancialProfile::class;
+
     /**
      * Define the model's default state.
      *
@@ -21,12 +23,11 @@ class FinancialProfileFactory extends Factory
         return [
             'owner_user_id' => User::factory(),
             'name' => fake()->company().' financial profile',
-            'type' => 'personal',
             'base_currency' => 'MYR',
             'timezone' => 'Asia/Kuala_Lumpur',
-            'locale' => 'en-MY',
-            'is_islamic_mode_enabled' => false,
             'is_archived' => false,
+            'interest_free_mode' => true,
+            'show_hijri' => false,
         ];
     }
 }

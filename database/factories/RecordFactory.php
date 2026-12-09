@@ -2,8 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Models\FinancialProfile;
-use App\Models\Record;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\Record;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class RecordFactory extends Factory
 {
+    protected $model = Record::class;
+
     /**
      * Define the model's default state.
      *
@@ -20,10 +23,20 @@ class RecordFactory extends Factory
     {
         return [
             'profile_id' => FinancialProfile::factory(),
+            'created_by' => null,
             'title' => fake()->sentence(3),
-            'description' => fake()->optional()->sentence(),
-            'sensitivity' => 'private',
+            'note' => fake()->optional()->sentence(),
             'is_archived' => false,
+            'visibility' => RecordVisibility::Shared,
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterMaking(function (Record $record): void {
+            if ($record->created_by === null) {
+                $record->setAttribute('created_by', $record->profile()->value('owner_user_id'));
+            }
+        });
     }
 }

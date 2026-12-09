@@ -2,23 +2,14 @@
 
 namespace App\Providers;
 
-use App\Models\Document;
-use App\Models\FinancialProfile;
-use App\Models\Obligation;
-use App\Models\Record;
-use App\Policies\DocumentPolicy;
-use App\Policies\FinancialProfilePolicy;
-use App\Policies\ObligationPolicy;
-use App\Policies\RecordPolicy;
 use Carbon\CarbonImmutable;
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use PragmaRX\Google2FAQRCode\Google2FA;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,7 +18,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(AppAuthentication::class, static fn (Application $app): AppAuthentication => (new AppAuthentication($app->make(Google2FA::class)))
+            ->codeWindow(1));
     }
 
     /**
@@ -36,19 +28,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        Gate::policy(Document::class, DocumentPolicy::class);
-        Gate::policy(FinancialProfile::class, FinancialProfilePolicy::class);
-        Gate::policy(Obligation::class, ObligationPolicy::class);
-        Gate::policy(Record::class, RecordPolicy::class);
-        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(60)->by(
-            (string) ($request->user()?->getAuthIdentifier() ?? $request->ip()),
-        ));
-        RateLimiter::for('exports', fn (Request $request): Limit => Limit::perMinutes(10, 3)->by(
-            (string) ($request->user()?->getAuthIdentifier() ?? $request->ip()),
-        ));
-        RateLimiter::for('invitations', fn (Request $request): Limit => Limit::perMinutes(10, 10)->by(
-            (string) ($request->user()?->getAuthIdentifier() ?? $request->ip()),
-        ));
     }
 
     /**

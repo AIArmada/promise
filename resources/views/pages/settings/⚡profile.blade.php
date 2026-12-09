@@ -1,6 +1,11 @@
 <?php
 
-use App\Concerns\ProfileValidationRules;
+use App\Features\PromiseTracker\Concerns\ProfileValidationRules;
+use App\Features\PromiseTracker\Actions\Data\UpdateUserLocaleData;
+use App\Features\PromiseTracker\Actions\Profiles\UpdateUserLocale;
+use App\Features\PromiseTracker\Domain\Enums\NotificationType;
+use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
+use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +19,10 @@ new #[Title('Profile settings')] class extends Component {
 
     public string $name = '';
     public string $email = '';
+    public string $locale = 'en';
+    public bool $reminderNotificationsEnabled = true;
+    public bool $shareAcceptedNotificationsEnabled = true;
+    public bool $shareDisputedNotificationsEnabled = true;
 
     /**
      * Mount the component.
@@ -22,6 +31,13 @@ new #[Title('Profile settings')] class extends Component {
     {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
+        $this->locale = Auth::user()->locale;
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        $preferences = app(SetNotificationPreference::class);
+        $this->reminderNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ReminderDue);
+        $this->shareAcceptedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareAccepted);
+        $this->shareDisputedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareDisputed);
     }
 
     /**
@@ -44,6 +60,44 @@ new #[Title('Profile settings')] class extends Component {
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
 
+    public function updateLocale(UpdateUserLocale $updateUserLocale): void
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        $user = $updateUserLocale->handle($user, UpdateUserLocaleData::fromInput(['locale' => $this->locale]));
+        $this->locale = $user->locale;
+
+        Flux::toast(variant: 'success', text: __('app.language_saved'));
+    }
+
+    public function updatedReminderNotificationsEnabled(bool $enabled): void
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        app(SetNotificationPreference::class)->handle($user, NotificationType::ReminderDue, $enabled);
+
+        Flux::toast(variant: 'success', text: $enabled ? __('Reminder notifications enabled.') : __('Reminder notifications disabled.'));
+    }
+
+    public function updatedShareAcceptedNotificationsEnabled(bool $enabled): void
+    {
+        $this->updateNotificationPreference(NotificationType::ShareAccepted, $enabled, 'Share acceptance notifications');
+    }
+
+    public function updatedShareDisputedNotificationsEnabled(bool $enabled): void
+    {
+        $this->updateNotificationPreference(NotificationType::ShareDisputed, $enabled, 'Share dispute notifications');
+    }
+
+    private function updateNotificationPreference(NotificationType $type, bool $enabled, string $label): void
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        app(SetNotificationPreference::class)->handle($user, $type, $enabled);
+
+        Flux::toast(variant: 'success', text: $enabled ? $label.' enabled.' : $label.' disabled.');
+    }
+
     /**
      * Send an email verification notification to the current user.
      */
@@ -52,7 +106,7 @@ new #[Title('Profile settings')] class extends Component {
         $user = Auth::user();
 
         if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('dashboard', absolute: false));
+            $this->redirectIntended(default: route('home', absolute: false));
 
             return;
         }
@@ -93,7 +147,7 @@ new #[Title('Profile settings')] class extends Component {
                         <flux:text class="mt-4">
                             {{ __('Your email address is unverified.') }}
 
-                            <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification">
+                            <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification" wire:loading.attr="disabled">
                                 {{ __('Click here to re-send the verification email.') }}
                             </flux:link>
                         </flux:text>
@@ -109,13 +163,39 @@ new #[Title('Profile settings')] class extends Component {
 
             <div class="flex items-center gap-4">
                 <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full" data-test="update-profile-button">
+                    <flux:button variant="primary" type="submit" wire:loading.attr="disabled" class="w-full" data-test="update-profile-button">
                         {{ __('Save') }}
                     </flux:button>
                 </div>
 
             </div>
         </form>
+
+        <form wire:submit="updateLocale" class="my-6 w-full space-y-4 border-t border-zinc-200/80 pt-6 dark:border-zinc-700/80">
+            <flux:heading size="sm">{{ __('app.language') }}</flux:heading>
+            <flux:select wire:model="locale" :label="__('app.language')" required>
+                <flux:select.option value="en">English</flux:select.option>
+                <flux:select.option value="ms">Bahasa Melayu</flux:select.option>
+            </flux:select>
+            <flux:button variant="primary" type="submit" wire:loading.attr="disabled">{{ __('app.save_language') }}</flux:button>
+        </form>
+
+        <div class="border-t border-zinc-200/80 pt-6 dark:border-zinc-700/80">
+            <flux:heading size="sm">Notifications</flux:heading>
+            <flux:text class="mt-1 text-sm">Choose whether due reminder notifications appear in your inbox and bell.</flux:text>
+            <label class="mt-4 flex items-start gap-3 text-sm">
+                <input wire:model.live="reminderNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
+                <span><span class="font-medium">Due reminders</span><span class="block text-zinc-500">Notify me when a reminder reaches its due date.</span></span>
+            </label>
+            <label class="mt-4 flex items-start gap-3 text-sm">
+                <input wire:model.live="shareAcceptedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
+                <span><span class="font-medium">Share accepted</span><span class="block text-zinc-500">Notify me when someone accepts shared terms.</span></span>
+            </label>
+            <label class="mt-4 flex items-start gap-3 text-sm">
+                <input wire:model.live="shareDisputedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
+                <span><span class="font-medium">Share disputed</span><span class="block text-zinc-500">Notify me when someone disputes a shared promise.</span></span>
+            </label>
+        </div>
 
         @if ($this->showDeleteUser)
             <livewire:pages::settings.delete-user-form />

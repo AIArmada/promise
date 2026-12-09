@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Features\PromiseTracker\Domain\Queries;
+
+use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
+use App\Features\PromiseTracker\Domain\Enums\PartyRole;
+use App\Features\PromiseTracker\Domain\Enums\SubjectType;
+use App\Features\PromiseTracker\Domain\Money\LargestRemainderAllocator;
+use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\ObligationShare;
+use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\RecordParty;
+use App\Features\PromiseTracker\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+/** @phpstan-type Exposure array{to_pay: array<string, int>, to_receive: array<string, int>, open_count: int, paused_count: int, disputed_count: int, settled_count: int} */
+final class PartyExposure
+{
+    public function __construct(
+        private readonly MoneyBalanceQuery $moneyBalanceQuery,
+        private readonly RecordVisibilityQuery $recordVisibilityQuery,
+        private readonly LargestRemainderAllocator $shareAllocator,
+    ) {}
+
+    /** @return Exposure */
+    public function forParty(Party $party, User $viewer): array
+    {
+        return $this->forParties(collect([$party]), $viewer)[(string) $party->getKey()];
+    }
+
+    /**
+     * @param  Collection<int, Party>  $parties
+     * @return array<string, Exposure>
+     */
+    public function forParties(Collection $parties, User $viewer): array
+    {
+        $exposures = [];
+        foreach ($parties->groupBy('profile_id') as $profileId => $profileParties) {
+            $partyIds = array_values($profileParties->map(static fn (Party $party): string => (string) $party->getKey())->unique()->all());
+            foreach (array_chunk($partyIds, 1000) as $batch) {
+                $exposures += $this->forProfilePartyIds((string) $profileId, $batch, $viewer);
+            }
+        }
+
+        return $exposures;
+    }
+
+    /**
+     * @param  list<string>  $partyIds
+     * @return array<string, Exposure>
+     */
+    private function forProfilePartyIds(string $profileId, array $partyIds, User $viewer): array
+    {
+        /** @var array<string, Exposure> $exposures */
+        $exposures = array_fill_keys($partyIds, [
+            'to_pay' => [],
+            'to_receive' => [],
+            'open_count' => 0,
+            'paused_count' => 0,
+            'disputed_count' => 0,
+            'settled_count' => 0,
+        ]);
+
+        $visibleRecords = Record::query()
+            ->where('profile_id', $profileId)
+            ->where(function (Builder $query) use ($partyIds): void {
+                $query->whereHas('partyLinks', fn (Builder $links): Builder => $links
+                    ->whereIn('party_id', $partyIds)
+                    ->where('role', PartyRole::Counterparty->value)
+                    ->where('is_primary', true))
+                    ->orWhereHas('obligations.shares', fn (Builder $shares): Builder => $shares->whereIn('party_id', $partyIds));
+            });
+        $visibleRecords = $this->recordVisibilityQuery->forUser($visibleRecords, $viewer)
+            ->where('records.is_archived', false)
+            ->select('records.id');
+        $obligations = Obligation::query()
+            ->whereIn('record_id', $visibleRecords)
+            ->with(['shares', 'record.partyLinks'])
+            ->get();
+
+        $moneyObligationIds = $obligations
+            ->filter(static fn (Obligation $obligation): bool => $obligation->subject_type === SubjectType::Money)
+            ->map(static fn (Obligation $obligation): string => (string) $obligation->getKey())
+            ->values()
+            ->all();
+        $balances = $this->moneyBalanceQuery->forObligations(array_values($moneyObligationIds));
+
+        foreach ($obligations as $obligation) {
+            $shares = $obligation->shares;
+            $involved = $shares->isNotEmpty()
+                ? $shares->map(static fn (ObligationShare $share): string => (string) $share->party_id)
+                : $obligation->record->partyLinks
+                    ->filter(static fn (RecordParty $link): bool => $link->role === PartyRole::Counterparty && $link->is_primary)
+                    ->map(static fn (RecordParty $link): string => (string) $link->party_id);
+            $involvedIds = array_keys(array_intersect_key(array_fill_keys($involved->all(), true), $exposures));
+
+            if ($involvedIds === []) {
+                continue;
+            }
+
+            $status = match ($obligation->status) {
+                ObligationStatus::Open => 'open_count',
+                ObligationStatus::Paused => 'paused_count',
+                ObligationStatus::Disputed => 'disputed_count',
+                ObligationStatus::Settled => 'settled_count',
+            };
+            foreach ($involvedIds as $partyId) {
+                $exposure = $exposures[$partyId];
+                $exposure[$status]++;
+                $exposures[$partyId] = $exposure;
+            }
+
+            if ($obligation->subject_type !== SubjectType::Money) {
+                continue;
+            }
+
+            $shareBps = $shares->map(static fn (ObligationShare $share): array => [
+                'party_id' => (string) $share->party_id,
+                'share_bps' => (int) $share->share_bps,
+            ])->values()->all();
+
+            foreach ($balances[(string) $obligation->getKey()] ?? [] as $currency => $balance) {
+                if ($balance === 0) {
+                    continue;
+                }
+
+                $amounts = $shareBps === []
+                    ? array_fill_keys($involvedIds, abs($balance))
+                    : $this->shareAllocator->allocate(abs($balance), array_values($shareBps));
+                $bucket = $obligation->direction->bucketForBalance($balance);
+
+                foreach ($involvedIds as $partyId) {
+                    $amount = $amounts[$partyId] ?? 0;
+                    if ($amount !== 0) {
+                        $exposure = $exposures[$partyId];
+                        $exposure[$bucket][$currency] = ($exposure[$bucket][$currency] ?? 0) + $amount;
+                        $exposures[$partyId] = $exposure;
+                    }
+                }
+            }
+        }
+
+        return $exposures;
+    }
+}

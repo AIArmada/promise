@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Features\PromiseTracker\Domain\Queries;
+
+use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+
+final class RecordVisibilityQuery
+{
+    /**
+     * @param  Builder<Record>  $records
+     * @return Builder<Record>
+     */
+    public function forUser(Builder $records, User $user): Builder
+    {
+        return $records
+            ->whereHas('profile', function (Builder $profile) use ($user): void {
+                $profile->where('owner_user_id', $user->getKey())
+                    ->orWhereHas('members', function (Builder $members) use ($user): void {
+                        $members->where('user_id', $user->getKey())
+                            ->whereNotNull('accepted_at')
+                            ->whereNull('revoked_at');
+                    });
+            })
+            ->where(function (Builder $query) use ($user): void {
+                $query->where('visibility', 'shared')
+                    ->orWhere('created_by', $user->getKey())
+                    ->orWhereHas('profile', fn (Builder $profile): Builder => $profile->where('owner_user_id', $user->getKey()));
+            });
+    }
+
+    /**
+     * @param  Builder<Record>  $records
+     * @param  list<string>  $recordIds
+     * @return Builder<Record>
+     */
+    public function withinIds(Builder $records, array $recordIds): Builder
+    {
+        if ($recordIds === []) {
+            return $records->whereRaw('1 = 0');
+        }
+
+        foreach ($recordIds as $recordId) {
+            if (! Str::isUuid($recordId)) {
+                return $records->whereRaw('1 = 0');
+            }
+        }
+
+        return $records->whereRaw('records.id = ANY(CAST(? AS uuid[]))', ['{'.implode(',', $recordIds).'}']);
+    }
+}

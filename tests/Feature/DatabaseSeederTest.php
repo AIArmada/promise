@@ -1,7 +1,9 @@
 <?php
 
-use App\Models\FinancialProfile;
-use App\Models\User;
+use App\Features\PromiseTracker\Domain\Enums\Direction;
+use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
+use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 
@@ -16,5 +18,6 @@ test('database seeder provides a ready to use demo account', function () {
     expect($user->name)->toBe('Test User')
         ->and(Hash::check('password', $user->password))->toBeTrue()
         ->and($profile->records()->count())->toBe(2)
-        ->and($profile->records()->where('title', 'Home financing')->firstOrFail()->obligations()->where('direction', 'payable')->value('title'))->toBe('Home financing balance');
+        ->and($profile->records()->where('title', 'Home financing')->firstOrFail()->obligations()->where('direction', Direction::Payable->value)->value('title'))->toBe('Home financing')
+        ->and($profile->records()->where('title', 'Home financing')->firstOrFail()->obligations()->firstOrFail()->status)->toBe(ObligationStatus::Open);
 });
