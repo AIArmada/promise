@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'account_deletion_confirmation' => 'Deleting your account is permanent. Linked workspace records and shared evidence require review first. Enter your password to request deletion.',
+    'account_deletion_workspace_review' => 'Account deletion requires a review of linked workspace records or shared evidence. No data was deleted. Contact support for assistance.',
     'profile_country' => 'Profile country or region',
     'profile_country_description' => 'Used for relevant regional services and information. It does not change your currency, timezone or language.',
     'country_unspecified' => 'Not specified',

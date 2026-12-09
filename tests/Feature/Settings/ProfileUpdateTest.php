@@ -2,6 +2,8 @@
 
 use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -82,4 +84,64 @@ test('correct password must be provided to delete account', function () {
     $response->assertHasErrors(['password']);
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('account deletion cannot orphan a private record in another workspace', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $user->getKey(),
+        'visibility' => RecordVisibility::Private,
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account']);
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($record->fresh()->created_by)->toBe($user->getKey())
+        ->and($record->fresh()->visibility)->toBe(RecordVisibility::Private)
+        ->and(auth()->check())->toBeTrue();
+});
+
+test('account deletion cannot cascade a workspace ledger belonging to another creator', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'created_by' => $member->getKey(),
+        'visibility' => RecordVisibility::Private,
+    ]);
+
+    $this->actingAs($owner);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account']);
+
+    expect($owner->fresh())->not->toBeNull()
+        ->and($profile->fresh())->not->toBeNull()
+        ->and($record->fresh()->created_by)->toBe($member->getKey());
+});
+
+test('account deletion cannot cascade shared ledger history', function () {
+    $user = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $user->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $user->getKey(),
+        'visibility' => RecordVisibility::Shared,
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account']);
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($record->fresh())->not->toBeNull();
 });

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'account_deletion_confirmation' => 'Pemadaman akaun adalah kekal. Rekod ruang kerja yang berkaitan dan bukti yang dikongsi perlu disemak terlebih dahulu. Masukkan kata laluan untuk memohon pemadaman.',
+    'account_deletion_workspace_review' => 'Pemadaman akaun memerlukan semakan rekod ruang kerja yang berkaitan atau bukti yang dikongsi. Tiada data dipadamkan. Hubungi bantuan untuk mendapatkan pertolongan.',
     'profile_country' => 'Negara atau wilayah profil',
     'profile_country_description' => 'Digunakan untuk perkhidmatan dan maklumat serantau yang berkaitan. Ia tidak mengubah mata wang, zon waktu atau bahasa anda.',
     'country_unspecified' => 'Tidak dinyatakan',
