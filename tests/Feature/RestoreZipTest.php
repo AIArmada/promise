@@ -6,16 +6,19 @@ use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
 use App\Features\PromiseTracker\Actions\Data\CreateRecordShareData;
 use App\Features\PromiseTracker\Actions\Data\GenerateInstalmentScheduleData;
 use App\Features\PromiseTracker\Actions\Data\ImportProfileExportData;
+use App\Features\PromiseTracker\Actions\Data\OffsetObligationsData;
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
 use App\Features\PromiseTracker\Actions\Data\SetObligationSharesData;
 use App\Features\PromiseTracker\Actions\Imports\ImportProfileExport;
 use App\Features\PromiseTracker\Actions\Money\GenerateInstalmentSchedule;
+use App\Features\PromiseTracker\Actions\Money\OffsetObligations;
 use App\Features\PromiseTracker\Actions\Money\RecordMoneyMovement;
 use App\Features\PromiseTracker\Actions\Obligations\SetObligationShares;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Actions\Shares\CreateRecordShare;
 use App\Features\PromiseTracker\Domain\Enums\AttachmentCategory;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
+use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
@@ -24,6 +27,7 @@ use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\ProfileExportController;
 use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -172,6 +176,93 @@ class RestoreZipTest extends TestCase
         self::assertSame(1, (int) $restoredRecord->shares()->where('dispute_note', 'The date needs review.')->whereIn('disputed_obligation_id', $restoredRecord->obligations()->select('id'))->count());
         $restoredAttachment = Attachment::query()->where('profile_id', $restored->getKey())->firstOrFail();
         self::assertSame($fileBytes, Storage::disk('private')->get((string) $restoredAttachment->disk_path));
+    }
+
+    public function test_zip_restore_preserves_reciprocal_offsets_and_rejects_corrupted_pairs(): void
+    {
+        $user = User::factory()->create();
+        $profile = $user->financialProfiles()->firstOrFail();
+        $payable = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+            'partyName' => 'Offset counterparty',
+            'purpose' => 'Payable',
+            'direction' => Direction::Payable->value,
+            'amount' => '100.00',
+        ], 'MYR'))->obligations()->firstOrFail();
+        $receivable = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+            'partyName' => 'Offset counterparty',
+            'purpose' => 'Receivable',
+            'direction' => Direction::Receivable->value,
+            'amount' => '100.00',
+        ], 'MYR'))->obligations()->firstOrFail();
+        $pair = app(OffsetObligations::class)->handle($user, OffsetObligationsData::fromInput([
+            'payableObligationId' => $payable->getKey(),
+            'receivableObligationId' => $receivable->getKey(),
+            'amount' => '25.00',
+            'currency' => 'MYR',
+            'occurredOn' => today($profile->timezone)->toDateString(),
+            'agreementAttested' => true,
+        ]));
+        $payload = app(ProfileExport::class)->payload($profile, $user);
+        $restored = $this->restorePayload($user, $payload);
+        $restoredPayable = $restored->records()->where('title', 'Payable')->firstOrFail()->obligations()->firstOrFail();
+        $restoredReceivable = $restored->records()->where('title', 'Receivable')->firstOrFail()->obligations()->firstOrFail();
+        $first = $restoredPayable->moneyMovements()->where('entry', MoneyEntry::Offset->value)->firstOrFail();
+        $second = $restoredReceivable->moneyMovements()->where('entry', MoneyEntry::Offset->value)->firstOrFail();
+
+        self::assertSame($second->getKey(), $first->linked_movement_id);
+        self::assertSame($first->getKey(), $second->linked_movement_id);
+        self::assertSame(7500, app(OutstandingBalance::class)->forObligation($restoredPayable)['MYR']);
+        self::assertSame(7500, app(OutstandingBalance::class)->forObligation($restoredReceivable)['MYR']);
+
+        $profileCount = $user->financialProfiles()->count();
+        foreach ([
+            ['linked_movement_id' => null],
+            ['linked_movement_id' => $pair['payable']->getKey()],
+            ['amount_minor' => 2501],
+            ['entry' => MoneyEntry::Payment->value],
+            ['calculation' => ['counterparty_agreement_attested' => false]],
+        ] as $mutation) {
+            $corrupted = $payload;
+            foreach ($corrupted['records'] as &$record) {
+                foreach ($record['obligations'] as &$obligation) {
+                    foreach ($obligation['confirmed_movements'] as &$movement) {
+                        if ($movement['id'] === $pair['payable']->getKey()) {
+                            $movement = array_replace($movement, $mutation);
+                        }
+                    }
+                    unset($movement);
+                }
+                unset($obligation);
+            }
+            unset($record);
+
+            try {
+                $this->restorePayload($user, $corrupted);
+                self::fail('A corrupted offset pair must not be restored.');
+            } catch (ValidationException $exception) {
+                self::assertSame(__('promises.restore_zip_invalid'), $exception->errors()['file'][0]);
+                self::assertSame($profileCount, $user->financialProfiles()->count());
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function restorePayload(User $user, array $payload): FinancialProfile
+    {
+        $zipPath = tempnam(sys_get_temp_dir(), 'offset-profile-export-');
+        self::assertIsString($zipPath);
+        $zip = new ZipArchive;
+        self::assertSame(true, $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE));
+        $zip->addFromString('export.json', json_encode($payload, JSON_THROW_ON_ERROR));
+        $zip->close();
+
+        try {
+            return app(ImportProfileExport::class)->handle($user, ImportProfileExportData::fromInput([
+                'file' => new UploadedFile($zipPath, 'offset-profile.zip', 'application/zip', UPLOAD_ERR_OK, true),
+            ]));
+        } finally {
+            @unlink($zipPath);
+        }
     }
 
     public function test_zip_restore_rejects_unsupported_versions_with_a_clear_error(): void

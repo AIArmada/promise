@@ -396,6 +396,10 @@ class ImportProfileExport
     {
         foreach ($this->listOfArrays($obligationData['confirmed_movements'] ?? null) as $movementData) {
             $oldId = $this->requiredUuid($movementData, 'id');
+            if (isset($maps['movements'][$oldId])) {
+                throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+            }
+
             $entry = MoneyEntry::tryFrom($this->requiredString($movementData, 'entry'));
             $status = MovementStatus::tryFrom($this->requiredString($movementData, 'status'));
             $currency = strtoupper($this->requiredString($movementData, 'currency'));
@@ -421,8 +425,15 @@ class ImportProfileExport
                 'calculation' => $calculation,
             ]);
             $maps['movements'][$oldId] = $movement;
-            if (is_string($movementData['linked_movement_id'] ?? null)) {
-                $pendingMovementLinks[] = ['movement_id' => $oldId, 'linked_movement_id' => $movementData['linked_movement_id']];
+            $linkedId = $movementData['linked_movement_id'] ?? null;
+            if ($entry === MoneyEntry::Offset) {
+                if (! is_string($linkedId) || ! Str::isUuid($linkedId) || ($calculation['counterparty_agreement_attested'] ?? null) !== true) {
+                    throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+                }
+
+                $pendingMovementLinks[] = ['movement_id' => $oldId, 'linked_movement_id' => $linkedId];
+            } elseif ($linkedId !== null) {
+                throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
         }
     }
@@ -456,12 +467,24 @@ class ImportProfileExport
      */
     private function restoreMovementLinks(array $links, array $movements): void
     {
+        $targets = array_column($links, 'linked_movement_id', 'movement_id');
+
         foreach ($links as $link) {
             $movement = $movements[$link['movement_id']] ?? null;
             $linkedMovement = $movements[$link['linked_movement_id']] ?? null;
-            if (! $movement instanceof MoneyMovement || ! $linkedMovement instanceof MoneyMovement) {
+            if (! $movement instanceof MoneyMovement
+                || ! $linkedMovement instanceof MoneyMovement
+                || $movement->obligation_id === $linkedMovement->obligation_id
+                || $movement->entry !== MoneyEntry::Offset
+                || $linkedMovement->entry !== MoneyEntry::Offset
+                || ($targets[$link['linked_movement_id']] ?? null) !== $link['movement_id']
+                || $movement->status !== $linkedMovement->status
+                || $movement->currency !== $linkedMovement->currency
+                || $movement->amount_minor !== $linkedMovement->amount_minor
+                || $movement->occurred_on->toDateString() !== $linkedMovement->occurred_on->toDateString()) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
+
             $movement->forceFill(['linked_movement_id' => $linkedMovement->getKey()])->save();
         }
     }
