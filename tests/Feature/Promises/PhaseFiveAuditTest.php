@@ -20,6 +20,7 @@ use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\QuantityReturn;
+use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -144,7 +145,7 @@ test('promise title and due date can change after a confirmed movement without c
     ]);
 });
 
-test('a record can be deleted only when it has no confirmed movements, returns, or attachments', function () {
+test('a record without protected history can be deleted', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
     $record = $profile->records()->create(['created_by' => $user->getKey(), 'title' => 'Delete me', 'note' => null, 'is_archived' => false]);
@@ -172,7 +173,7 @@ test('record deletion is blocked by each protected child type', function (string
     $profile = $user->financialProfiles()->firstOrFail();
     $record = $profile->records()->create(['created_by' => $user->getKey(), 'title' => 'Protected record', 'note' => null, 'is_archived' => false]);
 
-    if ($protectedBy === 'movement') {
+    if (in_array($protectedBy, ['movement', 'voided movement'], true)) {
         $obligation = $record->obligations()->create([
             'direction' => Direction::Payable,
             'title' => $record->title,
@@ -183,7 +184,7 @@ test('record deletion is blocked by each protected child type', function (string
         MoneyMovement::factory()->create([
             'obligation_id' => $obligation->getKey(),
             'recorded_by' => $user->getKey(),
-            'status' => MovementStatus::Confirmed,
+            'status' => $protectedBy === 'voided movement' ? MovementStatus::Voided : MovementStatus::Confirmed,
         ]);
     } elseif ($protectedBy === 'return') {
         $obligation = $record->obligations()->create([
@@ -202,6 +203,14 @@ test('record deletion is blocked by each protected child type', function (string
             'obligation_id' => $obligation->getKey(),
             'recorded_by' => $user->getKey(),
         ]);
+    } elseif (in_array($protectedBy, ['acknowledgement', 'dispute'], true)) {
+        RecordShare::factory()->create([
+            'record_id' => $record->getKey(),
+            'created_by' => $user->getKey(),
+            'revoked_at' => now(),
+            'acknowledged_at' => $protectedBy === 'acknowledgement' ? now() : null,
+            'disputed_at' => $protectedBy === 'dispute' ? now() : null,
+        ]);
     } else {
         Attachment::factory()->create([
             'attachable_id' => $record->getKey(),
@@ -213,7 +222,8 @@ test('record deletion is blocked by each protected child type', function (string
     expect($record->fresh()->canBeDeleted())->toBeFalse();
     expect(fn () => app(DeleteRecord::class)->handle($user, $record->fresh()))
         ->toThrow(ValidationException::class);
-})->with(['movement', 'return', 'attachment']);
+    $this->assertDatabaseHas('records', ['id' => $record->getKey()]);
+})->with(['movement', 'voided movement', 'return', 'attachment', 'acknowledgement', 'dispute']);
 
 test('a user cannot delete a record from another profile', function () {
     $owner = User::factory()->create();
