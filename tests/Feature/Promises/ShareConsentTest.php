@@ -290,7 +290,7 @@ test('plain acknowledgement works without charge terms and records share notific
     Livewire::actingAs($owner)->test(NotificationCenter::class)->assertSee('Plain acknowledgement');
 });
 
-test('private promise sharing is limited to creator or owner and disputed notices respect record visibility', function () {
+test('private promise sharing is limited to its creator and disputed notices respect record visibility', function () {
     Notification::fake();
     $owner = User::factory()->create();
     $creator = User::factory()->create();
@@ -326,8 +326,7 @@ test('private promise sharing is limited to creator or owner and disputed notice
     ], 'MYR'));
     ProfileMember::query()->where('profile_id', $profile->getKey())->where('user_id', $creator->getKey())
         ->update(['role' => MemberRole::Viewer->value]);
-    $ownerShare = app(CreateRecordShare::class)->handle($owner, $record, CreateRecordShareData::fromInput([]));
-    expect($ownerShare['share']->record_id)->toBe($record->getKey());
+    expect(fn () => app(CreateRecordShare::class)->handle($owner, $record, CreateRecordShareData::fromInput([])))->toThrow(AuthorizationException::class);
     expect(fn () => app(CreateRecordShare::class)->handle(
         $otherEditor,
         $record,
@@ -352,7 +351,7 @@ test('private promise sharing is limited to creator or owner and disputed notice
         ->and($share['share']->fresh()->disputed_name)->toBe('Counterparty')
         ->and($profile->activityEntries()->where('action', 'record_share_created')->exists())->toBeTrue()
         ->and($profile->activityEntries()->where('action', 'record_share_disputed')->exists())->toBeTrue();
-    Notification::assertSentTo($owner, ShareDisputed::class);
+    Notification::assertNotSentTo($owner, ShareDisputed::class);
     Notification::assertSentTo($creator, ShareDisputed::class);
     Notification::assertNotSentTo($otherEditor, ShareDisputed::class);
     Notification::assertNotSentTo($viewer, ShareDisputed::class);

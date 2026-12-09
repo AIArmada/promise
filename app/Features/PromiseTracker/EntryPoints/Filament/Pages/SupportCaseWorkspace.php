@@ -3,6 +3,7 @@
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Pages;
 
 use App\Features\PromiseTracker\Actions\Staff\RevokeProfileInvite;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
 use App\Features\PromiseTracker\Domain\Enums\SupportCaseStatus;
 use App\Features\PromiseTracker\Domain\Presenters\PaymentDestinationPresenter;
@@ -88,7 +89,8 @@ class SupportCaseWorkspace extends Page
         $imports = [];
 
         if ($canViewRecords) {
-            $records = $profile->records()->with([
+            $sharedRecords = $profile->records()->where('visibility', RecordVisibility::Shared->value)->getQuery();
+            $records = (clone $sharedRecords)->with([
                 'obligations.moneyMovements',
                 'obligations.quantityReturns',
                 'obligations.quantitySubject',
@@ -129,7 +131,21 @@ class SupportCaseWorkspace extends Page
                 fn (ImportBatch $batch): array => ['filename' => $batch->filename, 'row_count' => $batch->row_count, 'created_at' => $batch->created_at?->toDateTimeString()],
             )->all();
 
-            $attachments = $profile->attachments()->latest('created_at')->get([
+            $recordIds = (clone $sharedRecords)->select('records.id');
+            $obligationIds = Obligation::query()->whereIn('record_id', clone $recordIds)->select('obligations.id');
+            $attachments = $profile->attachments()->where(function (Builder $query) use ($profile, $recordIds, $obligationIds): void {
+                $query->where(function (Builder $parent) use ($profile): void {
+                    $parent->where('attachable_type', $profile->getMorphClass())->where('attachable_id', $profile->getKey());
+                })->orWhere(function (Builder $parent) use ($recordIds): void {
+                    $parent->where('attachable_type', (new Record)->getMorphClass())->whereIn('attachable_id', $recordIds);
+                })->orWhere(function (Builder $parent) use ($obligationIds): void {
+                    $parent->where('attachable_type', (new Obligation)->getMorphClass())->whereIn('attachable_id', clone $obligationIds);
+                })->orWhere(function (Builder $parent) use ($obligationIds): void {
+                    $parent->where('attachable_type', (new MoneyMovement)->getMorphClass())->whereIn('attachable_id', MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->select('id'));
+                })->orWhere(function (Builder $parent) use ($obligationIds): void {
+                    $parent->where('attachable_type', (new QuantityReturn)->getMorphClass())->whereIn('attachable_id', QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('id'));
+                });
+            })->latest('created_at')->get([
                 'original_name',
                 'category',
                 'mime',

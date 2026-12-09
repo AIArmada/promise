@@ -16,12 +16,12 @@ final class SetRecordVisibility
     public function handle(User $user, Record $record, SetRecordVisibilityData $data): Record
     {
         $record->loadMissing('profile');
-        Gate::forUser($user)->authorize('update', $record);
+        Gate::forUser($user)->authorize('changeVisibility', $record);
 
         return DB::transaction(function () use ($user, $record, $data): Record {
             $locked = Record::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
             $locked->loadMissing('profile');
-            Gate::forUser($user)->authorize('update', $locked);
+            Gate::forUser($user)->authorize('changeVisibility', $locked);
             $before = $locked->visibility;
             $locked->forceFill(['visibility' => $data->visibility])->save();
             $this->activityLogger->record(

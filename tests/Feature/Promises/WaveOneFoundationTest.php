@@ -401,7 +401,9 @@ test('private promises are created with visibility and are scoped in screens, ex
         ->and($private->visibility)->toBe(RecordVisibility::Private);
 
     $this->actingAs($editor)->get(route('promises.show', [$profile, $private]))->assertOk();
-    $this->actingAs($owner)->get(route('promises.show', [$profile, $private]))->assertOk();
+    $this->actingAs($owner)->get(route('promises.show', [$profile, $private]))->assertNotFound();
+    $this->get(route('today.index', $profile))->assertOk()->assertDontSee('Editor private promise');
+    expect(collect($this->get(route('profile.exports.json', $profile))->assertOk()->json('records'))->pluck('title')->all())->toBe(['Shared promise']);
     $this->actingAs($viewer)->get(route('promises.show', [$profile, $private]))->assertNotFound();
     $this->get(route('promises.index', $profile))
         ->assertOk()
@@ -440,7 +442,7 @@ test('private promises are created with visibility and are scoped in screens, ex
     $plan = app(GeneratePlan::class)->handle($otherEditor, $budgetPeriod);
     expect($plan->allocations()->pluck('obligation_id')->all())
         ->toBe([$shared->obligations->firstOrFail()->getKey()]);
-    app(GeneratePlan::class)->handle($owner, $budgetPeriod);
+    expect(app(GeneratePlan::class)->handle($owner, $budgetPeriod)->allocations()->pluck('obligation_id')->all())->toBe([$shared->obligations->firstOrFail()->getKey()]);
     Livewire::actingAs($otherEditor)
         ->test(Show::class, ['profile' => $profile, 'budgetPeriod' => $budgetPeriod])
         ->assertSee('Shared promise')

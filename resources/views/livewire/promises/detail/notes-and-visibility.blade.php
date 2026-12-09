@@ -11,7 +11,7 @@
     <flux:text class="leading-6">{{ $record->note }}</flux:text>
 @endcan
 
-@can('update', $record)
+@can('changeVisibility', $record)
     <section class="app-card rounded-2xl p-5 sm:p-7">
         <form wire:submit="saveVisibility" class="flex flex-col gap-3 sm:flex-row sm:items-end">
             <flux:select wire:model="visibility" :label="__('promises.visibility')">

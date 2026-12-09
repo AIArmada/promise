@@ -2,6 +2,7 @@
 
 namespace App\Features\PromiseTracker\Domain\Queries;
 
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,9 +26,8 @@ final class RecordVisibilityQuery
                     });
             })
             ->where(function (Builder $query) use ($user): void {
-                $query->where('visibility', 'shared')
-                    ->orWhere('created_by', $user->getKey())
-                    ->orWhereHas('profile', fn (Builder $profile): Builder => $profile->where('owner_user_id', $user->getKey()));
+                $query->where('visibility', RecordVisibility::Shared->value)
+                    ->orWhere('created_by', $user->getKey());
             });
     }
 
