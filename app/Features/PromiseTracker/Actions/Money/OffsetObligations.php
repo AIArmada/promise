@@ -12,6 +12,7 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordParty;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,8 @@ class OffsetObligations
     {
         return DB::transaction(function () use ($user, $data): array {
             $ids = [$data->payableObligationId, $data->receivableObligationId];
+            $recordIds = Obligation::query()->whereIn('id', $ids)->pluck('record_id')->unique()->all();
+            Record::query()->whereIn('id', $recordIds)->orderBy('id')->lockForUpdate()->get();
             $locked = Obligation::query()
                 ->whereIn('id', $ids)
                 ->orderBy('id')
@@ -48,13 +51,15 @@ class OffsetObligations
             Gate::forUser($user)->authorize('recordMovement', $receivable);
 
             if ($payable->record->profile_id !== $receivable->record->profile_id
-                || $payable->direction !== Direction::Payable
-                || $receivable->direction !== Direction::Receivable
+                || $payable->record->is_archived
+                || $receivable->record->is_archived
+                || $payable->shares()->exists()
+                || $receivable->shares()->exists()
                 || $payable->subject_type !== SubjectType::Money
                 || $receivable->subject_type !== SubjectType::Money
                 || $payable->moneySubject?->currency !== $data->currency
                 || $receivable->moneySubject?->currency !== $data->currency) {
-                throw ValidationException::withMessages(['obligations' => 'Offsets require opposite money promises in the same profile and currency.']);
+                throw ValidationException::withMessages(['obligations' => 'Offsets require unarchived, unsplit money promises in the same profile and currency.']);
             }
 
             $payablePartyId = $this->primaryCounterpartyId($payable);
@@ -63,15 +68,23 @@ class OffsetObligations
                 throw ValidationException::withMessages(['obligations' => 'Offsets must be between promises with the same primary party.']);
             }
 
+            $this->outstandingBalance->forget($payable);
+            $this->outstandingBalance->forget($receivable);
             $payableBalance = $this->outstandingBalance->forObligation($payable)[$data->currency] ?? 0;
             $receivableBalance = $this->outstandingBalance->forObligation($receivable)[$data->currency] ?? 0;
-            if ($payable->status === ObligationStatus::Settled || $receivable->status === ObligationStatus::Settled
-                || $payableBalance === 0 || $receivableBalance === 0) {
-                throw ValidationException::withMessages(['obligations' => 'Settled promises cannot be offset.']);
+            if ($payable->status !== ObligationStatus::Open || $receivable->status !== ObligationStatus::Open
+                || $payableBalance === 0 || $receivableBalance === 0
+                || $payable->direction->forBalance($payableBalance) !== Direction::Payable
+                || $receivable->direction->forBalance($receivableBalance) !== Direction::Receivable) {
+                throw ValidationException::withMessages(['obligations' => 'Offsets require open promises with opposite current balance directions.']);
             }
 
             if ($data->amountMinor > min(abs($payableBalance), abs($receivableBalance))) {
                 throw ValidationException::withMessages(['amount' => 'The offset cannot exceed either outstanding balance.']);
+            }
+
+            if ($data->occurredOn > today($payable->record->profile->timezone)->toDateString()) {
+                throw ValidationException::withMessages(['occurredOn' => 'An offset cannot be recorded in the future.']);
             }
 
             $payableMovement = $this->recordMoneyMovement->handle(
@@ -82,6 +95,7 @@ class OffsetObligations
                     $data->currency,
                     MoneyEntry::Offset,
                     $data->occurredOn,
+                    calculation: ['counterparty_agreement_attested' => true],
                     activityAction: 'offset_applied',
                 ),
             );
@@ -93,6 +107,7 @@ class OffsetObligations
                     $data->currency,
                     MoneyEntry::Offset,
                     $data->occurredOn,
+                    calculation: ['counterparty_agreement_attested' => true],
                     activityAction: 'offset_applied',
                 ),
             );

@@ -75,6 +75,9 @@ final class Show extends Component
     /** @var array<string, string> */
     public array $offsetAmounts = [];
 
+    /** @var array<string, bool> */
+    public array $offsetAgreementAttestations = [];
+
     private ?string $revealedDestinationId = null;
 
     private ?string $revealedDestinationValue = null;
@@ -228,9 +231,10 @@ final class Show extends Component
             'receivableObligationId' => $receivableId,
             'amount' => $amount,
             'currency' => $suggestion['currency'],
-            'occurredOn' => today()->toDateString(),
+            'occurredOn' => today($this->profile->timezone)->toDateString(),
+            'agreementAttested' => $this->offsetAgreementAttestations[$key] ?? false,
         ]));
-        unset($this->offsetAmounts[$key]);
+        unset($this->offsetAmounts[$key], $this->offsetAgreementAttestations[$key]);
         $this->party->refresh();
     }
 

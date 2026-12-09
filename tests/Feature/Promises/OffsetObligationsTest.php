@@ -58,6 +58,7 @@ class OffsetObligationsTest extends TestCase
                 'amount' => '60.01',
                 'currency' => 'MYR',
                 'occurredOn' => today()->toDateString(),
+                'agreementAttested' => true,
             ]));
             self::fail('An offset above the smaller outstanding balance must be rejected.');
         } catch (ValidationException) {
@@ -70,9 +71,12 @@ class OffsetObligationsTest extends TestCase
             'amount' => '25.00',
             'currency' => 'MYR',
             'occurredOn' => today()->toDateString(),
+            'agreementAttested' => true,
         ]));
         self::assertSame(MoneyEntry::Offset, $pair['payable']->entry);
         self::assertSame(MoneyEntry::Offset, $pair['receivable']->entry);
+        self::assertTrue($pair['payable']->calculation['counterparty_agreement_attested']);
+        self::assertTrue($pair['receivable']->calculation['counterparty_agreement_attested']);
         self::assertSame($pair['receivable']->getKey(), $pair['payable']->linked_movement_id);
         self::assertSame($pair['payable']->getKey(), $pair['receivable']->linked_movement_id);
         self::assertSame(7500, app(OutstandingBalance::class)->forObligation($payable->fresh())['MYR']);
@@ -107,6 +111,7 @@ class OffsetObligationsTest extends TestCase
             'amount' => '20.00',
             'currency' => 'MYR',
             'occurredOn' => today()->toDateString(),
+            'agreementAttested' => true,
         ]));
 
         self::assertSame(ClosureReason::Offset, $payable->fresh()->closure_reason);

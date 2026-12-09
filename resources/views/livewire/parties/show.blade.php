@@ -37,6 +37,12 @@
                         </div>
                         <flux:input wire:model="offsetAmounts.{{ $suggestion['key'] }}" label="{{ __('app.offset_amount') }}" inputmode="decimal" />
                         <flux:button type="submit" variant="primary" wire:loading.attr="disabled">{{ __('app.apply_offset') }}</flux:button>
+                        <div class="sm:col-span-3">
+                            <flux:checkbox wire:model="offsetAgreementAttestations.{{ $suggestion['key'] }}" :label="__('app.offset_agreement_attestation')" />
+                            @error('agreementAttested')
+                                <flux:text class="text-red-600">{{ $message }}</flux:text>
+                            @enderror
+                        </div>
                     </form>
                 @endforeach
             </div>

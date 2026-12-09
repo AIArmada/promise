@@ -26,6 +26,7 @@ final readonly class OffsetObligationsData
             'amount' => ['required', 'string', 'regex:/^\d+(?:\.\d+)?$/'],
             'currency' => ['required', 'string', 'size:3'],
             'occurredOn' => ['required', 'date_format:Y-m-d'],
+            'agreementAttested' => ['required', 'accepted'],
         ];
     }
 
