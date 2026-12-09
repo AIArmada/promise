@@ -1,9 +1,11 @@
 <?php
 
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
+use App\Features\PromiseTracker\Actions\Data\CreateRecordShareData;
 use App\Features\PromiseTracker\Actions\Data\SetRecordVisibilityData;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Actions\Records\SetRecordVisibility;
+use App\Features\PromiseTracker\Actions\Shares\CreateRecordShare;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
@@ -75,6 +77,7 @@ test('publishing a record moves only its participant links, not private contact 
         'value' => 'confidential@example.test',
         'created_by' => $user->getKey(),
     ]);
+    $initialShare = app(CreateRecordShare::class)->handle($user, $record, CreateRecordShareData::fromInput([]));
     $published = app(SetRecordVisibility::class)->handle($user, $record, SetRecordVisibilityData::fromInput([
         'visibility' => RecordVisibility::Shared->value,
     ]));
@@ -86,8 +89,13 @@ test('publishing a record moves only its participant links, not private contact 
         ->and($privateParty->fresh()->private_owner_id)->toBe($user->getKey())
         ->and($privateParty->contacts()->count())->toBe(1);
 
+    expect($initialShare['share']->fresh()->revoked_at)->not->toBeNull();
+    $this->get(route('shares.show', ['token' => $initialShare['token']]))->assertNotFound();
+    $sharedLink = app(CreateRecordShare::class)->handle($user, $published, CreateRecordShareData::fromInput([]));
     $privateAgain = app(SetRecordVisibility::class)->handle($user, $published, SetRecordVisibilityData::fromInput([
         'visibility' => RecordVisibility::Private->value,
     ]));
-    expect($privateAgain->counterparties()->firstOrFail()->getKey())->toBe($privateParty->getKey());
+    expect($privateAgain->counterparties()->firstOrFail()->getKey())->toBe($privateParty->getKey())
+        ->and($sharedLink['share']->fresh()->revoked_at)->not->toBeNull();
+    $this->get(route('shares.show', ['token' => $sharedLink['token']]))->assertNotFound();
 });

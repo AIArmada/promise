@@ -158,7 +158,8 @@
       "App\\Features\\PromiseTracker\\Actions\\Shares\\DisputeShare",
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Shares\\RevokeRecordShare",
-      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RevokeMemberCredentials"
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RevokeMemberCredentials",
+      "App\\Features\\PromiseTracker\\Actions\\Records\\SetRecordVisibility"
     ],
     "table:records": [
       "App\\Features\\PromiseTracker\\Actions\\Records\\ArchiveRecord",

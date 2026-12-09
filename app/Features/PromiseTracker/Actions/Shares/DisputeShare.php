@@ -25,8 +25,8 @@ final class DisputeShare
     public function handle(RecordShare $share, DisputeShareData $data): RecordShare
     {
         return DB::transaction(function () use ($share, $data): RecordShare {
-            $lockedShare = RecordShare::query()->active()->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
-            $record = Record::query()->whereKey($lockedShare->record_id)->lockForUpdate()->firstOrFail();
+            $record = Record::query()->whereKey($share->record_id)->lockForUpdate()->firstOrFail();
+            $lockedShare = RecordShare::query()->active()->where('record_id', $record->getKey())->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
             $record->loadMissing('profile');
             if ($lockedShare->disputed_at !== null) {
                 throw ValidationException::withMessages(['share' => 'A dispute has already been submitted using this link.']);

@@ -34,6 +34,7 @@ final class SetRecordVisibility
             }
 
             $this->movePartyLinks($locked, $user, $data->visibility);
+            $locked->shares()->whereNull('revoked_at')->update(['revoked_at' => now()]);
             $locked->forceFill(['visibility' => $data->visibility])->save();
             $this->activityLogger->record(
                 $locked->profile,
@@ -41,7 +42,7 @@ final class SetRecordVisibility
                 $locked,
                 'record_visibility_changed',
                 before: ['visibility' => $before->value],
-                after: ['visibility' => $locked->visibility->value],
+                after: ['visibility' => $locked->visibility->value, 'share_links_revoked' => true],
             );
 
             return $locked->refresh();

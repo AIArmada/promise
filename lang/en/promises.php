@@ -77,7 +77,7 @@ return [
     'optional_note_context' => 'Optional context, such as what this promise is for.',
     'visibility' => 'Visibility',
     'save_visibility' => 'Save visibility',
-    'visibility_confirm' => 'Changing visibility moves participant names to the selected directory and changes who can see the promise and its evidence. Private contact details stay private. Existing explicit share links remain active until expiry or revocation. Continue?',
+    'visibility_confirm' => 'Changing visibility moves participant names to the selected directory and changes who can see the promise and its evidence. Private contact details stay private. Existing share links are revoked; create a new link only if you intend to share again. Continue?',
     'share_this_promise' => 'Share this promise',
     'share_description' => 'Anyone with an active link can view confirmed history and acknowledge or dispute. New links expire after seven days.',
     'create_share_link' => 'Create share link',

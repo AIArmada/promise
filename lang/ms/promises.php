@@ -77,7 +77,7 @@ return [
     'optional_note_context' => 'Konteks pilihan, seperti tujuan janji ini.',
     'visibility' => 'Keterlihatan',
     'save_visibility' => 'Simpan keterlihatan',
-    'visibility_confirm' => 'Menukar keterlihatan memindahkan nama peserta ke direktori pilihan dan mengubah siapa boleh melihat janji serta buktinya. Butiran hubungan peribadi kekal peribadi. Pautan perkongsian sedia ada kekal aktif sehingga tamat atau dibatalkan. Teruskan?',
+    'visibility_confirm' => 'Menukar keterlihatan memindahkan nama peserta ke direktori pilihan dan mengubah siapa boleh melihat janji serta buktinya. Butiran hubungan peribadi kekal peribadi. Pautan perkongsian sedia ada dibatalkan; cipta pautan baharu hanya jika anda mahu berkongsi lagi. Teruskan?',
     'share_this_promise' => 'Kongsi janji ini',
     'share_description' => 'Sesiapa yang mempunyai pautan aktif boleh melihat sejarah yang disahkan serta mengakui atau mempertikaikannya. Pautan baharu tamat selepas tujuh hari.',
     'create_share_link' => 'Cipta pautan perkongsian',

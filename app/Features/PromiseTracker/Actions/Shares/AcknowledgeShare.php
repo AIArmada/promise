@@ -27,8 +27,8 @@ final class AcknowledgeShare
     public function handle(RecordShare $share, AcknowledgeShareData $data): RecordShare
     {
         return DB::transaction(function () use ($share, $data): RecordShare {
-            $lockedShare = RecordShare::query()->active()->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
-            $record = Record::query()->whereKey($lockedShare->record_id)->lockForUpdate()->firstOrFail();
+            $record = Record::query()->whereKey($share->record_id)->lockForUpdate()->firstOrFail();
+            $lockedShare = RecordShare::query()->active()->where('record_id', $record->getKey())->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
             $record->loadMissing('profile');
             $obligations = Obligation::query()
                 ->where('record_id', $record->getKey())
