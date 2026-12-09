@@ -83,7 +83,7 @@ final class Show extends Component
     {
         $this->profile = $profile;
         $this->party = $party;
-        Gate::authorize('view', $party);
+        $this->authorizeRead();
     }
 
     public function archive(ArchiveParty $archiveParty): void
@@ -107,6 +107,7 @@ final class Show extends Component
 
     public function selectRelationshipParty(string $partyId): void
     {
+        Gate::authorize('manageRelationships', $this->party);
         $party = $this->profile->parties()
             ->whereKey($partyId)
             ->where('status', PartyStatus::Active->value)
@@ -213,6 +214,7 @@ final class Show extends Component
 
     public function applyOffset(string $payableId, string $receivableId, OffsetObligations $offsetObligations, OffsetSuggestions $offsetSuggestions): void
     {
+        Gate::authorize('update', $this->party);
         $suggestions = $offsetSuggestions->forParty($this->party, $this->user());
         $key = $payableId.':'.$receivableId;
         $suggestion = collect($suggestions)->firstWhere('key', $key);
@@ -234,6 +236,7 @@ final class Show extends Component
 
     public function render(PartyExposure $partyExposure, PartySearch $partySearch, PaymentDestinationPresenter $paymentDestinationPresenter, RecordVisibilityQuery $recordVisibilityQuery, OffsetSuggestions $offsetSuggestions): View
     {
+        $this->authorizeRead();
         $this->party->load([
             'contacts' => function (HasMany $query): void {
                 $query->orderByDesc('is_primary')->orderBy('label')->orderBy('id');
@@ -285,14 +288,22 @@ final class Show extends Component
         $revealedDestinationValue = $this->revealedDestinationValue;
         $this->revealedDestinationId = null;
         $this->revealedDestinationValue = null;
-        $partyOffsetSuggestions = $offsetSuggestions->forParty($this->party, $this->user());
+        $partyOffsetSuggestions = Gate::allows('update', $this->party) ? $offsetSuggestions->forParty($this->party, $this->user()) : [];
         foreach ($partyOffsetSuggestions as $suggestion) {
             $this->offsetAmounts[$suggestion['key']] ??= $this->majorAmount($suggestion['amount_minor'], $suggestion['currency']);
         }
 
+        $exposure = $partyExposure->forParty($this->party, $this->user());
+        $net = [];
+        foreach (array_unique(array_merge(array_keys($exposure['to_pay']), array_keys($exposure['to_receive']))) as $currency) {
+            $net[$currency] = ($exposure['to_receive'][$currency] ?? 0) - ($exposure['to_pay'][$currency] ?? 0);
+        }
+        ksort($net);
+
         return view('livewire.parties.show', [
             'records' => $records,
-            'exposure' => $partyExposure->forParty($this->party, $this->user()),
+            'exposure' => $exposure,
+            'net' => $net,
             'offsetSuggestions' => $partyOffsetSuggestions,
             'destinations' => $destinations,
             'assists' => $assists,
@@ -305,6 +316,12 @@ final class Show extends Component
             'revealedDestinationId' => $revealedDestinationId,
             'revealedDestinationValue' => $revealedDestinationValue,
         ])->layout('layouts.app', ['title' => $this->party->display_name]);
+    }
+
+    private function authorizeRead(): void
+    {
+        abort_unless($this->party->profile_id === $this->profile->getKey(), 404);
+        Gate::authorize('view', $this->party);
     }
 
     private function user(): User

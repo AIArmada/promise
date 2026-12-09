@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'net_difference' => 'Perbezaan bersih',
+    'net_difference_intro' => 'Kiraan sahaja, mengikut mata wang. Ini tidak menyelesaikan, memindahkan atau mengubah sebarang janji.',
+    'net_balanced' => 'Seimbang',
     'reminder_email_subject' => 'Peringatan iPromise',
     'reminder_email_body' => 'Anda mempunyai peringatan. Log masuk untuk menyemaknya dengan selamat.',
     'reminder_email_action' => 'Buka iPromise',

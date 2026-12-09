@@ -15,9 +15,11 @@
         @endcan
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid gap-4 sm:grid-cols-4">
         <div class="app-card rounded-2xl p-5"><flux:text>{{ __('app.open_parts') }}</flux:text><div class="mt-2 text-2xl font-semibold">{{ $exposure['open_count'] }}</div></div>
         <div class="app-card rounded-2xl p-5"><flux:text>{{ __('app.settled_parts') }}</flux:text><div class="mt-2 text-2xl font-semibold">{{ $exposure['settled_count'] }}</div></div>
+        <div class="app-card rounded-2xl p-5"><flux:text>{{ __('promises.statuses.paused') }}</flux:text><div class="mt-2 text-2xl font-semibold">{{ $exposure['paused_count'] }}</div></div>
+        <div class="app-card rounded-2xl p-5"><flux:text>{{ __('promises.statuses.disputed') }}</flux:text><div class="mt-2 text-2xl font-semibold">{{ $exposure['disputed_count'] }}</div></div>
     </div>
 
     @if ($offsetSuggestions !== [])
@@ -51,6 +53,21 @@
             <div class="mt-3 space-y-1 text-2xl font-semibold text-cyan-800">@forelse ($exposure['to_receive'] as $currency => $amount)<div>{{ \App\Features\PromiseTracker\Domain\Money\Money::display($amount, $currency) }}</div>@empty<div>—</div>@endforelse</div>
         </div>
     </div>
+
+    <section class="app-card rounded-2xl p-5">
+        <flux:heading size="lg">{{ __('app.net_difference') }}</flux:heading>
+        <flux:text class="mt-1">{{ __('app.net_difference_intro') }}</flux:text>
+        <div class="mt-3 space-y-2">
+            @forelse ($net as $currency => $amount)
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span>{{ $currency }} · {{ $amount > 0 ? __('promises.to_receive') : ($amount < 0 ? __('promises.to_pay') : __('app.net_balanced')) }}</span>
+                    <span class="font-semibold">{{ \App\Features\PromiseTracker\Domain\Money\Money::display(abs($amount), $currency) }}</span>
+                </div>
+            @empty
+                <flux:text>—</flux:text>
+            @endforelse
+        </div>
+    </section>
 
     @if ($party->contacts->isNotEmpty() || $showContactForm || auth()->user()->can('manageContacts', $party))
         <section class="app-card overflow-hidden rounded-2xl">

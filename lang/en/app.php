@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'net_difference' => 'Net difference',
+    'net_difference_intro' => 'Arithmetic only, by currency. This does not settle, transfer or change any promise.',
+    'net_balanced' => 'Balanced',
     'reminder_email_subject' => 'iPromise reminder',
     'reminder_email_body' => 'You have a reminder. Sign in to review it securely.',
     'reminder_email_action' => 'Open iPromise',

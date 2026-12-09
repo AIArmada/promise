@@ -30,6 +30,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 
 pest()->use(RefreshDatabase::class);
 
@@ -229,4 +230,32 @@ test('relationships stay directed, render from both sides, reject self and dupli
 
     app(RemovePartyRelationship::class)->handle($owner, $relationship);
     $this->assertDatabaseMissing('party_relationships', ['id' => $relationship->getKey()]);
+});
+
+test('people workspace supports read-only members and reauthorizes writes', function () {
+    $owner = User::factory()->create();
+    $viewer = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $member = ProfileMember::query()->forceCreate([
+        'profile_id' => $profile->getKey(),
+        'user_id' => $viewer->getKey(),
+        'role' => MemberRole::Viewer,
+        'accepted_at' => now(),
+        'revoked_at' => null,
+    ]);
+    $profile->parties()->create(['kind' => PartyKind::Individual, 'display_name' => 'Searchable Ali', 'status' => PartyStatus::Active]);
+    $profile->parties()->create(['kind' => PartyKind::Individual, 'display_name' => 'Unrelated Zain', 'status' => PartyStatus::Active]);
+
+    $this->actingAs($viewer)->get(route('people.index', $profile))->assertOk()->assertSee('Searchable Ali')->assertDontSee(__('app.add_someone'));
+    Livewire::test(\App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Index::class, ['profile' => $profile])
+        ->set('search', 'searchable')
+        ->assertSee('Searchable Ali')
+        ->assertDontSee('Unrelated Zain')
+        ->set('name', 'Forbidden write')
+        ->call('save')
+        ->assertForbidden();
+
+    $component = Livewire::test(\App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Index::class, ['profile' => $profile]);
+    $member->forceFill(['revoked_at' => now()])->save();
+    $component->set('search', 'Ali')->assertForbidden();
 });
