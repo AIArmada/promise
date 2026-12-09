@@ -114,10 +114,10 @@ test('member activity exports exclude private charge terms and guarantor subject
     ]);
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Private terms record',
+        'visibility' => RecordVisibility::Private->value,
         'direction' => Direction::Payable->value,
         'amount' => '100.00',
     ], 'MYR'));
-    $record->forceFill(['visibility' => RecordVisibility::Private])->save();
     $obligation = $record->obligations->firstOrFail();
     $terms = app(SaveChargeTerms::class)->handle($owner, $obligation, SaveChargeTermsData::fromInput([
         'currency' => 'MYR',
@@ -139,6 +139,7 @@ test('member activity exports exclude private charge terms and guarantor subject
     $party = $profile->parties()->create([
         'kind' => PartyKind::Individual,
         'display_name' => 'Private guarantor name',
+        'private_owner_id' => $owner->getKey(),
         'status' => PartyStatus::Active,
     ]);
     app(AddRecordGuarantor::class)->handle(
