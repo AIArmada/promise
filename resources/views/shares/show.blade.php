@@ -131,17 +131,6 @@
         </section>
 
         <section class="app-card rounded-2xl p-6 sm:p-8">
-            <h2 class="text-lg font-semibold">{{ __('share.evidence') }}</h2>
-            <ul class="mt-3 space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
-                @forelse ($evidence_names as $name)
-                    <li>{{ $name }}</li>
-                @empty
-                    <li>{{ __('share.no_evidence') }}</li>
-                @endforelse
-            </ul>
-        </section>
-
-        <section class="app-card rounded-2xl p-6 sm:p-8">
             <h2 class="text-lg font-semibold">{{ __('share.guarantors') }}</h2>
             <ul class="mt-3 space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
                 @forelse ($guarantors as $guarantor)
@@ -168,13 +157,22 @@
             </section>
         @endif
 
-        @if ($show_dispute_form)
+        @if ($dispute_options !== [])
             <section class="app-card rounded-2xl p-6 sm:p-8">
                 <form method="POST" action="{{ route('shares.dispute', ['token' => request()->route('token'), 'lang' => app()->getLocale()]) }}" class="space-y-4">
                     @csrf
                     <label class="block text-sm font-medium">{{ __('share.your_name') }}
                         <input name="name" required maxlength="255" class="mt-1 block w-full rounded-lg border-zinc-300 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
                     </label>
+                    <label class="block text-sm font-medium">{{ __('share.disputed_obligation') }}
+                        <select name="obligationId" required class="mt-1 block w-full rounded-lg border-zinc-300 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                            @foreach ($dispute_options as $option)
+                                <option value="{{ $option['id'] }}">{{ $option['title'] }} · {{ $option['direction'] }} · {{ $option['subject'] }}{{ $option['due_on'] ? ' · '.$option['due_on'] : '' }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    @error('obligationId')<p class="text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                    @error('share')<p class="text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
                     <label class="block text-sm font-medium">{{ __('share.note_optional') }}
                         <textarea name="note" maxlength="2000" rows="3" class="mt-1 block w-full rounded-lg border-zinc-300 text-sm dark:border-zinc-700 dark:bg-zinc-900"></textarea>
                     </label>

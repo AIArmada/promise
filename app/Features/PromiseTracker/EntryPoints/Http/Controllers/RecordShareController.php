@@ -53,7 +53,6 @@ final class RecordShareController extends Controller
 
         return $share->load([
             'record.profile.owner',
-            'record.attachments',
             'record.partyLinks.party',
             'record.obligations.moneySubject',
             'record.obligations.chargeTerms',

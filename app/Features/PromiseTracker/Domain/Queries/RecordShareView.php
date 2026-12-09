@@ -4,6 +4,7 @@ namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
+use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Models\Obligation;
@@ -24,17 +25,15 @@ final class RecordShareView
         $share->loadMissing('record');
         $record = $share->record;
         $record->load([
-            'attachments',
             'partyLinks.party',
             'obligations.moneySubject',
             'obligations.chargeTerms',
             'obligations.instalments',
-            'obligations.attachments',
             'obligations.moneyMovements' => function (Relation $query): void {
-                $query->where('status', MovementStatus::Confirmed->value)->with('attachments');
+                $query->where('status', MovementStatus::Confirmed->value);
             },
             'obligations.quantityReturns' => function (Relation $query): void {
-                $query->where('status', MovementStatus::Confirmed->value)->with('attachments');
+                $query->where('status', MovementStatus::Confirmed->value);
             },
         ]);
 
@@ -45,11 +44,9 @@ final class RecordShareView
         $instalments = [];
         $movements = [];
         $returns = [];
-        $evidenceNames = $record->attachments->pluck('original_name')->all();
         $breakdownsByObligation = $this->balanceBreakdown->forObligations($record->obligations);
 
         foreach ($record->obligations as $obligation) {
-            $evidenceNames = array_merge($evidenceNames, $obligation->attachments->pluck('original_name')->all());
             if ($obligation->subject_type === SubjectType::Money) {
                 foreach ($breakdownsByObligation[(string) $obligation->getKey()] ?? [] as $currency => $breakdown) {
                     $breakdowns[] = [
@@ -127,7 +124,6 @@ final class RecordShareView
                     'currency' => $movement->currency,
                     'occurred_on' => $movement->occurred_on->format('d M Y'),
                 ];
-                $evidenceNames = array_merge($evidenceNames, $movement->attachments->pluck('original_name')->all());
             }
 
             foreach ($obligation->quantityReturns as $return) {
@@ -136,7 +132,6 @@ final class RecordShareView
                     'quantity' => $return->quantity,
                     'occurred_on' => $return->occurred_on->format('d M Y'),
                 ];
-                $evidenceNames = array_merge($evidenceNames, $return->attachments->pluck('original_name')->all());
             }
         }
 
@@ -177,9 +172,16 @@ final class RecordShareView
             'instalments' => $instalments,
             'movements' => $movements,
             'returns' => $returns,
-            'evidence_names' => array_values(array_unique($evidenceNames)),
             'show_acknowledge_form' => $share->disputed_at === null && ($terms === [] ? $share->acknowledged_at === null : ! $allTermsAccepted),
-            'show_dispute_form' => $share->disputed_at === null,
+            'dispute_options' => $share->disputed_at === null ? $record->obligations
+                ->filter(static fn (Obligation $obligation): bool => in_array($obligation->status, [ObligationStatus::Open, ObligationStatus::Paused], true))
+                ->map(fn (Obligation $obligation): array => [
+                    'id' => $obligation->getKey(),
+                    'title' => $obligation->title,
+                    'direction' => $this->directionLabel($obligation->direction),
+                    'subject' => __('promises.subjects.'.$obligation->subject_type->value),
+                    'due_on' => $obligation->due_on?->format('d M Y'),
+                ])->values()->all() : [],
         ];
     }
 

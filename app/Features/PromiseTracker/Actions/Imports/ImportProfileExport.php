@@ -136,7 +136,7 @@ class ImportProfileExport
                     $pendingChargeTerms[] = [$obligation, $obligationData['charge_terms']];
                 }
             }
-            $this->restoreRecordShares($record, $recordData, $user);
+            $this->restoreRecordShares($record, $recordData, $user, $maps['obligations']);
         }
 
         $this->restoreMovementLinks($pendingMovementLinks, $maps['movements']);
@@ -512,17 +512,30 @@ class ImportProfileExport
         }
     }
 
-    /** @param array<string, mixed> $recordData */
-    private function restoreRecordShares(Record $record, array $recordData, User $user): void
+    /**
+     * @param  array<string, mixed>  $recordData
+     * @param  array<string, Obligation>  $obligations
+     */
+    private function restoreRecordShares(Record $record, array $recordData, User $user, array $obligations): void
     {
         foreach ($this->listOfArrays($recordData['shares'] ?? null) as $shareData) {
+            $disputedAt = $this->optionalString($shareData, 'disputed_at');
+            $disputedObligation = null;
+            if ($disputedAt !== null) {
+                $disputedObligation = $obligations[$this->requiredUuid($shareData, 'disputed_obligation_id')] ?? null;
+                if ($disputedObligation === null || $disputedObligation->record_id !== $record->getKey()) {
+                    throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+                }
+            }
+
             $record->shares()->create([
                 'token_hash' => hash('sha256', Str::random(64)),
                 'created_by' => $user->getKey(),
                 'expires_at' => $this->optionalString($shareData, 'expires_at'),
                 'acknowledged_at' => $this->optionalString($shareData, 'acknowledged_at'),
                 'acknowledged_name' => $this->optionalString($shareData, 'acknowledged_name'),
-                'disputed_at' => $this->optionalString($shareData, 'disputed_at'),
+                'disputed_at' => $disputedAt,
+                'disputed_obligation_id' => $disputedObligation?->getKey(),
                 'disputed_name' => $this->optionalString($shareData, 'disputed_name'),
                 'dispute_note' => $this->optionalString($shareData, 'dispute_note'),
             ]);

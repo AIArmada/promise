@@ -24,7 +24,7 @@ class RecordShare extends Model
 
     protected $fillable = [
         'record_id', 'token_hash', 'created_by', 'expires_at', 'revoked_at', 'acknowledged_at',
-        'acknowledged_name', 'disputed_at', 'disputed_name', 'dispute_note',
+        'acknowledged_name', 'disputed_at', 'disputed_obligation_id', 'disputed_name', 'dispute_note',
     ];
 
     protected $hidden = ['token_hash'];

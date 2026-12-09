@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamp('acknowledged_at')->nullable();
             $table->string('acknowledged_name')->nullable();
             $table->timestamp('disputed_at')->nullable();
+            $table->foreignUuid('disputed_obligation_id')->nullable()->constrained('obligations')->restrictOnDelete();
             $table->string('disputed_name')->nullable();
             $table->text('dispute_note')->nullable();
             $table->timestamps();

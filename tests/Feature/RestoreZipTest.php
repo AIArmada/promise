@@ -113,6 +113,7 @@ class RestoreZipTest extends TestCase
         )['share'];
         $disputedShare->forceFill([
             'disputed_at' => now(),
+            'disputed_obligation_id' => $obligation->getKey(),
             'disputed_name' => 'Counterparty',
             'dispute_note' => 'The date needs review.',
         ])->save();
@@ -161,7 +162,7 @@ class RestoreZipTest extends TestCase
             $restored->activityEntries()->where('action', 'profile_restored')->firstOrFail()->after,
         );
         self::assertSame(1, (int) $restoredRecord->shares()->where('acknowledged_name', 'Counterparty')->count());
-        self::assertSame(1, (int) $restoredRecord->shares()->where('dispute_note', 'The date needs review.')->count());
+        self::assertSame(1, (int) $restoredRecord->shares()->where('dispute_note', 'The date needs review.')->whereIn('disputed_obligation_id', $restoredRecord->obligations()->select('id'))->count());
         $restoredAttachment = Attachment::query()->where('profile_id', $restored->getKey())->firstOrFail();
         self::assertSame($fileBytes, Storage::disk('private')->get((string) $restoredAttachment->disk_path));
     }

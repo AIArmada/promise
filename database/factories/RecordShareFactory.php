@@ -25,6 +25,7 @@ class RecordShareFactory extends Factory
             'acknowledged_at' => null,
             'acknowledged_name' => null,
             'disputed_at' => null,
+            'disputed_obligation_id' => null,
             'disputed_name' => null,
             'dispute_note' => null,
         ];

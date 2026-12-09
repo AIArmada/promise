@@ -1,8 +1,10 @@
 <?php
 
 use App\Features\PromiseTracker\Actions\Data\AcknowledgeShareData;
+use App\Features\PromiseTracker\Actions\Data\AddObligationData;
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
 use App\Features\PromiseTracker\Actions\Data\CreateRecordShareData;
+use App\Features\PromiseTracker\Actions\Obligations\AddObligation;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Actions\Shares\AcknowledgeShare;
 use App\Features\PromiseTracker\Actions\Shares\CreateRecordShare;
@@ -43,7 +45,7 @@ test('public share routes are throttled and do not require authentication', func
         ->toContain('throttle:10,1');
 });
 
-test('share page exposes confirmed history, terms, and evidence names without record notes or downloads', function () {
+test('share page exposes confirmed history and terms without private evidence names or record notes', function () {
     $owner = User::factory()->create();
     $profile = $owner->financialProfiles()->firstOrFail();
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
@@ -141,7 +143,7 @@ test('share page exposes confirmed history, terms, and evidence names without re
         ->assertSee('Grace period: 5 days')
         ->assertSee('Lifetime cap:')
         ->assertSee('Percentage penalty on overdue amount: 2.50%')
-        ->assertSee('agreement.pdf')
+        ->assertDontSee('agreement.pdf')
         ->assertSee('I accept these terms')
         ->assertDontSee('Private internal note')
         ->assertDontSee('Unrelated promise')
@@ -340,10 +342,12 @@ test('private promise sharing is limited to creator or owner and disputed notice
 
     $this->post(route('shares.dispute', ['token' => $share['token']]), [
         'name' => 'Counterparty',
+        'obligationId' => $record->obligations->firstOrFail()->getKey(),
         'note' => 'We disagree about the amount.',
     ])->assertRedirect(route('shares.show', ['token' => $share['token']]));
 
     expect($record->obligations->firstOrFail()->fresh()->status)->toBe(ObligationStatus::Disputed)
+        ->and($share['share']->fresh()->disputed_obligation_id)->toBe($record->obligations->firstOrFail()->getKey())
         ->and($share['share']->fresh()->disputed_name)->toBe('Counterparty')
         ->and($profile->activityEntries()->where('action', 'record_share_created')->exists())->toBeTrue()
         ->and($profile->activityEntries()->where('action', 'record_share_disputed')->exists())->toBeTrue();
@@ -462,4 +466,43 @@ test('new share links expire after seven days by default', function () {
     $this->get($url)->assertOk();
     $this->travel(7)->days();
     $this->get($url)->assertNotFound();
+});
+
+test('guest disputes affect only a selected unsettled obligation on the shared record', function () {
+    $owner = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Scoped dispute',
+        'direction' => Direction::Payable->value,
+        'amount' => '100.00',
+    ], 'MYR'));
+    $primary = $record->obligations->firstOrFail();
+    $other = app(AddObligation::class)->handle($owner, $record, AddObligationData::fromInput([
+        'direction' => Direction::Payable->value,
+        'amount' => '20.00',
+    ], 'MYR'));
+    $settled = app(AddObligation::class)->handle($owner, $record, AddObligationData::fromInput([
+        'direction' => Direction::Payable->value,
+        'amount' => '30.00',
+    ], 'MYR'));
+    $settled->forceFill(['status' => ObligationStatus::Settled])->save();
+    $unrelated = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Unrelated promise',
+        'direction' => Direction::Payable->value,
+        'amount' => '10.00',
+    ], 'MYR'))->obligations->firstOrFail();
+    $share = app(CreateRecordShare::class)->handle($owner, $record, CreateRecordShareData::fromInput([]));
+    $url = route('shares.dispute', ['token' => $share['token']]);
+
+    $this->postJson($url, ['name' => 'Guest'])->assertUnprocessable();
+    $this->postJson($url, ['name' => 'Guest', 'obligationId' => $unrelated->getKey()])->assertNotFound();
+    $this->postJson($url, ['name' => 'Guest', 'obligationId' => $settled->getKey()])->assertUnprocessable();
+    $this->post($url, ['name' => 'Guest', 'obligationId' => $other->getKey()])->assertRedirect();
+    $this->postJson($url, ['name' => 'Guest', 'obligationId' => $primary->getKey()])->assertUnprocessable();
+
+    expect($primary->fresh()->status)->toBe(ObligationStatus::Open)
+        ->and($other->fresh()->status)->toBe(ObligationStatus::Disputed)
+        ->and($settled->fresh()->status)->toBe(ObligationStatus::Settled)
+        ->and($unrelated->fresh()->status)->toBe(ObligationStatus::Open)
+        ->and($share['share']->fresh()->disputed_obligation_id)->toBe($other->getKey());
 });

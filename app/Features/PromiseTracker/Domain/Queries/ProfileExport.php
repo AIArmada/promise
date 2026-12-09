@@ -402,6 +402,7 @@ final class ProfileExport
                 'acknowledged_at' => $share->acknowledged_at?->toIso8601String(),
                 'acknowledged_name' => $share->acknowledged_name,
                 'disputed_at' => $share->disputed_at?->toIso8601String(),
+                'disputed_obligation_id' => $share->disputed_obligation_id,
                 'disputed_name' => $share->disputed_name,
                 'dispute_note' => $share->dispute_note,
             ])->values()->all(),
