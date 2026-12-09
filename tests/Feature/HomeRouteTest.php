@@ -24,7 +24,9 @@ test('guest root shows the product front page', function () {
         ->assertSee('If something happened to you tomorrow')
         ->assertSee('Export anytime')
         ->assertSee('Straight answers to common questions.')
-        ->assertSee('Only you can see your records.')
+        ->assertSee('There is no automatic family or emergency access.')
+        ->assertSee('In a shared profile, the owner can see private records')
+        ->assertDontSee('Only you can see your records.')
         ->assertDontSee('welcome.');
 });
 
@@ -38,6 +40,7 @@ test('guest root renders Malay copy after changing the locale', function () {
         ->assertSee('Jangan lupa apa yang anda hutang')
         ->assertSee('termasuk yang rahsia')
         ->assertSee('tidak memerlukan akaun')
+        ->assertSee('Tiada akses keluarga atau kecemasan automatik')
         ->assertSee('Jika sesuatu terjadi kepada anda esok')
         ->assertSee('Eksport bila-bila')
         ->assertDontSee('welcome.');

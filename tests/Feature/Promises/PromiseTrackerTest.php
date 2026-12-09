@@ -29,6 +29,7 @@ use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingQuantity;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Index as PeopleComponent;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Create as CreatePromiseComponent;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as ShowPromiseComponent;
 use App\Features\PromiseTracker\Models\ActivityEntry;
 use App\Features\PromiseTracker\Models\CommitmentSubject;
 use App\Features\PromiseTracker\Models\FinancialProfile;
@@ -405,4 +406,30 @@ test('quantity corrections void the original and append a replacement', function
         ->and($return->fresh()->status)->toBe(MovementStatus::Voided)
         ->and(app(OutstandingQuantity::class)->forObligation($obligation->fresh())['remaining'])->toBe('1.0000')
         ->and($obligation->fresh()->status)->toBe(ObligationStatus::Open);
+});
+
+test('payment capture preserves the chosen historical date and rejects a future date', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Historical payment',
+        'direction' => Direction::Payable->value,
+        'amount' => '100.00',
+    ], 'MYR'));
+    $obligation = $record->obligations->firstOrFail();
+    $past = today($profile->timezone)->subDays(2)->toDateString();
+    $future = today($profile->timezone)->addDay()->toDateString();
+
+    Livewire::actingAs($user)->test(ShowPromiseComponent::class, ['profile' => $profile, 'record' => $record])
+        ->set('partialAmount', '10.00')
+        ->set('paymentOccurredOn', $future)
+        ->call('recordPartial')
+        ->assertHasErrors('occurredOn')
+        ->set('paymentOccurredOn', $past)
+        ->call('recordPartial')
+        ->assertHasNoErrors();
+
+    $movement = $obligation->moneyMovements()->where('entry', MoneyEntry::Payment->value)->sole();
+    expect($movement->occurred_on->toDateString())->toBe($past)
+        ->and($movement->amount_minor)->toBe(1000);
 });

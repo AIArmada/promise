@@ -441,3 +441,21 @@ test('inbox supports all notification types and blocks private record notificati
         ->assertSee('Counterparty disputed a promise')
         ->assertSee('Visible notification target');
 });
+
+test('new share links expire after seven days by default', function () {
+    $this->freezeTime();
+    $owner = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Expiry recipient',
+        'direction' => Direction::Receivable->value,
+        'amount' => '50.00',
+    ], 'MYR'));
+
+    $result = app(CreateRecordShare::class)->handle($owner, $record, CreateRecordShareData::fromInput([]));
+    expect($result['share']->fresh()->expires_at->toDateTimeString())->toBe(now()->addDays(7)->toDateTimeString());
+    $url = route('shares.show', ['token' => $result['token']]);
+    $this->get($url)->assertOk();
+    $this->travel(7)->days();
+    $this->get($url)->assertNotFound();
+});
