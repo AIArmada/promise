@@ -16,6 +16,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 final class Create extends Component
@@ -51,6 +54,9 @@ final class Create extends Component
     public bool $isFractionable = false;
 
     public string $doneCriteria = '';
+
+    #[Locked]
+    public bool $draftLoaded = false;
 
     public function mount(FinancialProfile $profile): void
     {
@@ -123,7 +129,112 @@ final class Create extends Component
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
 
-        $data = CreatePromiseData::fromInput([
+        $data = CreatePromiseData::fromInput($this->captureInput(), $this->currency);
+
+        $record = $createPromise->handle($user, $this->profile, $data);
+
+        if ($this->draftLoaded) {
+            session()->forget($this->draftKey($user));
+        }
+
+        session()->flash('promise-created', 'Promise added.');
+        $this->redirectRoute('promises.show', ['profile' => $this->profile, 'record' => $record], navigate: true);
+    }
+
+    public function saveDraft(): void
+    {
+        Gate::authorize('createObligation', $this->profile);
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+
+        $input = $this->captureInput();
+        Validator::make($input, [
+            'partyName' => ['nullable', 'string', 'max:255'],
+            'partyId' => ['nullable', 'uuid'],
+            'purpose' => ['nullable', 'string', 'max:255'],
+            'direction' => ['required', Rule::enum(Direction::class)],
+            'subjectType' => ['required', Rule::enum(SubjectType::class)],
+            'amount' => ['nullable', 'string', 'max:64'],
+            'currency' => ['required', Rule::in(Currency::codes())],
+            'dueOn' => ['nullable', 'date_format:Y-m-d'],
+            'note' => ['nullable', 'string', 'max:4000'],
+            'visibility' => ['required', Rule::enum(RecordVisibility::class)],
+            'quantityName' => ['nullable', 'string', 'max:255'],
+            'quantityTotal' => ['nullable', 'string', 'max:64'],
+            'quantityUnit' => ['nullable', 'string', 'max:60'],
+            'isFractionable' => ['required', 'boolean'],
+            'doneCriteria' => ['nullable', 'string', 'max:4000'],
+        ])->validate();
+
+        session()->put($this->draftKey($user), $input);
+        $this->draftLoaded = true;
+        $this->dispatch('promise-draft-saved');
+    }
+
+    public function resumeDraft(): void
+    {
+        Gate::authorize('createObligation', $this->profile);
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+
+        /** @var array{partyName: string, partyId: ?string, purpose: string, direction: string, subjectType: string, amount: string, currency: string, dueOn: ?string, note: string, visibility: string, quantityName: string, quantityTotal: string, quantityUnit: string, isFractionable: bool, doneCriteria: string}|null $draft */
+        $draft = session()->get($this->draftKey($user));
+        if ($draft === null) {
+            return;
+        }
+
+        $this->partyName = $draft['partyName'];
+        $this->purpose = $draft['purpose'];
+        $this->direction = $draft['direction'];
+        $this->subjectType = SubjectType::from($draft['subjectType']);
+        $this->amount = $draft['amount'];
+        $this->currency = $draft['currency'];
+        $this->dueOn = $draft['dueOn'];
+        $this->note = $draft['note'];
+        $this->visibility = RecordVisibility::from($draft['visibility']);
+        $this->quantityName = $draft['quantityName'];
+        $this->quantityTotal = $draft['quantityTotal'];
+        $this->quantityUnit = $draft['quantityUnit'];
+        $this->isFractionable = $draft['isFractionable'];
+        $this->doneCriteria = $draft['doneCriteria'];
+        $this->partyId = null;
+
+        if ($draft['partyId'] !== null) {
+            $party = $this->profile->parties()->inNamespace($this->visibility->partyOwnerId($user->getKey()))
+                ->whereKey($draft['partyId'])
+                ->where('status', PartyStatus::Active->value)
+                ->first();
+
+            if ($party !== null) {
+                $this->partyName = $party->display_name;
+                $this->partyId = $party->getKey();
+            }
+        }
+
+        $this->draftLoaded = true;
+        $this->resetValidation();
+        $this->dispatch('promise-draft-saved');
+    }
+
+    public function discardDraft(): void
+    {
+        Gate::authorize('createObligation', $this->profile);
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+
+        session()->forget($this->draftKey($user));
+        $this->draftLoaded = false;
+    }
+
+    private function draftKey(User $user): string
+    {
+        return 'promise-draft.'.$user->getKey().'.'.$this->profile->getKey();
+    }
+
+    /** @return array<string, string|bool|null> */
+    private function captureInput(): array
+    {
+        return [
             'partyName' => $this->partyName,
             'purpose' => $this->purpose,
             'partyId' => $this->partyId,
@@ -138,12 +249,8 @@ final class Create extends Component
             'quantityUnit' => $this->quantityUnit,
             'isFractionable' => $this->isFractionable,
             'doneCriteria' => $this->doneCriteria,
-        ], $this->currency);
-
-        $record = $createPromise->handle($user, $this->profile, $data);
-
-        session()->flash('promise-created', 'Promise added.');
-        $this->redirectRoute('promises.show', ['profile' => $this->profile, 'record' => $record], navigate: true);
+            'currency' => $this->currency,
+        ];
     }
 
     public function render(PartySearch $partySearch): View
@@ -156,7 +263,9 @@ final class Create extends Component
             ? $partySearch->forProfile($this->profile, $this->partyName, $this->visibility->partyOwnerId($user->getKey()))
             : new Collection;
 
-        return view('livewire.promises.create', compact('partyMatches'))
+        $hasDraft = session()->has($this->draftKey($user));
+
+        return view('livewire.promises.create', compact('partyMatches', 'hasDraft'))
             ->layout('layouts.app', ['title' => __('promises.create_title')]);
     }
 }

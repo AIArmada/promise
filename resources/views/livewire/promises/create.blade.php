@@ -6,7 +6,22 @@
         <flux:text class="mt-2 leading-6">{{ __('promises.create_intro') }}</flux:text>
     </div>
 
-    <form wire:submit="save" x-data="dirtyForm({ partyName: $wire.entangle('partyName'), purpose: $wire.entangle('purpose'), currency: $wire.entangle('currency'), subjectType: $wire.entangle('subjectType'), direction: $wire.entangle('direction'), amount: $wire.entangle('amount'), dueOn: $wire.entangle('dueOn'), note: $wire.entangle('note'), visibility: $wire.entangle('visibility'), quantityName: $wire.entangle('quantityName'), quantityTotal: $wire.entangle('quantityTotal'), quantityUnit: $wire.entangle('quantityUnit'), doneCriteria: $wire.entangle('doneCriteria') })" class="app-card space-y-6 rounded-2xl p-5 sm:p-7">
+    <form wire:submit="save" x-data="dirtyForm({ partyName: $wire.entangle('partyName'), purpose: $wire.entangle('purpose'), currency: $wire.entangle('currency'), subjectType: $wire.entangle('subjectType'), direction: $wire.entangle('direction'), amount: $wire.entangle('amount'), dueOn: $wire.entangle('dueOn'), note: $wire.entangle('note'), visibility: $wire.entangle('visibility'), quantityName: $wire.entangle('quantityName'), quantityTotal: $wire.entangle('quantityTotal'), quantityUnit: $wire.entangle('quantityUnit'), doneCriteria: $wire.entangle('doneCriteria') })" x-on:promise-draft-saved.window="$nextTick(() => { original = snapshot(); syncWarning(); })" class="app-card space-y-6 rounded-2xl p-5 sm:p-7">
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ __('promises.draft_description') }}</p>
+        @if ($hasDraft)
+            <div class="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" role="status">
+                <span class="text-sm">{{ __('promises.draft_available') }}</span>
+                <flux:button type="button" wire:click="resumeDraft" wire:confirm="{{ __('promises.resume_draft_confirm') }}" wire:loading.attr="disabled" variant="ghost">{{ __('promises.resume_draft') }}</flux:button>
+                <flux:button type="button" wire:click="discardDraft" wire:confirm="{{ __('promises.discard_draft_confirm') }}" wire:loading.attr="disabled" variant="ghost">{{ __('promises.discard_draft') }}</flux:button>
+            </div>
+        @endif
+        @if ($errors->any())
+            <ul role="alert" class="list-disc space-y-1 pl-5 text-sm text-red-700 dark:text-red-300">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        @endif
         <div class="relative">
             <flux:input wire:model.live.debounce.250ms="partyName" :label="__('promises.who')" :placeholder="__('promises.person_placeholder')" :description="__('promises.choose_or_new_person')" required autofocus />
             @if ($partyMatches->isNotEmpty())
@@ -82,6 +97,7 @@
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <flux:button :href="route('promises.index', $profile)" wire:navigate variant="ghost">{{ __('promises.cancel') }}</flux:button>
+            <flux:button type="button" wire:click="saveDraft" wire:loading.attr="disabled" variant="ghost">{{ __('promises.save_draft') }}</flux:button>
             <flux:button type="submit" variant="primary" wire:loading.attr="disabled" class="w-full sm:w-auto">{{ __('promises.save_promise') }}</flux:button>
         </div>
     </form>

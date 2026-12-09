@@ -61,3 +61,43 @@ test('goal shortcuts select the subject and direction without putting private de
         ->assertSet('partyName', '')
         ->assertSet('note', '');
 });
+
+test('unfinished capture is private to the signed-in user and profile and only resumes explicitly', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $otherUser = User::factory()->create();
+    $otherProfile = $otherUser->financialProfiles()->firstOrFail();
+
+    Livewire::actingAs($user)->test(Create::class, ['profile' => $profile])
+        ->set('partyName', 'Draft only person')
+        ->set('note', 'Private unfinished details')
+        ->call('saveDraft')
+        ->assertHasNoErrors()
+        ->assertSee(__('promises.draft_available'));
+
+    expect($profile->records()->count())->toBe(0);
+
+    Livewire::actingAs($otherUser)->test(Create::class, ['profile' => $otherProfile])
+        ->assertDontSee(__('promises.draft_available'))
+        ->call('resumeDraft')
+        ->assertSet('partyName', '');
+
+    Livewire::actingAs($user)->test(Create::class, ['profile' => $profile])
+        ->assertSet('partyName', '')
+        ->assertSee(__('promises.draft_available'))
+        ->call('resumeDraft')
+        ->assertSet('partyName', 'Draft only person')
+        ->assertSet('note', 'Private unfinished details')
+        ->set('amount', '15.00')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($profile->records()->count())->toBe(1);
+
+    Livewire::actingAs($user)->test(Create::class, ['profile' => $profile])
+        ->assertDontSee(__('promises.draft_available'))
+        ->set('partyName', 'Discard me')
+        ->call('saveDraft')
+        ->call('discardDraft')
+        ->assertDontSee(__('promises.draft_available'));
+});
