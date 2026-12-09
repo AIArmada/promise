@@ -22,6 +22,7 @@ use App\Features\PromiseTracker\Domain\Enums\PartyKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyRelationshipKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\PaymentDestinationKind;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Index;
 use App\Features\PromiseTracker\Models\PartyContact;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\User;
@@ -247,7 +248,7 @@ test('people workspace supports read-only members and reauthorizes writes', func
     $profile->parties()->create(['kind' => PartyKind::Individual, 'display_name' => 'Unrelated Zain', 'status' => PartyStatus::Active]);
 
     $this->actingAs($viewer)->get(route('people.index', $profile))->assertOk()->assertSee('Searchable Ali')->assertDontSee(__('app.add_someone'));
-    Livewire::test(\App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Index::class, ['profile' => $profile])
+    Livewire::test(Index::class, ['profile' => $profile])
         ->set('search', 'searchable')
         ->assertSee('Searchable Ali')
         ->assertDontSee('Unrelated Zain')
@@ -255,7 +256,7 @@ test('people workspace supports read-only members and reauthorizes writes', func
         ->call('save')
         ->assertForbidden();
 
-    $component = Livewire::test(\App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Index::class, ['profile' => $profile]);
+    $component = Livewire::test(Index::class, ['profile' => $profile]);
     $member->forceFill(['revoked_at' => now()])->save();
     $component->set('search', 'Ali')->assertForbidden();
 });
