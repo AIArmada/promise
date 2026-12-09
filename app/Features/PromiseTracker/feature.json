@@ -79,7 +79,8 @@
     ],
     "table:obligation_shares": [
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
-      "App\\Features\\PromiseTracker\\Actions\\Obligations\\SetObligationShares"
+      "App\\Features\\PromiseTracker\\Actions\\Obligations\\SetObligationShares",
+      "App\\Features\\PromiseTracker\\Actions\\Records\\SetRecordVisibility"
     ],
     "table:obligations": [
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\AddObligation",
@@ -147,7 +148,8 @@
       "App\\Features\\PromiseTracker\\Actions\\Records\\AddRecordGuarantor",
       "App\\Features\\PromiseTracker\\Actions\\Records\\CreatePromise",
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
-      "App\\Features\\PromiseTracker\\Actions\\Records\\RemoveRecordGuarantor"
+      "App\\Features\\PromiseTracker\\Actions\\Records\\RemoveRecordGuarantor",
+      "App\\Features\\PromiseTracker\\Actions\\Records\\SetRecordVisibility"
     ],
     "table:record_shares": [
       "App\\Features\\PromiseTracker\\Actions\\Shares\\AcknowledgeShare",
