@@ -425,7 +425,6 @@ test('exports redact linked movement identities outside the viewer scope without
         ->and(json_decode($memberJson, true, flags: JSON_THROW_ON_ERROR))->toBe($memberPayload);
 });
 
-
 test('CSV export neutralizes spreadsheet formulas without modifying JSON or ledger amounts', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
