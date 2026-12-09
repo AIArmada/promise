@@ -10,6 +10,7 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationShare;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordParty;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class AgreementSnapshot
 {
@@ -27,10 +28,12 @@ final class AgreementSnapshot
             'obligations.chargeTerms',
             'obligations.instalments',
             'obligations.shares.party',
-            'obligations.moneyMovements' => fn ($query) => $query->where('status', MovementStatus::Confirmed->value)->whereIn('entry', [
-                MoneyEntry::OpeningBalance->value, MoneyEntry::Advance->value,
-                MoneyEntry::AdjustmentUp->value, MoneyEntry::AdjustmentDown->value,
-            ]),
+            'obligations.moneyMovements' => function (Relation $query): void {
+                $query->where('status', MovementStatus::Confirmed->value);
+            },
+            'obligations.quantityReturns' => function (Relation $query): void {
+                $query->where('status', MovementStatus::Confirmed->value);
+            },
         ]);
 
         return [
@@ -58,14 +61,14 @@ final class AgreementSnapshot
                     'is_fractionable' => $obligation->quantitySubject->is_fractionable,
                 ],
                 'done_criteria' => $obligation->commitmentSubject?->done_criteria,
-                'principal_movements' => $obligation->moneyMovements->sortBy('id')->map(fn (MoneyMovement $movement): array => [
+                'principal_movements' => $obligation->moneyMovements->filter(fn (MoneyMovement $movement): bool => in_array($movement->entry, [MoneyEntry::OpeningBalance, MoneyEntry::Advance, MoneyEntry::AdjustmentUp, MoneyEntry::AdjustmentDown], true))->sortBy('id')->map(fn (MoneyMovement $movement): array => [
                     'id' => $movement->getKey(),
                     'entry' => $movement->entry->value,
                     'amount_minor' => $movement->amount_minor,
                     'currency' => $movement->currency,
                     'occurred_on' => $movement->occurred_on->toDateString(),
                 ])->values()->all(),
-                'charge_terms' => $obligation->chargeTerms === null || $obligation->moneySubject === null ? null : $this->chargeTermsHash->canonical($obligation),
+                'charge_terms' => $obligation->chargeTerms === null || $obligation->moneySubject === null ? null : $this->chargeTermsHash->canonical($obligation, (int) $obligation->moneyMovements->filter(fn (MoneyMovement $movement): bool => $movement->currency === $obligation->moneySubject?->currency && in_array($movement->entry, [MoneyEntry::OpeningBalance, MoneyEntry::Advance], true))->sum('amount_minor')),
                 'instalments' => $obligation->instalments->map(fn (Instalment $instalment): array => [
                     'sequence' => $instalment->sequence,
                     'due_on' => $instalment->due_on->toDateString(),
@@ -87,7 +90,8 @@ final class AgreementSnapshot
         return hash('sha256', json_encode($this->sortKeys($snapshot), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     }
 
-    /** @param array<array-key, mixed> $value
+    /**
+     * @param  array<array-key, mixed>  $value
      * @return array<array-key, mixed>
      */
     private function sortKeys(array $value): array

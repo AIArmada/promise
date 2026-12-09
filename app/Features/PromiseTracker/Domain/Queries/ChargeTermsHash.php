@@ -16,7 +16,7 @@ final class ChargeTermsHash
     }
 
     /** @return array<string, mixed> */
-    public function canonical(Obligation $obligation): array
+    public function canonical(Obligation $obligation, ?int $principalMinor = null): array
     {
         $obligation->loadMissing('moneySubject', 'chargeTerms');
         $terms = $obligation->chargeTerms;
@@ -25,7 +25,7 @@ final class ChargeTermsHash
             throw new \InvalidArgumentException('Charge terms require a money obligation.');
         }
 
-        $principalMinor = (int) MoneyMovement::query()
+        $principalMinor ??= (int) MoneyMovement::query()
             ->where('obligation_id', $obligation->getKey())
             ->where('currency', $obligation->moneySubject->currency)
             ->where('status', MovementStatus::Confirmed->value)

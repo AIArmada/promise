@@ -3,13 +3,11 @@
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
-use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\RecordShare;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class RecordShareView
 {
@@ -24,18 +22,8 @@ final class RecordShareView
     {
         $share->loadMissing('record');
         $record = $share->record;
-        $record->load([
-            'partyLinks.party',
-            'obligations.moneySubject',
-            'obligations.chargeTerms',
-            'obligations.instalments',
-            'obligations.moneyMovements' => function (Relation $query): void {
-                $query->where('status', MovementStatus::Confirmed->value);
-            },
-            'obligations.quantityReturns' => function (Relation $query): void {
-                $query->where('status', MovementStatus::Confirmed->value);
-            },
-        ]);
+        $snapshot = $this->agreementSnapshot->forRecord($record);
+        $hash = $this->agreementSnapshot->hash($snapshot);
 
         $terms = [];
         $balances = [];
@@ -131,9 +119,6 @@ final class RecordShareView
                 ];
             }
         }
-
-        $snapshot = $this->agreementSnapshot->forRecord($record);
-        $hash = $this->agreementSnapshot->hash($snapshot);
 
         return [
             'share' => [
