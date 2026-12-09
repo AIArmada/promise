@@ -156,6 +156,7 @@ test('payment destinations are encrypted masked by default audited on reveal and
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => $party->display_name,
         'partyId' => $party->getKey(),
+        'visibility' => 'shared',
         'direction' => Direction::Payable->value,
         'amount' => '10.00',
     ], 'MYR'));

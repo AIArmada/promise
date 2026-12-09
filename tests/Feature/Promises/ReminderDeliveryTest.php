@@ -43,6 +43,7 @@ test('due delivery uses Laravel database notifications, expands recipients, and 
 
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Delivery target',
+        'visibility' => 'shared',
         'direction' => Direction::Payable->value,
         'amount' => '10.00',
         'dueOn' => today()->addDay()->toDateString(),
@@ -93,6 +94,7 @@ test('the reminder creator is included when still an editor member and recipient
     ]);
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Creator covered',
+        'visibility' => 'shared',
         'direction' => Direction::Receivable->value,
         'amount' => '5.00',
     ], 'MYR'));

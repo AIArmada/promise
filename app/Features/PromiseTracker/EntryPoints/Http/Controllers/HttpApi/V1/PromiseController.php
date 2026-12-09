@@ -48,7 +48,7 @@ final class PromiseController
         $user = $this->user($request);
         $record = $createPromise->handle($user, $profile, CreatePromiseData::fromInput($request->all(), (string) $profile->base_currency));
 
-        return response()->json(['data' => ['id' => $record->getKey(), 'title' => $record->title]], 201);
+        return response()->json(['data' => ['id' => $record->getKey(), 'title' => $record->title, 'visibility' => $record->visibility->value]], 201);
     }
 
     public function storeMovement(Request $request, Obligation $obligation, RecordMoneyMovement $recordMoneyMovement, OutstandingBalance $outstandingBalance): JsonResponse
@@ -82,13 +82,14 @@ final class PromiseController
 
     /**
      * @param  array<string, array<string, int>>  $balances
-     * @return array{id: mixed, title: string, note: string|null, parts: Collection<int, array{id: mixed, direction: string, subject_type: string, status: string, balances: array<string, int>}>}
+     * @return array{id: mixed, title: string, visibility: string, note: string|null, parts: Collection<int, array{id: mixed, direction: string, subject_type: string, status: string, balances: array<string, int>}>}
      */
     private function recordPayload(Record $record, array $balances): array
     {
         return [
             'id' => $record->getKey(),
             'title' => $record->title,
+            'visibility' => $record->visibility->value,
             'note' => $record->note,
             'parts' => $record->obligations
                 ->map(fn (Obligation $obligation): array => $this->obligationPayload($obligation, $balances))

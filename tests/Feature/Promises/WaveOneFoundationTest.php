@@ -386,6 +386,7 @@ test('private promises are created with visibility and are scoped in screens, ex
     ], 'MYR'));
     $shared = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Shared promise',
+        'visibility' => RecordVisibility::Shared->value,
         'direction' => Direction::Payable->value,
         'amount' => '20.00',
     ], 'MYR'));

@@ -30,12 +30,12 @@ test('private counterparties are not discoverable or reusable in another namespa
         'partyName' => 'Confidential counterparty',
         'direction' => Direction::Payable->value,
         'amount' => '20.00',
-        'visibility' => RecordVisibility::Private->value,
     ];
     $private = app(CreatePromise::class)->handle($editor, $profile, CreatePromiseData::fromInput($input, 'MYR'));
     $privateParty = $private->counterparties()->firstOrFail();
 
-    expect($privateParty->private_owner_id)->toBe($editor->getKey())
+    expect($private->visibility)->toBe(RecordVisibility::Private)
+        ->and($privateParty->private_owner_id)->toBe($editor->getKey())
         ->and(app(PartySearch::class)->forProfile($profile, 'Confidential', $owner->getKey())->isEmpty())->toBeTrue()
         ->and(app(PartySearch::class)->forProfile($profile, 'Confidential', null)->isEmpty())->toBeTrue();
 

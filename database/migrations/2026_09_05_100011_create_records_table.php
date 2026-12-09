@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignUuid('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('title');
             $table->text('note')->nullable();
-            $table->string('visibility', 20)->default('shared');
+            $table->string('visibility', 20)->default(RecordVisibility::Private->value);
             $table->boolean('is_archived')->default(false);
             $table->timestamps();
             $table->index(['profile_id', 'is_archived', 'created_at', 'id']);

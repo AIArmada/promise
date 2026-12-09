@@ -119,6 +119,7 @@ class OffsetObligationsTest extends TestCase
         $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
             'partyName' => $party->display_name,
             'partyId' => $party->getKey(),
+            'visibility' => 'shared',
             'purpose' => $title,
             'direction' => $direction->value,
             'amount' => $amount,

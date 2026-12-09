@@ -333,7 +333,8 @@ test('API tokens use the same promise actions and preserve profile isolation', f
             'subjectType' => SubjectType::Money->value,
             'amount' => '12.00',
         ]);
-    $response->assertCreated();
+    $response->assertCreated()->assertJsonPath('data.visibility', 'private');
+    $this->withHeader('Authorization', 'Bearer '.$plainToken)->getJson('/api/v1/promises')->assertOk()->assertJsonPath('data.0.visibility', 'private');
 
     $this->withHeader('Authorization', 'Bearer '.$plainToken)
         ->postJson('/api/v1/promises/'.$otherRecord->obligations()->create([

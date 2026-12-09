@@ -425,6 +425,7 @@ test('inbox supports all notification types and blocks private record notificati
     ], 'MYR'));
     $shared = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Visible notification target',
+        'visibility' => RecordVisibility::Shared->value,
         'direction' => Direction::Payable->value,
         'amount' => '6.00',
     ], 'MYR'));
