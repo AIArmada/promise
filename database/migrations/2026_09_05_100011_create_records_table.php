@@ -1,7 +1,9 @@
 <?php
 
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -19,6 +21,7 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['profile_id', 'is_archived', 'created_at', 'id']);
         });
+        DB::statement("ALTER TABLE records ADD CONSTRAINT records_visibility_valid CHECK (visibility IN ('".implode("','", array_column(RecordVisibility::cases(), 'value'))."'))");
     }
 
     public function down(): void

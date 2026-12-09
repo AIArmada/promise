@@ -37,7 +37,7 @@ test('purpose becomes the record and obligation title while the party remains av
         ->test(PromiseShow::class, ['profile' => $profile, 'record' => $record])
         ->call('addAnotherLikeThis')
         ->assertRedirect(route('promises.create', ['profile' => $profile]));
-    $this->assertSessionHas('promise-prefill.'.$user->getKey().'.'.$profile->getKey(), $prefill);
+    expect(session()->get('promise-prefill.'.$user->getKey().'.'.$profile->getKey()))->toBe($prefill);
 
     Livewire::actingAs($user)
         ->test(PromisesIndex::class, ['profile' => $profile])
