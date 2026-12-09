@@ -34,6 +34,7 @@ final class ProfileExport
     public function __construct(
         private readonly ProfileTotals $profileTotals,
         private readonly RecordVisibilityQuery $recordVisibilityQuery,
+        private readonly AttachmentVisibilityQuery $attachmentVisibilityQuery,
     ) {}
 
     public function rowCount(FinancialProfile $profile, User $viewer): int
@@ -600,30 +601,7 @@ final class ProfileExport
      */
     private function attachmentQuery(FinancialProfile $profile, User $viewer, ?array $snapshotIds = null): Builder
     {
-        $recordIds = $this->visibleRecordIds($profile, $viewer, $snapshotIds);
-        $obligationIds = $this->visibleObligationIds($profile, $viewer, $snapshotIds);
-        $movementIds = MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->select('money_movements.id');
-        $returnIds = QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('quantity_returns.id');
-
-        return $profile->attachments()->getQuery()
-            ->where(function (Builder $query) use ($profile, $recordIds, $obligationIds, $movementIds, $returnIds): void {
-                $query->where(function (Builder $parent) use ($profile): void {
-                    $parent->where('attachable_type', (new FinancialProfile)->getMorphClass())
-                        ->where('attachable_id', $profile->getKey());
-                })->orWhere(function (Builder $parent) use ($recordIds): void {
-                    $parent->where('attachable_type', (new Record)->getMorphClass())
-                        ->whereIn('attachable_id', clone $recordIds);
-                })->orWhere(function (Builder $parent) use ($obligationIds): void {
-                    $parent->where('attachable_type', (new Obligation)->getMorphClass())
-                        ->whereIn('attachable_id', clone $obligationIds);
-                })->orWhere(function (Builder $parent) use ($movementIds): void {
-                    $parent->where('attachable_type', (new MoneyMovement)->getMorphClass())
-                        ->whereIn('attachable_id', clone $movementIds);
-                })->orWhere(function (Builder $parent) use ($returnIds): void {
-                    $parent->where('attachable_type', (new QuantityReturn)->getMorphClass())
-                        ->whereIn('attachable_id', clone $returnIds);
-                });
-            });
+        return $this->attachmentVisibilityQuery->forRecords($profile, $this->visibleRecordIds($profile, $viewer, $snapshotIds));
     }
 
     /**
