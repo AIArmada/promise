@@ -127,6 +127,7 @@ test('counterparty resolution reuses an active exact match case insensitively', 
 
     app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
         'partyName' => '  aminah ',
+        'visibility' => 'shared',
         'partyId' => null,
         'direction' => Direction::Receivable->value,
         'amount' => '10.00',
@@ -280,6 +281,7 @@ test('a user cannot resolve a record from another accessible profile under the w
         'timezone' => 'Asia/Kuala_Lumpur',
     ]);
     $record = $secondProfile->records()->create([
+        'created_by' => $user->getKey(),
         'title' => 'Second profile promise',
         'note' => null,
         'is_archived' => false,
@@ -325,7 +327,7 @@ test('notes, quantity returns, and commitment completion use dedicated actions',
     $profile = $user->financialProfiles()->firstOrFail();
     $this->actingAs($user);
 
-    $record = $profile->records()->create(['title' => 'Action coverage', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $user->getKey(), 'title' => 'Action coverage', 'note' => null, 'is_archived' => false]);
     $quantityObligation = $record->obligations()->create([
         'direction' => Direction::Receivable,
         'title' => 'Quantity return',
@@ -376,7 +378,7 @@ test('notes, quantity returns, and commitment completion use dedicated actions',
 test('quantity corrections void the original and append a replacement', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
-    $record = $profile->records()->create(['title' => 'Quantity correction', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $user->getKey(), 'title' => 'Quantity correction', 'note' => null, 'is_archived' => false]);
     $obligation = $record->obligations()->create([
         'direction' => Direction::Payable,
         'title' => $record->title,

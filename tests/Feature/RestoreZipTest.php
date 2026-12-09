@@ -57,6 +57,7 @@ class RestoreZipTest extends TestCase
         $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
             'partyName' => $firstParty->display_name,
             'partyId' => $firstParty->getKey(),
+            'visibility' => 'shared',
             'purpose' => 'Restorable promise',
             'direction' => Direction::Payable->value,
             'amount' => '100.01',

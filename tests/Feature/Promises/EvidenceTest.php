@@ -125,7 +125,7 @@ test('evidence downloads require the signed profile-scoped route', function () {
     $owner = User::factory()->create();
     $other = User::factory()->create();
     $profile = $owner->financialProfiles()->firstOrFail();
-    $record = $profile->records()->create(['title' => 'Download record', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $owner->getKey(), 'title' => 'Download record', 'note' => null, 'is_archived' => false]);
     $attachment = app(AttachEvidence::class)->handle(
         $owner,
         $record,
@@ -159,6 +159,7 @@ test('evidence rejects unsupported sources and cleans files when attachment pers
 
     $user = User::factory()->create();
     $record = $user->financialProfiles()->firstOrFail()->records()->create([
+        'created_by' => $user->getKey(),
         'title' => 'Rollback record',
         'note' => null,
         'is_archived' => false,
@@ -202,7 +203,7 @@ test('a viewer cannot attach evidence', function () {
         'role' => MemberRole::Viewer,
         'accepted_at' => now(),
     ]);
-    $record = $profile->records()->create(['title' => 'Read only', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $owner->getKey(), 'visibility' => 'shared', 'title' => 'Read only', 'note' => null, 'is_archived' => false]);
 
     expect(fn () => app(AttachEvidence::class)->handle(
         $viewer,

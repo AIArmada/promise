@@ -90,7 +90,7 @@ test('the home route resolves an accessible member profile', function () {
 test('promise details can change title and a past due date without changing ledger fields', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
-    $record = $profile->records()->create(['title' => 'Original promise', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $user->getKey(), 'title' => 'Original promise', 'note' => null, 'is_archived' => false]);
     $obligation = $record->obligations()->create([
         'direction' => Direction::Payable,
         'title' => $record->title,
@@ -147,7 +147,7 @@ test('promise title and due date can change after a confirmed movement without c
 test('a record can be deleted only when it has no confirmed movements, returns, or attachments', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
-    $record = $profile->records()->create(['title' => 'Delete me', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $user->getKey(), 'title' => 'Delete me', 'note' => null, 'is_archived' => false]);
     $obligation = $record->obligations()->create([
         'direction' => Direction::Payable,
         'title' => $record->title,
@@ -170,7 +170,7 @@ test('a record can be deleted only when it has no confirmed movements, returns, 
 test('record deletion is blocked by each protected child type', function (string $protectedBy) {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
-    $record = $profile->records()->create(['title' => 'Protected record', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $user->getKey(), 'title' => 'Protected record', 'note' => null, 'is_archived' => false]);
 
     if ($protectedBy === 'movement') {
         $obligation = $record->obligations()->create([
@@ -219,6 +219,7 @@ test('a user cannot delete a record from another profile', function () {
     $owner = User::factory()->create();
     $other = User::factory()->create();
     $record = $owner->financialProfiles()->firstOrFail()->records()->create([
+        'created_by' => $owner->getKey(),
         'title' => 'Private record',
         'note' => null,
         'is_archived' => false,
@@ -233,6 +234,7 @@ test('a promise route cannot cross profile tenancy', function () {
     $other = User::factory()->create();
     $profile = $owner->financialProfiles()->firstOrFail();
     $record = $profile->records()->create([
+        'created_by' => $owner->getKey(),
         'title' => 'Private promise',
         'note' => null,
         'is_archived' => false,

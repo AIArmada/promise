@@ -26,8 +26,9 @@ test('home filters use one partition for overdue and due soon records', function
     $user = User::factory()->create();
     $this->actingAs($user);
     $profile = $user->financialProfiles()->firstOrFail();
-    $makeRecord = function (string $title, ?string $dueOn, ObligationStatus $status = ObligationStatus::Open, bool $archived = false) use ($profile) {
+    $makeRecord = function (string $title, ?string $dueOn, ObligationStatus $status = ObligationStatus::Open, bool $archived = false) use ($profile, $user) {
         $record = $profile->records()->create([
+            'created_by' => $user->getKey(),
             'title' => $title,
             'note' => null,
             'is_archived' => $archived,
