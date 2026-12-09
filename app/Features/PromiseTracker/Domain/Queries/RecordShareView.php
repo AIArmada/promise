@@ -2,6 +2,7 @@
 
 namespace App\Features\PromiseTracker\Domain\Queries;
 
+use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
@@ -101,7 +102,7 @@ final class RecordShareView
                             'obligation_title' => $obligation->title,
                             'currency' => $currency,
                             'amount_minor' => abs($amount),
-                            'direction' => $obligation->direction->bucketForBalance($amount) === 'to_pay' ? __('promises.directions.payable') : __('promises.directions.receivable'),
+                            'direction' => $this->directionLabel($obligation->direction->forBalance($amount)),
                         ];
                     }
                 }
@@ -112,7 +113,7 @@ final class RecordShareView
                             'obligation_title' => $obligation->title,
                             'currency' => $currency,
                             'amount_minor' => abs($amount),
-                            'direction' => $obligation->direction->bucketForBalance($amount) === 'to_pay' ? __('promises.directions.payable') : __('promises.directions.receivable'),
+                            'direction' => $this->directionLabel($obligation->direction->forBalance($amount)),
                         ];
                     }
                 }
@@ -156,8 +157,8 @@ final class RecordShareView
             ],
             'record' => [
                 'title' => $record->title,
-                'obligations' => $record->obligations->map(static fn (Obligation $obligation): array => [
-                    'direction' => __('promises.directions.'.$obligation->direction->value),
+                'obligations' => $record->obligations->map(fn (Obligation $obligation): array => [
+                    'direction' => $this->directionLabel($obligation->direction),
                     'status' => __('promises.statuses.'.$obligation->status->value),
                 ])->values()->all(),
             ],
@@ -180,5 +181,13 @@ final class RecordShareView
             'show_acknowledge_form' => $share->disputed_at === null && ($terms === [] ? $share->acknowledged_at === null : ! $allTermsAccepted),
             'show_dispute_form' => $share->disputed_at === null,
         ];
+    }
+
+    private function directionLabel(Direction $direction): string
+    {
+        return match ($direction) {
+            Direction::Payable => __('share.recorded_payable'),
+            Direction::Receivable => __('share.recorded_receivable'),
+        };
     }
 }

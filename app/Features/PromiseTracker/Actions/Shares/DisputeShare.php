@@ -80,7 +80,7 @@ final class DisputeShare
 
     private function assertActive(RecordShare $share): void
     {
-        if ($share->revoked_at !== null || ($share->expires_at !== null && $share->expires_at->isPast())) {
+        if ($share->revoked_at !== null || ($share->expires_at !== null && $share->expires_at->lessThanOrEqualTo(now()))) {
             abort(404);
         }
     }

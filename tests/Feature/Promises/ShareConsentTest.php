@@ -125,6 +125,8 @@ test('share page exposes confirmed history, terms, and evidence names without re
     $response = $this->get(route('shares.show', ['token' => $share['token']]));
     $response->assertOk()
         ->assertSee('Shared terms')
+        ->assertSee('Recording profile owes the counterparty')
+        ->assertDontSee('You owe them')
         ->assertSee('Balance breakdown')
         ->assertSee('Borrowed')
         ->assertSee('Charges')
@@ -273,6 +275,8 @@ test('plain acknowledgement works without charge terms and records share notific
 
     $this->get(route('shares.show', ['token' => $shareResult['token']]))
         ->assertSee('Acknowledge this promise')
+        ->assertSee('Counterparty owes the recording profile')
+        ->assertDontSee('They owe you')
         ->assertDontSee('I accept these terms');
     $this->post(route('shares.acknowledge', ['token' => $shareResult['token']]), ['name' => 'Sam'])
         ->assertRedirect(route('shares.show', ['token' => $shareResult['token']]));

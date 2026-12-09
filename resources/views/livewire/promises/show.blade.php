@@ -288,7 +288,7 @@
                 <form wire:submit="recordPartial" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,12rem)_minmax(0,12rem)_minmax(0,1fr)_auto] sm:items-end">
                     <flux:input wire:model="partialAmount" :label="__('promises.record_payment')" placeholder="0.00" inputmode="decimal" />
                     <flux:input wire:model="paymentOccurredOn" type="date" :label="__('promises.date')" required />
-                    @error('occurredOn')<flux:text color="red" role="alert">{{ $message }}</flux:text>@enderror
+                    <flux:error name="occurredOn" />
                     <flux:input wire:model="movementNote" :label="__('promises.note')" :placeholder="__('promises.optional_note')" />
                     <flux:button type="submit" variant="primary" wire:loading.attr="disabled">{{ __('promises.record') }}</flux:button>
                 </form>
