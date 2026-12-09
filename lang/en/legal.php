@@ -5,7 +5,7 @@ return [
     'footer' => ['privacy' => 'Privacy', 'terms' => 'Terms', 'retention' => 'Retention', 'deletion' => 'Deletion'],
     'privacy' => [
         'eyebrow' => 'Privacy', 'title' => 'Privacy Policy', 'updated' => '6 September 2026',
-        'intro' => 'I Promise stores the account, people, promises, movements, and activity history you choose to record.',
+        'intro' => 'iPromise stores the account, people, promises, movements, and activity history you choose to record.',
         'sections' => [
             ['title' => 'What we collect', 'body' => 'Account details and the promise information you enter.', 'items' => []],
             ['title' => 'How we use information', 'body' => 'We use it to show your promises, calculate transparent balances, and secure your account.', 'items' => []],
@@ -14,7 +14,7 @@ return [
     ],
     'terms' => [
         'eyebrow' => 'Agreement', 'title' => 'Terms of Use', 'updated' => '6 September 2026',
-        'intro' => 'I Promise is an organising tool for personal records. Review entries before relying on them.',
+        'intro' => 'iPromise is an organising tool for personal records. Review entries before relying on them.',
         'sections' => [
             ['title' => 'Your account', 'body' => 'Protect your credentials and do not access another person’s profile.', 'items' => []],
             ['title' => 'Your records', 'body' => 'You are responsible for confirming promises, movements, and settlement information.', 'items' => []],

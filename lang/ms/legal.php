@@ -5,7 +5,7 @@ return [
     'footer' => ['privacy' => 'Privasi', 'terms' => 'Terma', 'retention' => 'Penyimpanan', 'deletion' => 'Pemadaman'],
     'privacy' => [
         'eyebrow' => 'Privasi', 'title' => 'Dasar Privasi', 'updated' => '6 September 2026',
-        'intro' => 'I Promise menyimpan akaun, individu, janji, transaksi dan sejarah aktiviti yang anda pilih untuk direkodkan.',
+        'intro' => 'iPromise menyimpan akaun, individu, janji, transaksi dan sejarah aktiviti yang anda pilih untuk direkodkan.',
         'sections' => [
             ['title' => 'Maklumat yang dikumpulkan', 'body' => 'Butiran akaun dan maklumat janji yang anda masukkan.', 'items' => []],
             ['title' => 'Cara maklumat digunakan', 'body' => 'Maklumat digunakan untuk memaparkan janji, mengira baki dengan jelas dan melindungi akaun anda.', 'items' => []],
@@ -14,7 +14,7 @@ return [
     ],
     'terms' => [
         'eyebrow' => 'Perjanjian', 'title' => 'Syarat Penggunaan', 'updated' => '6 September 2026',
-        'intro' => 'I Promise ialah alat untuk menyusun rekod peribadi. Semak catatan sebelum bergantung padanya.',
+        'intro' => 'iPromise ialah alat untuk menyusun rekod peribadi. Semak catatan sebelum bergantung padanya.',
         'sections' => [
             ['title' => 'Akaun anda', 'body' => 'Lindungi kelayakan log masuk dan jangan akses profil orang lain.', 'items' => []],
             ['title' => 'Rekod anda', 'body' => 'Anda bertanggungjawab mengesahkan janji, transaksi dan maklumat penyelesaian.', 'items' => []],

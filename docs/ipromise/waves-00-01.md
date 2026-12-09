@@ -1,7 +1,7 @@
 # Wave 00–01 — Brand, trust and everyday experience
 Depends on current main only. Master: docs/ipromise/master-plan.md.
 ## W00 tasks
-- [x] Adopt I Promise in initial application config, env example, landing/legal copy and landing assertion (initial patch, not full brand audit).
+- [x] Adopt iPromise in initial application config, env example, landing/legal copy and landing assertion (initial patch, not full brand audit).
 - [ ] Sweep all user-visible surfaces including metadata, notifications, staff, export labels, localized copy, favicon/wordmark; keep internal domain names/routes/DB and existing visual mark until design approved; trademark/domain verification before public launch.
 - [ ] Correct current landing's privacy/continuity claims to match capability; don't imply future access without a mechanism.
 - [ ] Write targeted tests for recipient-facing direction in RecordShareView, default share expiry and recipient identity/scope, historical payment date in Show::recordPartial, netting direction (Ahmad owes profile 500 and profile owes Farid 500 -> Ahmad pays Farid only after consent), record visibility and profile owner access, scoped disputes and stale material changes.

@@ -8,7 +8,7 @@ pest()->use(RefreshDatabase::class);
 test('guest root shows the product front page', function () {
     $this->get(route('home'))
         ->assertOk()
-        ->assertSee('<span>I Promise</span>', false)
+        ->assertSee('<span>iPromise</span>', false)
         ->assertSee('images/promise-logo.png', false)
         ->assertSee('images/debt-notebook.png', false)
         ->assertSee('images/personal-record.png', false)
