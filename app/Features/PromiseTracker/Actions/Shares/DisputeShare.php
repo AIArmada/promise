@@ -25,8 +25,7 @@ final class DisputeShare
     public function handle(RecordShare $share, DisputeShareData $data): RecordShare
     {
         return DB::transaction(function () use ($share, $data): RecordShare {
-            $lockedShare = RecordShare::query()->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
-            $this->assertActive($lockedShare);
+            $lockedShare = RecordShare::query()->active()->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
             $record = Record::query()->whereKey($lockedShare->record_id)->lockForUpdate()->firstOrFail();
             $record->loadMissing('profile');
             if ($lockedShare->disputed_at !== null) {
@@ -80,12 +79,5 @@ final class DisputeShare
 
             return $lockedShare->refresh();
         });
-    }
-
-    private function assertActive(RecordShare $share): void
-    {
-        if ($share->revoked_at !== null || ($share->expires_at !== null && $share->expires_at->lessThanOrEqualTo(now()))) {
-            abort(404);
-        }
     }
 }

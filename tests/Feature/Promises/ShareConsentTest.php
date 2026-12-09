@@ -466,6 +466,8 @@ test('new share links expire after seven days by default', function () {
     $this->get($url)->assertOk();
     $this->travel(7)->days();
     $this->get($url)->assertNotFound();
+    $this->postJson(route('shares.acknowledge', ['token' => $result['token']]), ['name' => 'Expired guest'])->assertNotFound();
+    $this->postJson(route('shares.dispute', ['token' => $result['token']]), ['name' => 'Expired guest', 'obligationId' => $record->obligations->firstOrFail()->getKey()])->assertNotFound();
 });
 
 test('guest disputes affect only a selected unsettled obligation on the shared record', function () {

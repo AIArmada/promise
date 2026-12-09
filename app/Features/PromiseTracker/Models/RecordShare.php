@@ -3,6 +3,7 @@
 namespace App\Features\PromiseTracker\Models;
 
 use Database\Factories\RecordShareFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * @property Carbon|null $expires_at
+ * @property Carbon $expires_at
  * @property Carbon|null $revoked_at
  * @property Carbon|null $acknowledged_at
  * @property Carbon|null $disputed_at
@@ -37,6 +38,15 @@ class RecordShare extends Model
             'acknowledged_at' => 'datetime',
             'disputed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @param  Builder<RecordShare>  $query
+     * @return Builder<RecordShare>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNull('revoked_at')->where('expires_at', '>', now());
     }
 
     /** @return BelongsTo<Record, $this> */

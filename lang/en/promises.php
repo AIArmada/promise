@@ -169,7 +169,7 @@ return [
     'detail' => 'Promise detail', 'keep_context' => 'Keep the context next to the promise so the movement history stays focused.',
     'edit_details' => 'Edit details', 'restore_confirm' => 'Restore this promise?', 'archive_confirm' => 'Archive this promise?',
     'english' => 'English', 'bahasa_melayu' => 'Bahasa Melayu', 'not_sent_automatically' => 'Review the message before copying or opening WhatsApp. Nothing is sent automatically.',
-    'visibility' => 'Visibility', 'share_description' => 'Anyone with an active link can view confirmed history and acknowledge or dispute. New links expire after seven days.',
+    'share_description' => 'Anyone with an active link can view confirmed history and acknowledge or dispute. New links expire after seven days.',
     'share_status' => ['revoked' => 'Revoked', 'expired' => 'Expired', 'active' => 'Active'], 'created_on' => 'created :date',
     'evidence_description' => 'Keep agreements, receipts, and context beside the promise.', 'remove_evidence_confirm' => 'Remove this evidence?',
     'borrowed' => 'Borrowed', 'charges' => 'Charges', 'paid' => 'Paid', 'remaining_principal' => 'Remaining principal', 'remaining_charges' => 'Remaining charges',

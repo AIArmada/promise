@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignUuid('record_id')->constrained('records')->cascadeOnDelete();
             $table->char('token_hash', 64)->unique();
             $table->foreignUuid('created_by')->constrained('users')->restrictOnDelete();
-            $table->timestamp('expires_at')->nullable();
+            $table->timestamp('expires_at');
             $table->timestamp('revoked_at')->nullable();
             $table->timestamp('acknowledged_at')->nullable();
             $table->string('acknowledged_name')->nullable();

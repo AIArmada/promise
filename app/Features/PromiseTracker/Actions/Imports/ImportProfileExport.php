@@ -531,7 +531,7 @@ class ImportProfileExport
             $record->shares()->create([
                 'token_hash' => hash('sha256', Str::random(64)),
                 'created_by' => $user->getKey(),
-                'expires_at' => $this->optionalString($shareData, 'expires_at'),
+                'expires_at' => $this->requiredString($shareData, 'expires_at'),
                 'acknowledged_at' => $this->optionalString($shareData, 'acknowledged_at'),
                 'acknowledged_name' => $this->optionalString($shareData, 'acknowledged_name'),
                 'disputed_at' => $disputedAt,

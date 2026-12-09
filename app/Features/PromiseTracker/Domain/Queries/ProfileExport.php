@@ -398,7 +398,7 @@ final class ProfileExport
             'shares' => $record->shares->map(fn (RecordShare $share): array => [
                 'id' => $share->getKey(),
                 'created_by_name' => $share->creator?->name,
-                'expires_at' => $share->expires_at?->toIso8601String(),
+                'expires_at' => $share->expires_at->toIso8601String(),
                 'acknowledged_at' => $share->acknowledged_at?->toIso8601String(),
                 'acknowledged_name' => $share->acknowledged_name,
                 'disputed_at' => $share->disputed_at?->toIso8601String(),

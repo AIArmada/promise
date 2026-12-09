@@ -36,7 +36,7 @@ final class CreateRecordShare
                 $user,
                 $share,
                 'record_share_created',
-                after: ['record_id' => $lockedRecord->getKey(), 'share_id' => $share->getKey(), 'expires_at' => $share->expires_at?->toIso8601String()],
+                after: ['record_id' => $lockedRecord->getKey(), 'share_id' => $share->getKey(), 'expires_at' => $share->expires_at->toIso8601String()],
             );
 
             return ['share' => $share, 'token' => $token];

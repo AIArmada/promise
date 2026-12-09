@@ -16,7 +16,7 @@
             <div class="mt-4 space-y-2">
                 @foreach ($shares as $share)
                     <div wire:key="share-{{ $share->id }}" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700">
-                        <span>{{ $share->revoked_at ? __('promises.share_status.revoked') : ($share->expires_at && $share->expires_at->isPast() ? __('promises.share_status.expired') : __('promises.share_status.active')) }} · {{ __('promises.created_on', ['date' => $share->created_at->format('d M Y')]) }}</span>
+                        <span>{{ $share->revoked_at ? __('promises.share_status.revoked') : ($share->expires_at->lessThanOrEqualTo(now()) ? __('promises.share_status.expired') : __('promises.share_status.active')) }} · {{ __('promises.created_on', ['date' => $share->created_at->format('d M Y')]) }}</span>
                         @if (! $share->revoked_at)
                             <button type="button" wire:click="revokeShare('{{ $share->id }}')" wire:confirm="{{ __('promises.confirm_revoke_share') }}" wire:loading.attr="disabled" class="text-red-700 hover:underline">{{ __('promises.revoke') }}</button>
                         @endif
