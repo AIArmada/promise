@@ -106,6 +106,8 @@ final class Show extends Component
 
     public string $partialAmount = '';
 
+    public string $paymentOccurredOn = '';
+
     public string $movementNote = '';
 
     public string $recordNote = '';
@@ -230,6 +232,7 @@ final class Show extends Component
         $this->visibility = $record->visibility;
         $this->promiseTitle = $record->title;
         $this->promiseDueOn = $record->obligations()->oldest('created_at')->oldest('id')->value('due_on');
+        $this->paymentOccurredOn = today($profile->timezone)->toDateString();
         $this->quantityReturnedOn = today()->toDateString();
         $this->reminderDate = today()->addDay()->toDateString();
         $this->instalmentFirstDueOn = today()->addMonthNoOverflow()->toDateString();
@@ -521,10 +524,12 @@ final class Show extends Component
         $data = RecordMovementData::settlementFromInput([
             'amount' => $this->partialAmount,
             'note' => $this->movementNote,
-        ], $currency, today()->toDateString());
+            'occurredOn' => $this->paymentOccurredOn,
+        ], $currency, today($this->profile->timezone)->toDateString());
         $recordMovement->handle($user, $obligation, $data);
         $outstandingBalance->forget($obligation);
         $this->partialAmount = '';
+        $this->paymentOccurredOn = today($this->profile->timezone)->toDateString();
         $this->movementNote = '';
         $this->record->refresh();
     }

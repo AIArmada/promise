@@ -285,8 +285,10 @@
         @if ($obligation->subject_type === \App\Features\PromiseTracker\Domain\Enums\SubjectType::Money && $obligation->status !== \App\Features\PromiseTracker\Domain\Enums\ObligationStatus::Settled)
             <div class="mt-6 border-t border-zinc-200/80 pt-5 dark:border-zinc-700/80">
                 @can('update', $record)
-                <form wire:submit="recordPartial" class="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] sm:items-end">
+                <form wire:submit="recordPartial" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,12rem)_minmax(0,12rem)_minmax(0,1fr)_auto] sm:items-end">
                     <flux:input wire:model="partialAmount" :label="__('promises.record_payment')" placeholder="0.00" inputmode="decimal" />
+                    <flux:input wire:model="paymentOccurredOn" type="date" :label="__('promises.date')" required />
+                    @error('occurredOn')<flux:text color="red" role="alert">{{ $message }}</flux:text>@enderror
                     <flux:input wire:model="movementNote" :label="__('promises.note')" :placeholder="__('promises.optional_note')" />
                     <flux:button type="submit" variant="primary" wire:loading.attr="disabled">{{ __('promises.record') }}</flux:button>
                 </form>

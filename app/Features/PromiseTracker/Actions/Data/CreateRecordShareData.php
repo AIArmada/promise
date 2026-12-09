@@ -21,6 +21,6 @@ final readonly class CreateRecordShareData
         /** @var array{expiresAt?: string|null} $validated */
         $validated = Validator::make($input, self::rules())->validate();
 
-        return new self(isset($validated['expiresAt']) ? Carbon::parse($validated['expiresAt']) : null);
+        return new self(isset($validated['expiresAt']) ? Carbon::parse($validated['expiresAt']) : now()->addDays(7));
     }
 }

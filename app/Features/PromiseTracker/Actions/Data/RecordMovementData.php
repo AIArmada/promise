@@ -38,8 +38,10 @@ final readonly class RecordMovementData
      */
     public static function settlementFromInput(array $input, string $currency, string $occurredOn): self
     {
-        /** @var array{amount:string, note:string|null} $validated */
-        $validated = Validator::make($input, self::settlementRules())->validate();
+        /** @var array{amount:string, note?:string|null, occurredOn?:string} $validated */
+        $validated = Validator::make($input, self::settlementRules() + [
+            'occurredOn' => ['sometimes', 'required', 'date_format:Y-m-d', 'before_or_equal:'.$occurredOn],
+        ])->validate();
 
         try {
             $money = Money::parseMajor($validated['amount'], $currency);
@@ -54,7 +56,7 @@ final readonly class RecordMovementData
         return self::settlement(
             $money->amountMinor,
             $money->currency,
-            $occurredOn,
+            $validated['occurredOn'] ?? $occurredOn,
             StringNormalizer::optionalTrimmed($validated['note'] ?? null),
         );
     }

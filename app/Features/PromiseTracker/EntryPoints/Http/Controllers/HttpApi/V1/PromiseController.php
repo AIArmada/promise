@@ -58,7 +58,7 @@ final class PromiseController
         abort_unless($obligation->record->profile->is($profile), 404);
         abort_unless($obligation->subject_type === SubjectType::Money && $obligation->moneySubject !== null, 422);
         $currency = (string) $obligation->moneySubject->currency;
-        $data = RecordMovementData::settlementFromInput($request->all(), $currency, today()->toDateString());
+        $data = RecordMovementData::settlementFromInput($request->all(), $currency, today($profile->timezone)->toDateString());
         $movement = $recordMoneyMovement->handle($this->user($request), $obligation, $data);
 
         return response()->json(['data' => ['id' => $movement->getKey(), 'balance' => $outstandingBalance->forObligation($obligation->fresh())]], 201);

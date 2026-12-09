@@ -44,8 +44,8 @@ class NettingSuggestion
             while (isset($payables[$payableIndex], $creditors[$creditorIndex])) {
                 $amount = min(abs($payables[$payableIndex]['net']), $creditors[$creditorIndex]['net']);
                 $currencySuggestions[] = [
-                    'from_party' => $payables[$payableIndex]['party'],
-                    'to_party' => $creditors[$creditorIndex]['party'],
+                    'from_party' => $creditors[$creditorIndex]['party'],
+                    'to_party' => $payables[$payableIndex]['party'],
                     'amount_minor' => $amount,
                     'currency' => $currency,
                 ];

@@ -28,7 +28,7 @@ return [
     'people_title' => 'Individu',
     'people_intro' => 'Simpan semua individu yang berkaitan dengan janji anda di satu tempat.',
     'netting_suggestions' => 'Cadangan tolak selesai',
-    'netting_advisory' => 'Cadangan berdasarkan baki yang kelihatan sahaja. Semak janji berkaitan sebelum bersetuju untuk menolak selesai.',
+    'netting_advisory' => 'Cadangan arah bayaran berdasarkan baki yang boleh dilihat, bukan hutang sedia ada antara individu ini. Semua pihak terlibat mesti bersetuju sebelum penyelesaian pihak ketiga.',
     'your_people' => 'Individu anda',
     'active' => 'Aktif',
     'archived' => 'Diarkibkan',

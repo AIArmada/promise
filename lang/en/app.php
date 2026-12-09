@@ -28,7 +28,7 @@ return [
     'people_title' => 'People',
     'people_intro' => 'Keep the people connected to your promises in one place.',
     'netting_suggestions' => 'Netting suggestions',
-    'netting_advisory' => 'Advisory suggestions based on visible balances. Review the related promises before agreeing an offset.',
+    'netting_advisory' => 'Illustrative payment directions based on visible balances, not existing debts between these people. All affected parties must agree before any third-party settlement.',
     'your_people' => 'Your people',
     'active' => 'Active',
     'archived' => 'Archived',
