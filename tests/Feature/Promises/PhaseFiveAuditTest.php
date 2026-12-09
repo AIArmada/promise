@@ -84,7 +84,7 @@ test('the home route resolves an accessible member profile', function () {
 
     $this->actingAs($viewer)
         ->get(route('home'))
-        ->assertRedirect(route('promises.index', ['profile' => $profile]));
+        ->assertRedirect(route('today.index', ['profile' => $profile]));
 });
 
 test('promise details can change title and a past due date without changing ledger fields', function () {

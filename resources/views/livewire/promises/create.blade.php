@@ -7,7 +7,6 @@
     </div>
 
     <form wire:submit="save" x-data="dirtyForm({ partyName: $wire.entangle('partyName'), purpose: $wire.entangle('purpose'), currency: $wire.entangle('currency'), subjectType: $wire.entangle('subjectType'), direction: $wire.entangle('direction'), amount: $wire.entangle('amount'), dueOn: $wire.entangle('dueOn'), note: $wire.entangle('note'), visibility: $wire.entangle('visibility'), quantityName: $wire.entangle('quantityName'), quantityTotal: $wire.entangle('quantityTotal'), quantityUnit: $wire.entangle('quantityUnit'), doneCriteria: $wire.entangle('doneCriteria') })" class="app-card space-y-6 rounded-2xl p-5 sm:p-7">
-        <flux:input wire:model="purpose" :label="__('promises.purpose_label')" :placeholder="__('promises.purpose_placeholder')" :description="__('promises.purpose_description')" />
         <div class="relative">
             <flux:input wire:model.live.debounce.250ms="partyName" :label="__('promises.who')" :placeholder="__('promises.person_placeholder')" :description="__('promises.choose_or_new_person')" required autofocus />
             @if ($partyMatches->isNotEmpty())
@@ -67,8 +66,14 @@
         @else
             <flux:textarea wire:model="doneCriteria" :label="__('promises.completion_meaning')" :placeholder="__('promises.completion_placeholder')" rows="3" required />
         @endif
-        <flux:input wire:model="dueOn" type="date" :label="__('promises.due_date')" :description="__('promises.optional_due_date')" />
-        <flux:textarea wire:model="note" :label="__('promises.note')" :placeholder="__('promises.optional_context')" rows="4" />
+        <details class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700" @if ($purpose !== '' || $dueOn || $note !== '') open @endif>
+            <summary class="cursor-pointer font-medium">{{ __('today.optional_details') }}</summary>
+            <div class="mt-4 space-y-4">
+                <flux:input wire:model="purpose" :label="__('promises.purpose_label')" :placeholder="__('promises.purpose_placeholder')" :description="__('promises.purpose_description')" />
+                <flux:input wire:model="dueOn" type="date" :label="__('promises.due_date')" :description="__('promises.optional_due_date')" />
+                <flux:textarea wire:model="note" :label="__('promises.note')" :placeholder="__('promises.optional_context')" rows="4" />
+            </div>
+        </details>
 
         <flux:select wire:model="visibility" :label="__('promises.visibility_question')" required>
             <option value="{{ \App\Features\PromiseTracker\Domain\Enums\RecordVisibility::Shared->value }}">{{ __('promises.shared_visibility') }}</option>

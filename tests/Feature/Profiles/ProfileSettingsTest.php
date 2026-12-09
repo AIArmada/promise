@@ -81,7 +81,7 @@ test('the profile switcher lists accessible profiles and changes only the route 
     $response->assertOk()
         ->assertSee($firstProfile->name)
         ->assertSee($secondProfile->name)
-        ->assertSee(route('promises.index', ['profile' => $secondProfile]));
+        ->assertSee(route('today.index', ['profile' => $secondProfile]));
 });
 
 test('profile settings save through the owner-only livewire component', function () {

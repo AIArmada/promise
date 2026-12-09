@@ -10,6 +10,26 @@
         @endcan
     </div>
 
+    @can('createObligation', $profile)
+        <section class="app-card space-y-3 rounded-2xl p-5">
+            <flux:heading size="lg">{{ __('today.goals') }}</flux:heading>
+            <div class="grid gap-3 sm:grid-cols-2">
+                @foreach ([
+                    ['label' => __('today.goal_owe'), 'direction' => 'payable', 'subjectType' => 'money', 'visibility' => 'private'],
+                    ['label' => __('today.goal_owed'), 'direction' => 'receivable', 'subjectType' => 'money', 'visibility' => 'private'],
+                    ['label' => __('today.goal_items'), 'direction' => 'payable', 'subjectType' => 'quantity', 'visibility' => 'private'],
+                    ['label' => __('today.goal_commitments'), 'direction' => 'payable', 'subjectType' => 'commitment', 'visibility' => 'private'],
+                    ['label' => __('today.goal_shared'), 'direction' => 'payable', 'subjectType' => 'money', 'visibility' => 'shared'],
+                ] as $goal)
+                    <a href="{{ route('promises.create', ['profile' => $profile, 'direction' => $goal['direction'], 'subjectType' => $goal['subjectType'], 'visibility' => $goal['visibility']]) }}" wire:navigate class="rounded-xl border border-zinc-200 p-3 font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">{{ $goal['label'] }}</a>
+                @endforeach
+                @can('manageMembers', $profile)
+                    <a href="{{ route('members.index', $profile) }}" wire:navigate class="rounded-xl border border-zinc-200 p-3 font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">{{ __('today.goal_family') }}</a>
+                @endcan
+            </div>
+        </section>
+    @endcan
+
     <section class="space-y-3" aria-label="{{ __('today.balances') }}">
         <div class="flex items-center justify-between gap-3">
             <flux:heading size="lg">{{ __('today.balances') }}</flux:heading>

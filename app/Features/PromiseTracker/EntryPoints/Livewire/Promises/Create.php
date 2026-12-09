@@ -40,7 +40,7 @@ final class Create extends Component
 
     public string $note = '';
 
-    public RecordVisibility $visibility = RecordVisibility::Shared;
+    public RecordVisibility $visibility = RecordVisibility::Private;
 
     public string $quantityName = '';
 
@@ -68,6 +68,7 @@ final class Create extends Component
         $this->currency = Currency::isSupported($requestedCurrency) ? $requestedCurrency : (string) $profile->base_currency;
         $this->dueOn = filled(request()->query('dueOn')) ? (string) request()->query('dueOn') : null;
         $this->note = (string) request()->query('note', '');
+        $this->visibility = RecordVisibility::tryFrom((string) request()->query('visibility', $this->visibility->value)) ?? $this->visibility;
         $this->quantityName = (string) request()->query('quantityName', '');
         $this->quantityTotal = (string) request()->query('quantityTotal', '');
         $this->quantityUnit = (string) request()->query('quantityUnit', '');
@@ -82,6 +83,8 @@ final class Create extends Component
 
     public function selectParty(string $partyId): void
     {
+        Gate::authorize('createObligation', $this->profile);
+
         $party = $this->profile->parties()
             ->whereKey($partyId)
             ->where('status', PartyStatus::Active->value)
@@ -131,6 +134,8 @@ final class Create extends Component
 
     public function render(PartySearch $partySearch): View
     {
+        Gate::authorize('createObligation', $this->profile);
+
         $partyMatches = $this->partyId === null
             ? $partySearch->forProfile($this->profile, $this->partyName)
             : new Collection;
