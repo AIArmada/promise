@@ -27,3 +27,15 @@ Status: implementation draft, no product code yet. Depends on PR #20 (W00–01);
 
 ## Acceptance and gates
 Demonstrate end-to-end: capture ambiguous screenshot -> review -> create unilateral record -> invite named recipient -> accept version -> report and confirm repayment -> negotiate schedule change -> accept revised version -> resolve -> export statement; no duplicate or unconfirmed balance, no private leak, no unauthorized changes. Run exact-head CI, fresh disposable PG19 migrate/seed, architecture/types/Pint/build and browser tests; record command/results, performance, limitations and remaining tasks. Do not merge based on documentation alone. No AI auto-confirmation or movement of funds. External credentials/model provider review are explicit launch gates. Follow all master invariants.
+
+## Mandatory clean-cut gate (all waves, no exceptions)
+
+- [ ] No backward compatibility: replace the superseded contract in the same change; no aliases, shims, dual reads/writes, old endpoints, old payload readers, version bridges, compatibility adapters or fallback branches for obsolete behavior. Update every caller, consumer, fixture and test to the canonical contract.
+- [ ] No legacy and no leftovers: remove superseded classes, files, routes, views, assets, config/env keys, translations, jobs, commands, schema objects, dependencies, dead branches, stale docs and obsolete tests. One canonical implementation per responsibility; keep only currently supported product behavior, not its previous implementation.
+- [ ] No backfill: existing-table schema changes belong directly in the original creating migration; consolidate historical alter/drop/rename/repair migrations into canonical creation definitions and delete obsolete migration files. Create new migrations only for genuinely new tables. No transitional schema, data conversion scripts, silent data repair or upgrade-only paths.
+- [ ] Verify fresh PostgreSQL 19 migrate/seed and the complete exact-head CI; audit the resulting schema, source tree, callers, tests and documentation for obsolete names/paths and duplicate responsibilities. Record the actual removed paths and commands/results in the PR. A green CI alone is insufficient. Do not merge while any scoped violation remains.
+- [ ] A clean cut does not authorize destruction of actual user records or production resets. Use disposable environments for fresh-schema verification; if deployment/data preservation conflicts with the clean-cut contract, disclose the blocker and keep the PR unmerged rather than adding a compatibility layer or backfill. Legitimate current-format user export/restore, immutable ledger corrections, business audit history, and the iPromise Legacy continuity feature are product functionality, not obsolete compatibility mechanisms.
+
+This is a binding acceptance criterion for every PR in W00–11, not a final-wave cleanup task.
+
+**Wave-specific audit:** Remove superseded share/consent/dispute, import and capture contracts as their canonical replacements land. No parallel guest agreement or ledger engine, obsolete token readers, or old payload fallback.
