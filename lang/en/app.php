@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'profile_country' => 'Profile country or region',
+    'profile_country_description' => 'Used for relevant regional services and information. It does not change your currency, timezone or language.',
+    'country_unspecified' => 'Not specified',
     'net_difference' => 'Net difference',
     'net_difference_intro' => 'Arithmetic only, by currency. This does not settle, transfer or change any promise.',
     'net_balanced' => 'Balanced',

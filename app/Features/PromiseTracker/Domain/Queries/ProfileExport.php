@@ -306,11 +306,12 @@ final class ProfileExport
     private function header(FinancialProfile $profile, User $viewer, array $recordIds): array
     {
         return [
-            'version' => 2,
+            'version' => 3,
             'profile' => [
                 'id' => $profile->getKey(),
                 'name' => $profile->name,
                 'base_currency' => $profile->base_currency,
+                'country_code' => $profile->country_code,
                 'timezone' => $profile->timezone,
                 'interest_free_mode' => $profile->interest_free_mode,
                 'show_hijri' => $profile->show_hijri,

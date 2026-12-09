@@ -26,11 +26,13 @@ test('profile settings update the name, timezone, and interest-free preference',
     app(UpdateFinancialProfile::class)->handle($user, $profile, UpdateFinancialProfileData::fromInput([
         'name' => 'Household',
         'timezone' => 'UTC',
+        'countryCode' => 'SG',
         'interestFreeMode' => false,
     ]));
 
     expect($profile->fresh()->name)->toBe('Household')
         ->and($profile->fresh()->timezone)->toBe('UTC')
+        ->and($profile->fresh()->country_code)->toBe('SG')
         ->and($profile->fresh()->interest_free_mode)->toBeFalse()
         ->and($profile->fresh()->base_currency)->toBe($originalCurrency);
 });
@@ -92,6 +94,7 @@ test('profile settings save through the owner-only livewire component', function
     Livewire::test(ProfileSettings::class, ['profile' => $profile])
         ->set('name', 'Renamed profile')
         ->set('timezone', 'Europe/London')
+        ->set('countryCode', 'GB')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -99,6 +102,7 @@ test('profile settings save through the owner-only livewire component', function
         'id' => $profile->getKey(),
         'name' => 'Renamed profile',
         'timezone' => 'Europe/London',
+        'country_code' => 'GB',
         'base_currency' => 'MYR',
     ]);
 });
@@ -140,4 +144,26 @@ test('tokens cannot be revoked through another profile', function () {
 
     expect(fn () => app(RevokeApiToken::class)->handle($user, $otherProfile, $token))
         ->toThrow(AuthorizationException::class);
+});
+
+test('new profile market defaults are deployment configuration and not inferred from language', function () {
+    config([
+        'ipromise.defaults.country' => 'JP',
+        'ipromise.defaults.currency' => 'JPY',
+        'ipromise.defaults.timezone' => 'Asia/Tokyo',
+    ]);
+
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+
+    expect($profile->country_code)->toBe('JP')
+        ->and($profile->base_currency)->toBe('JPY')
+        ->and($profile->timezone)->toBe('Asia/Tokyo');
+
+    Livewire::actingAs($user)->test(ProfileSettings::class, ['profile' => $profile])
+        ->set('countryCode', 'ZZ')
+        ->call('save')
+        ->assertHasErrors(['countryCode']);
+
+    expect($profile->fresh()->country_code)->toBe('JP');
 });

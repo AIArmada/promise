@@ -15,6 +15,7 @@ use App\Features\PromiseTracker\Domain\Enums\PartyRole;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
+use App\Features\PromiseTracker\Domain\Geography\Country;
 use App\Features\PromiseTracker\Domain\Money\Currency;
 use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
@@ -82,7 +83,7 @@ class ImportProfileExport
     }
 
     /**
-     * @param  array{version: 2, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>}  $payload
+     * @param  array{version: 3, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>}  $payload
      * @param  list<string>  $storedPaths
      */
     private function restore(User $user, array $payload, ZipArchive $archive, array &$storedPaths): FinancialProfile
@@ -90,6 +91,14 @@ class ImportProfileExport
         $profilePayload = $payload['profile'];
         $baseCurrency = strtoupper($this->requiredString($profilePayload, 'base_currency'));
         $timezone = $this->requiredString($profilePayload, 'timezone');
+        if (! array_key_exists('country_code', $profilePayload)) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+        }
+        $country = $this->optionalString($profilePayload, 'country_code');
+        if ($country !== null && ! Country::isSupported($country)) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+        }
+
         if (! Currency::isSupported($baseCurrency) || ! in_array($timezone, timezone_identifiers_list(), true)) {
             throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
         }
@@ -97,6 +106,7 @@ class ImportProfileExport
         $profile = $user->financialProfiles()->create([
             'name' => $this->requiredString($profilePayload, 'name').' '.__('promises.restored_suffix'),
             'base_currency' => $baseCurrency,
+            'country_code' => $country,
             'timezone' => $timezone,
             'is_archived' => false,
             'interest_free_mode' => $this->optionalBool($profilePayload, 'interest_free_mode', true),
@@ -163,13 +173,13 @@ class ImportProfileExport
         return $profile;
     }
 
-    /** @return array{version: 2, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>} */
+    /** @return array{version: 3, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>} */
     private function validatedPayload(mixed $decoded): array
     {
         if (! is_array($decoded)) {
             throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
         }
-        if (($decoded['version'] ?? null) !== 2) {
+        if (($decoded['version'] ?? null) !== 3) {
             throw ValidationException::withMessages(['file' => __('promises.restore_version_unsupported')]);
         }
 
@@ -178,7 +188,7 @@ class ImportProfileExport
         }
 
         return [
-            'version' => 2,
+            'version' => 3,
             'profile' => $decoded['profile'],
             'parties' => $this->listOfArrays($decoded['parties'] ?? null),
             'records' => $this->listOfArrays($decoded['records'] ?? null),

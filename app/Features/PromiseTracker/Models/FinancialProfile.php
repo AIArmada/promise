@@ -36,7 +36,7 @@ class FinancialProfile extends Model
         return app(ProfileAccess::class)->accessibleProfiles($user)->whereKey($value);
     }
 
-    protected $fillable = ['name', 'base_currency', 'timezone', 'is_archived', 'interest_free_mode', 'show_hijri'];
+    protected $fillable = ['name', 'base_currency', 'timezone', 'country_code', 'is_archived', 'interest_free_mode', 'show_hijri'];
 
     protected function casts(): array
     {

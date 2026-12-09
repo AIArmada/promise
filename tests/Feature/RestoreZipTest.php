@@ -44,6 +44,7 @@ class RestoreZipTest extends TestCase
         Storage::fake('private');
         $user = User::factory()->create();
         $profile = $user->financialProfiles()->firstOrFail();
+        $profile->forceFill(['country_code' => 'SG'])->save();
         $firstParty = $profile->parties()->create([
             'kind' => PartyKind::Individual,
             'display_name' => 'First split party',
@@ -137,6 +138,7 @@ class RestoreZipTest extends TestCase
         $restored = app(ImportProfileExport::class)->handle($user, ImportProfileExportData::fromInput([
             'file' => UploadedFile::fake()->createWithContent('promise-profile.zip', $archiveBytes),
         ]));
+        self::assertSame('SG', $restored->country_code);
         $restoredRecord = $restored->records()->where('title', 'Restorable promise')->firstOrFail();
         $restoredObligation = $restoredRecord->obligations()->firstOrFail();
 
@@ -200,7 +202,7 @@ class RestoreZipTest extends TestCase
         $zip = new ZipArchive;
         self::assertSame(true, $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE));
         $zip->addFromString('export.json', json_encode([
-            'version' => 2,
+            'version' => 3,
             'profile' => [],
             'parties' => [],
             'records' => [],

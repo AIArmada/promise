@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'profile_country' => 'Negara atau wilayah profil',
+    'profile_country_description' => 'Digunakan untuk perkhidmatan dan maklumat serantau yang berkaitan. Ia tidak mengubah mata wang, zon waktu atau bahasa anda.',
+    'country_unspecified' => 'Tidak dinyatakan',
     'net_difference' => 'Perbezaan bersih',
     'net_difference_intro' => 'Kiraan sahaja, mengikut mata wang. Ini tidak menyelesaikan, memindahkan atau mengubah sebarang janji.',
     'net_balanced' => 'Seimbang',
