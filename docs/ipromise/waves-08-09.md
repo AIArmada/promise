@@ -1,7 +1,7 @@
 # Waves 08–09 — Continuity, mobile and payment reconciliation
 Status: implementation draft. Depends on W00–07. Master: PR #20 docs/ipromise/master-plan.md. Rebase after predecessors merge.
 
-## W08 — I Promise Legacy / financial continuity
+## W08 — iPromise Legacy / financial continuity
 - [ ] Define incapacity/death/emergency access threat model, jurisdiction boundaries and trusted-person vs legally authorized executor distinction. No automatic release solely because missed check-in, device loss or inactivity. Legal/privacy/security review and verified release process are launch gates.
 - [ ] Nominate, invite, verify, replace and revoke trusted person(s); granular per-record and evidence disclosure, scope/time/use restrictions, explicit preview and user approval, independent reviewer/verification for sensitive release, appeals/dispute and audit trail. Revalidate periodically; never expose private notes/household data without explicit policy.
 - [ ] Emergency request, proof submission, verification, waiting/review/approval/denial/revocation/expiry and controlled access lifecycle; defend against forged evidence, coercion, compromise, premature disclosure, duplicate requests, malicious staff, simultaneous revocation/release. Require documented authorization, not just contact nomination. No claim to grant legal executor status.
