@@ -26,7 +26,7 @@ final class AddPartyRelationship
             throw ValidationException::withMessages(['relationship' => 'A person cannot be linked to themselves.']);
         }
 
-        $toParty = $fromParty->profile->parties()
+        $toParty = $fromParty->profile->parties()->inNamespace($fromParty->private_owner_id)
             ->whereKey($data->toPartyId)
             ->where('status', PartyStatus::Active->value)
             ->first();

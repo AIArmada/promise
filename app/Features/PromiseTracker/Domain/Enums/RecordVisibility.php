@@ -6,4 +6,9 @@ enum RecordVisibility: string
 {
     case Shared = 'shared';
     case Private = 'private';
+
+    public function partyOwnerId(string $creatorId): ?string
+    {
+        return $this === self::Private ? $creatorId : null;
+    }
 }

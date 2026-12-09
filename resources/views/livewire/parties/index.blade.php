@@ -45,7 +45,7 @@
                 @forelse ($parties as $party)
                     <a href="{{ route('people.show', [$profile, $party]) }}" wire:navigate class="block px-5 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/60">
                         <div class="font-medium">{{ $party->displayName() }}</div>
-                        <div class="mt-1 text-sm text-zinc-500">{{ __('app.party_kinds.'.$party->kind->value) }}</div>
+                        <div class="mt-1 text-sm text-zinc-500">{{ __('app.party_kinds.'.$party->kind->value) }} · {{ $party->private_owner_id === null ? __('app.party_shared') : __('app.party_private') }}</div>
                     </a>
                 @empty
                     <div class="px-5 py-10 text-sm text-zinc-500">{{ __('app.people_empty') }}</div>
@@ -67,6 +67,10 @@
                     <flux:select.option value="individual">{{ __('app.party_kinds.individual') }}</flux:select.option>
                     <flux:select.option value="organization">{{ __('app.party_kinds.organization') }}</flux:select.option>
                     <flux:select.option value="group">{{ __('app.party_kinds.group') }}</flux:select.option>
+                </flux:select>
+                <flux:select wire:model="visibility" :label="__('promises.visibility')">
+                    <flux:select.option value="private">{{ __('app.party_private') }}</flux:select.option>
+                    <flux:select.option value="shared">{{ __('app.party_shared') }}</flux:select.option>
                 </flux:select>
                 <flux:button type="submit" variant="primary" wire:loading.attr="disabled" class="w-full">{{ __('app.save_person') }}</flux:button>
             </form>

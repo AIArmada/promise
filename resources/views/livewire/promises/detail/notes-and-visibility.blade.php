@@ -19,7 +19,7 @@
                     <flux:select.option value="{{ $recordVisibility->value }}">{{ __('promises.visibility_labels.'.$recordVisibility->value) }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:button type="submit" variant="ghost" wire:loading.attr="disabled">{{ __('promises.save_visibility') }}</flux:button>
+            <flux:button type="submit" variant="ghost" wire:confirm="{{ __('promises.visibility_confirm') }}" wire:loading.attr="disabled">{{ __('promises.save_visibility') }}</flux:button>
         </form>
     </section>
 @endcan

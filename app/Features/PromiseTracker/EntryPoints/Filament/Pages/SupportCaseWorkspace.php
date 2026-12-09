@@ -120,7 +120,7 @@ class SupportCaseWorkspace extends Page
                 ])->all(),
             ])->all();
 
-            $parties = $profile->parties()->with(['contacts', 'paymentDestinations'])->get()->map(
+            $parties = $profile->parties()->inNamespace(null)->with(['contacts', 'paymentDestinations'])->get()->map(
                 fn (Party $party): array => [
                     'name' => $party->display_name,
                     'contacts' => $party->contacts->map(fn (PartyContact $contact): array => ['label' => $contact->label, 'value' => $contact->value])->all(),

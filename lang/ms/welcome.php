@@ -64,7 +64,7 @@ return [
     'trust_manual' => 'Bukti, bukan sekadar nota',
     'trust_manual_desc' => 'Lampirkan resit dan bukti sokongan untuk menerangkan hutang.',
     'trust_control' => 'Peribadi — sehingga ia penting',
-    'trust_control_desc' => 'Butiran rekod peribadi terhad kepada penciptanya dalam profil. Direktori individu kekal dikongsi; pautan perkongsian boleh mendedahkan butiran janji terpilih.',
+    'trust_control_desc' => 'Butiran rekod dan individu peribadi terhad kepada penciptanya dalam profil. Pautan perkongsian boleh mendedahkan butiran janji terpilih.',
     'why_eyebrow' => 'Tujuannya',
     'why_heading' => 'Hutang paling penting hanya wujud dalam ingatan.',
     'why_description' => 'Pinjaman antara keluarga, bantuan senyap kepada kawan, wang yang dipinjam dan berjanji dipulangkan — tiada resit, tiada kontrak, hanya ingatan. Ingatan pudar, butiran bercampur, dan jika sesuatu terjadi kepada anda, tiada siapa tahu. Tulis, sokong dengan bukti, dan pastikan tepat.',

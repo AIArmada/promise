@@ -16,7 +16,7 @@ class NettingSuggestion
     public function forProfile(FinancialProfile $profile, User $viewer): array
     {
         $netByCurrency = [];
-        $parties = $profile->parties()->orderBy('id')->get();
+        $parties = $profile->parties()->visibleTo($viewer)->orderBy('id')->get();
         $exposures = $this->partyExposure->forParties($parties, $viewer);
         foreach ($parties as $party) {
             $exposure = $exposures[(string) $party->getKey()];

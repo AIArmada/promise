@@ -3,6 +3,8 @@
 namespace App\Features\PromiseTracker\Actions\Records;
 
 use App\Features\PromiseTracker\Actions\Data\RecordGuarantorData;
+use App\Features\PromiseTracker\Actions\Data\ResolveCounterpartyData;
+use App\Features\PromiseTracker\Actions\Parties\ResolveCounterparty;
 use App\Features\PromiseTracker\Domain\Enums\PartyKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
@@ -17,16 +19,18 @@ use Illuminate\Validation\ValidationException;
 
 class AddRecordGuarantor
 {
-    public function __construct(private readonly ActivityLogger $activityLogger) {}
+    public function __construct(private readonly ActivityLogger $activityLogger, private readonly ResolveCounterparty $resolveCounterparty) {}
 
     public function handle(User $user, Record $record, RecordGuarantorData $data): RecordParty
     {
         return DB::transaction(function () use ($user, $record, $data): RecordParty {
+            $record = Record::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
             $record->loadMissing('profile');
             Gate::forUser($user)->authorize('update', $record);
 
+            $privateOwnerId = $record->visibility->partyOwnerId($user->getKey());
             if ($data->partyId !== null) {
-                $party = Party::query()
+                $party = Party::query()->inNamespace($privateOwnerId)
                     ->whereKey($data->partyId)
                     ->where('profile_id', $record->profile_id)
                     ->where('status', PartyStatus::Active->value)
@@ -35,12 +39,10 @@ class AddRecordGuarantor
                     throw ValidationException::withMessages(['partyId' => 'Choose an active party from this profile.']);
                 }
             } else {
-                $party = Party::query()->create([
-                    'profile_id' => $record->profile_id,
-                    'kind' => PartyKind::Individual,
-                    'display_name' => $data->partyName,
-                    'status' => PartyStatus::Active,
-                ]);
+                $party = $this->resolveCounterparty->handle($record->profile, ResolveCounterpartyData::fromInput([
+                    'name' => $data->partyName,
+                    'kind' => PartyKind::Individual->value,
+                ]), $privateOwnerId);
             }
 
             $existing = RecordParty::query()

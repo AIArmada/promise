@@ -25,7 +25,7 @@ test('guest root shows the product front page', function () {
         ->assertSee('Export anytime')
         ->assertSee('Straight answers to common questions.')
         ->assertSee('There is no automatic family or emergency access.')
-        ->assertSee('Private record details are restricted to their creator within the profile.')
+        ->assertSee('Private record details and private counterparties are restricted to their creator within the profile.')
         ->assertDontSee('Only you can see your records.')
         ->assertDontSee('welcome.');
 });

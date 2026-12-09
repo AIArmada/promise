@@ -74,7 +74,7 @@ final class Create extends Component
         $this->currency = Currency::isSupported($requestedCurrency) ? $requestedCurrency : (string) $profile->base_currency;
         $this->dueOn = filled($prefill['dueOn'] ?? null) ? $prefill['dueOn'] : null;
         $this->note = $prefill['note'] ?? '';
-        $visibility = request()->query('visibility');
+        $visibility = $prefill['visibility'] ?? request()->query('visibility');
         $this->visibility = (is_string($visibility) ? RecordVisibility::tryFrom($visibility) : null) ?? $this->visibility;
         $this->quantityName = $prefill['quantityName'] ?? '';
         $this->quantityTotal = $prefill['quantityTotal'] ?? '';
@@ -88,11 +88,18 @@ final class Create extends Component
         $this->partyId = null;
     }
 
+    public function updatedVisibility(): void
+    {
+        $this->partyId = null;
+    }
+
     public function selectParty(string $partyId): void
     {
         Gate::authorize('createObligation', $this->profile);
 
-        $party = $this->profile->parties()
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
+        $party = $this->profile->parties()->inNamespace($this->visibility->partyOwnerId($user->getKey()))
             ->whereKey($partyId)
             ->where('status', PartyStatus::Active->value)
             ->firstOrFail();
@@ -143,8 +150,10 @@ final class Create extends Component
     {
         Gate::authorize('createObligation', $this->profile);
 
+        $user = Auth::user();
+        abort_unless($user instanceof User, 401);
         $partyMatches = $this->partyId === null
-            ? $partySearch->forProfile($this->profile, $this->partyName)
+            ? $partySearch->forProfile($this->profile, $this->partyName, $this->visibility->partyOwnerId($user->getKey()))
             : new Collection;
 
         return view('livewire.promises.create', compact('partyMatches'))

@@ -31,6 +31,8 @@ return [
     'yes' => 'Ya',
     'no' => 'Tidak',
     'none' => 'Tiada',
+    'party_private' => 'Saya sahaja',
+    'party_shared' => 'Direktori ruang kerja',
     'people_title' => 'Individu',
     'people_intro' => 'Simpan semua individu yang berkaitan dengan janji anda di satu tempat.',
     'netting_suggestions' => 'Cadangan tolak selesai',

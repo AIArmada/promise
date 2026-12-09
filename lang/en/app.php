@@ -31,6 +31,8 @@ return [
     'yes' => 'Yes',
     'no' => 'No',
     'none' => 'None',
+    'party_private' => 'Only me',
+    'party_shared' => 'Workspace directory',
     'people_title' => 'People',
     'people_intro' => 'Keep the people connected to your promises in one place.',
     'netting_suggestions' => 'Netting suggestions',

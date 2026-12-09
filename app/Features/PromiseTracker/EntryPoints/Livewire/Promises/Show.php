@@ -921,7 +921,7 @@ final class Show extends Component
             'instalmentPaid' => $instalmentPaid,
             'canRegenerateInstalments' => $canRegenerateInstalments,
             'shareAmounts' => $shareAmounts,
-            'shareParties' => $this->profile->parties()->where('status', 'active')->orderBy('display_name')->get(),
+            'shareParties' => $this->profile->parties()->inNamespace($this->record->visibility->partyOwnerId($this->user()->getKey()))->where('status', 'active')->orderBy('display_name')->get(),
             'guarantors' => $this->record->partyLinks->where('role', PartyRole::Guarantor),
             'hijriDueDates' => $hijriDueDates,
         ])->layout('layouts.app', ['title' => $this->record->title]);

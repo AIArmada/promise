@@ -14,6 +14,9 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\ObligationShare;
 use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\PartyContact;
+use App\Features\PromiseTracker\Models\PartyRelationship;
+use App\Features\PromiseTracker\Models\PaymentDestination;
 use App\Features\PromiseTracker\Models\QuantityReturn;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordParty;
@@ -349,7 +352,7 @@ final class ProfileExport
 
     /**
      * @param  Collection<int, Record>  $records
-     * @param  array<string, array{id: string, name: string, kind: string, status: string}>  $parties
+     * @param  array<string, array{id: string, name: string, kind: string, status: string, visibility: string}>  $parties
      */
     private function collectParties(Collection $records, array &$parties): void
     {
@@ -361,6 +364,7 @@ final class ProfileExport
                         'name' => $link->party->display_name,
                         'kind' => $link->party->kind->value,
                         'status' => $link->party->status->value,
+                        'visibility' => $link->party->private_owner_id === null ? 'shared' : 'private',
                     ];
                 }
             }
@@ -372,6 +376,7 @@ final class ProfileExport
                             'name' => $share->party->display_name,
                             'kind' => $share->party->kind->value,
                             'status' => $share->party->status->value,
+                            'visibility' => $share->party->private_owner_id === null ? 'shared' : 'private',
                         ];
                     }
                 }
@@ -619,7 +624,15 @@ final class ProfileExport
         $reminderIds = Reminder::query()->whereIn('obligation_id', clone $obligationIds)->select('reminders.id');
         $shareIds = RecordShare::query()->whereIn('record_id', clone $recordIds)->select('record_shares.id');
         $attachmentIds = $this->attachmentQuery($profile, $viewer, $snapshotIds)->select('attachments.id');
+        $partyIds = $profile->parties()->visibleTo($viewer)->select('parties.id');
+        $partyContactIds = PartyContact::query()->whereIn('party_id', clone $partyIds)->select('id');
+        $destinationIds = PaymentDestination::query()->whereIn('party_id', clone $partyIds)->select('id');
+        $relationshipIds = PartyRelationship::query()->whereIn('from_party_id', clone $partyIds)->whereIn('to_party_id', clone $partyIds)->select('id');
         $privateSubjectTypes = [
+            (new Party)->getMorphClass(),
+            (new PartyContact)->getMorphClass(),
+            (new PaymentDestination)->getMorphClass(),
+            (new PartyRelationship)->getMorphClass(),
             (new Record)->getMorphClass(),
             (new Obligation)->getMorphClass(),
             (new ObligationChargeTerm)->getMorphClass(),
@@ -633,10 +646,10 @@ final class ProfileExport
         ];
 
         return $profile->activityEntries()->getQuery()
-            ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
+            ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
                 $query->whereNotIn('subject_type', $privateSubjectTypes)
-                    ->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
-                        $visible->where(function (Builder $subjects) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
+                    ->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
+                        $visible->where(function (Builder $subjects) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
                             $subjects->where(function (Builder $subject) use ($recordIds): void {
                                 $subject->where('subject_type', (new Record)->getMorphClass())
                                     ->whereIn('subject_id', clone $recordIds);
@@ -666,6 +679,14 @@ final class ProfileExport
                             })->orWhere(function (Builder $subject) use ($attachmentIds): void {
                                 $subject->where('subject_type', (new Attachment)->getMorphClass())
                                     ->whereIn('subject_id', clone $attachmentIds);
+                            })->orWhere(function (Builder $subject) use ($partyIds): void {
+                                $subject->where('subject_type', (new Party)->getMorphClass())->whereIn('subject_id', clone $partyIds);
+                            })->orWhere(function (Builder $subject) use ($partyContactIds): void {
+                                $subject->where('subject_type', (new PartyContact)->getMorphClass())->whereIn('subject_id', clone $partyContactIds);
+                            })->orWhere(function (Builder $subject) use ($destinationIds): void {
+                                $subject->where('subject_type', (new PaymentDestination)->getMorphClass())->whereIn('subject_id', clone $destinationIds);
+                            })->orWhere(function (Builder $subject) use ($relationshipIds): void {
+                                $subject->where('subject_type', (new PartyRelationship)->getMorphClass())->whereIn('subject_id', clone $relationshipIds);
                             });
                         });
                     });

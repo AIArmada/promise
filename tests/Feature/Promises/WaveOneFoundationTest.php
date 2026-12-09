@@ -92,7 +92,7 @@ test('currency expansion and party contains search are applied', function () {
         'status' => PartyStatus::Active,
     ]);
 
-    expect(app(PartySearch::class)->forProfile($profile, 'market')->modelKeys())->toBe([$party->getKey()]);
+    expect(app(PartySearch::class)->forProfile($profile, 'market', null)->modelKeys())->toBe([$party->getKey()]);
 });
 
 test('pause and dispute affect due dates, reminder delivery, and status transitions', function () {
@@ -465,6 +465,9 @@ test('private promises are created with visibility and are scoped in screens, ex
     $this->get($privateAttachmentUrl)->assertNotFound();
 
     $privateParty = $private->partyLinks()->with('party')->firstOrFail()->party;
+    expect($privateParty->private_owner_id)->toBe($editor->getKey());
+    $this->actingAs($owner)->get(route('people.index', $profile))->assertOk()->assertDontSee('Editor private promise');
+    $this->get(route('people.show', [$profile, $privateParty]))->assertForbidden();
     expect(app(PartyExposure::class)->forParty($privateParty, $viewer))
         ->toMatchArray(['to_pay' => [], 'open_count' => 0, 'paused_count' => 0, 'disputed_count' => 0, 'settled_count' => 0]);
 });

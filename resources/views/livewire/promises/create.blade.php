@@ -75,7 +75,7 @@
             </div>
         </details>
 
-        <flux:select wire:model="visibility" :label="__('promises.visibility_question')" required>
+        <flux:select wire:model.live="visibility" :label="__('promises.visibility_question')" required>
             <option value="{{ \App\Features\PromiseTracker\Domain\Enums\RecordVisibility::Shared->value }}">{{ __('promises.shared_visibility') }}</option>
             <option value="{{ \App\Features\PromiseTracker\Domain\Enums\RecordVisibility::Private->value }}">{{ __('promises.private_visibility') }}</option>
         </flux:select>

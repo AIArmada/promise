@@ -108,7 +108,7 @@ final class Show extends Component
     public function selectRelationshipParty(string $partyId): void
     {
         Gate::authorize('manageRelationships', $this->party);
-        $party = $this->profile->parties()
+        $party = $this->profile->parties()->inNamespace($this->party->private_owner_id)
             ->whereKey($partyId)
             ->where('status', PartyStatus::Active->value)
             ->where('id', '<>', $this->party->getKey())
@@ -309,7 +309,7 @@ final class Show extends Component
             'assists' => $assists,
             'assistedBy' => $assistedBy,
             'relationshipMatches' => $this->relationshipPartyId === null
-                ? $partySearch->forProfile($this->profile, $this->relationshipSearch, $this->party->getKey())
+                ? $partySearch->forProfile($this->profile, $this->relationshipSearch, $this->party->private_owner_id, $this->party->getKey())
                 : new Collection,
             'destinationKinds' => PaymentDestinationKind::cases(),
             'relationshipKinds' => PartyRelationshipKind::cases(),

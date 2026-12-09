@@ -3,6 +3,7 @@
 namespace App\Features\PromiseTracker\Actions\Records;
 
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordParty;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
@@ -17,7 +18,8 @@ class RemoveRecordGuarantor
     public function handle(User $user, RecordParty $link): void
     {
         DB::transaction(function () use ($user, $link): void {
-            $lockedLink = RecordParty::query()->whereKey($link->getKey())->lockForUpdate()->firstOrFail();
+            $record = Record::query()->whereKey($link->record_id)->lockForUpdate()->firstOrFail();
+            $lockedLink = RecordParty::query()->where('record_id', $record->getKey())->whereKey($link->getKey())->lockForUpdate()->firstOrFail();
             $lockedLink->load('record.profile', 'party');
             Gate::forUser($user)->authorize('update', $lockedLink->record);
 

@@ -33,7 +33,7 @@ final class CreatePromise
                 'name' => $data->partyName,
                 'partyId' => $data->partyId,
                 'kind' => PartyKind::Individual->value,
-            ]));
+            ]), $data->visibility->partyOwnerId($user->getKey()));
             $title = $data->purpose ?? $party->display_name;
             $record = $profile->records()->create([
                 'title' => $title,

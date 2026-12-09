@@ -108,7 +108,7 @@ class ImportProfileExport
             'accepted_at' => now(),
         ]);
 
-        $partyIds = $this->restoreParties($profile, $payload['parties']);
+        $partyIds = $this->restoreParties($profile, $user, $payload['parties']);
         $maps = [
             'records' => [],
             'obligations' => [],
@@ -217,17 +217,19 @@ class ImportProfileExport
     /** @param list<array<string, mixed>> $parties
      * @return array<string, Party>
      */
-    private function restoreParties(FinancialProfile $profile, array $parties): array
+    private function restoreParties(FinancialProfile $profile, User $user, array $parties): array
     {
         $partyIds = [];
         foreach ($parties as $partyData) {
             $oldId = $this->requiredUuid($partyData, 'id');
             $kind = PartyKind::tryFrom($this->requiredString($partyData, 'kind'));
             $status = PartyStatus::tryFrom($this->requiredString($partyData, 'status'));
-            if ($kind === null || $status === null || isset($partyIds[$oldId])) {
+            $visibility = RecordVisibility::tryFrom($this->requiredString($partyData, 'visibility'));
+            if ($kind === null || $status === null || $visibility === null || isset($partyIds[$oldId])) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
             $partyIds[$oldId] = $profile->parties()->create([
+                'private_owner_id' => $visibility->partyOwnerId($user->getKey()),
                 'kind' => $kind,
                 'display_name' => $this->requiredString($partyData, 'name'),
                 'status' => $status,
@@ -242,20 +244,23 @@ class ImportProfileExport
      */
     private function restoreRecord(FinancialProfile $profile, User $user, array $recordData, array $partyIds): Record
     {
+        $visibility = RecordVisibility::tryFrom($this->requiredString($recordData, 'visibility'));
+        if ($visibility === null) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+        }
+
         $record = $profile->records()->create([
             'created_by' => $user->getKey(),
             'title' => $this->requiredString($recordData, 'title'),
             'note' => $this->optionalString($recordData, 'note'),
             'is_archived' => $this->optionalBool($recordData, 'is_archived', false),
-            'visibility' => ($recordData['visibility'] ?? null) === RecordVisibility::Private->value
-                ? RecordVisibility::Private
-                : RecordVisibility::Shared,
+            'visibility' => $visibility,
         ]);
 
         foreach ($this->listOfArrays($recordData['parties'] ?? null) as $linkData) {
             $partyId = $partyIds[$this->requiredUuid($linkData, 'id')] ?? null;
             $role = PartyRole::tryFrom($this->requiredString($linkData, 'role'));
-            if (! $partyId instanceof Party || $role === null) {
+            if (! $partyId instanceof Party || $role === null || $partyId->private_owner_id !== $visibility->partyOwnerId($user->getKey())) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
             $record->partyLinks()->create([
@@ -330,7 +335,7 @@ class ImportProfileExport
         foreach ($shares as $shareData) {
             $party = $partyIds[$this->requiredUuid($shareData, 'party_id')] ?? null;
             $shareBps = $this->requiredInt($shareData, 'share_bps');
-            if (! $party instanceof Party || $shareBps < 1 || $shareBps > 10000 || in_array($party->getKey(), $sharePartyIds, true)) {
+            if (! $party instanceof Party || $party->private_owner_id !== $obligation->record->visibility->partyOwnerId((string) $obligation->record->created_by) || $shareBps < 1 || $shareBps > 10000 || in_array($party->getKey(), $sharePartyIds, true)) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
             $sharePartyIds[] = $party->getKey();

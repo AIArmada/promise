@@ -5,6 +5,7 @@ namespace App\Features\PromiseTracker\Actions\Obligations;
 use App\Features\PromiseTracker\Actions\Data\SetObligationSharesData;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,9 @@ class SetObligationShares
     public function handle(User $user, Obligation $obligation, SetObligationSharesData $data): void
     {
         DB::transaction(function () use ($user, $obligation, $data): void {
+            $record = Record::query()->whereKey($obligation->record_id)->lockForUpdate()->firstOrFail();
             $lockedObligation = Obligation::query()
+                ->where('record_id', $record->getKey())
                 ->whereKey($obligation->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -30,7 +33,7 @@ class SetObligationShares
             }
 
             $partyIds = array_column($data->shares, 'partyId');
-            $profilePartyIds = Party::query()
+            $profilePartyIds = Party::query()->inNamespace($record->visibility->partyOwnerId($user->getKey()))
                 ->where('profile_id', $lockedObligation->record->profile_id)
                 ->whereIn('id', $partyIds)
                 ->pluck('id')

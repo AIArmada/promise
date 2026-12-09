@@ -36,6 +36,7 @@ final class PromiseShowData
             ->first()?->party;
         $prefill = [
             'partyName' => $primaryParty->display_name ?? '',
+            'visibility' => $record->visibility->value,
             'purpose' => $record->title,
             'direction' => $obligation->direction->value,
             'subjectType' => $obligation->subject_type->value,

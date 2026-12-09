@@ -64,7 +64,7 @@ return [
     'trust_manual' => 'Proof, not just notes',
     'trust_manual_desc' => 'Attach receipts and supporting evidence to help explain each debt.',
     'trust_control' => 'Private — until it matters',
-    'trust_control_desc' => 'Private record details are restricted to their creator within the profile. The people directory remains shared; explicit share links can disclose selected promise details.',
+    'trust_control_desc' => 'Private record details and private counterparties are restricted to their creator within the profile. Explicit share links can disclose selected promise details.',
     'why_eyebrow' => 'Why this exists',
     'why_heading' => 'The most important debts exist only in memory.',
     'why_description' => 'Loans between family, quiet help to a friend, money you borrowed and swore you would return — no receipts, no contracts, just memory. Memory fades, details get mixed up, and if something happens to you, no one even knows. Write it down, back it with evidence, and hold it exact.',
