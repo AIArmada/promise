@@ -38,3 +38,14 @@ Malaysia launch validates target personas, accessibility, legal/privacy and bran
 
 ## Work tracking
 Each implementation PR carries its full task checklist, baseline, dependencies, scope exclusions, acceptance criteria and exact-head evidence. This master is cross-wave source of truth. PRs may be drafted independently against main to avoid conflicted speculative schema changes; implementation proceeds in dependency order; update links/status as work is verified. Do not rely on historical chat or uncommitted handoff.
+
+## Created implementation PRs (canonical execution order)
+| PR | Scope | Dependency |
+| --- | --- | --- |
+| [#20](https://github.com/AIArmada/promise/pull/20) | W00–01 brand, trust, UX; master plan | main |
+| [#21](https://github.com/AIArmada/promise/pull/21) | W02–04 capture, evidence, agreements, negotiation | #20 |
+| [#22](https://github.com/AIArmada/promise/pull/22) | W05–07 cash flow, decisions, hardship, household | #21 |
+| [#23](https://github.com/AIArmada/promise/pull/23) | W08–09 continuity, mobile, payments | #22 |
+| [#24](https://github.com/AIArmada/promise/pull/24) | W10–11 international, commercial and production quality | #23 |
+
+All are initially drafts. #20 contains an initial branding implementation; #21–24 contain scoped task documents only until code implementation begins. After each predecessor merges, synchronize successor with main before implementing. No downstream PR is merge-ready until its own acceptance criteria pass.
