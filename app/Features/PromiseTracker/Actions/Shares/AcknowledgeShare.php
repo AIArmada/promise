@@ -9,7 +9,7 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordShare;
-use App\Features\PromiseTracker\Notifications\ShareAccepted as ShareAcceptedNotification;
+use App\Features\PromiseTracker\Notifications\ShareAcknowledged as ShareAcknowledgedNotification;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use App\Features\PromiseTracker\Services\RecordShareNotificationRecipients;
 use Illuminate\Support\Facades\DB;
@@ -74,9 +74,9 @@ final class AcknowledgeShare
                 ],
             );
 
-            $recipients = $this->recipients->forRecord($record, NotificationType::ShareAccepted);
+            $recipients = $this->recipients->forRecord($record, NotificationType::ShareAcknowledged);
             if ($recipients->isNotEmpty()) {
-                Notification::send($recipients, new ShareAcceptedNotification([
+                Notification::send($recipients, new ShareAcknowledgedNotification([
                     'profile_id' => $record->profile->getKey(),
                     'record_id' => $record->getKey(),
                     'title' => $record->title,

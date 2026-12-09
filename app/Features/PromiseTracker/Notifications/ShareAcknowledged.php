@@ -5,7 +5,7 @@ namespace App\Features\PromiseTracker\Notifications;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use Illuminate\Notifications\Notification;
 
-final class ShareAccepted extends Notification
+final class ShareAcknowledged extends Notification
 {
     /** @param array<string, mixed> $payload */
     public function __construct(public readonly array $payload) {}
@@ -18,7 +18,7 @@ final class ShareAccepted extends Notification
 
     public function databaseType(object $notifiable): string
     {
-        return NotificationType::ShareAccepted->value;
+        return NotificationType::ShareAcknowledged->value;
     }
 
     /** @return array<string, mixed> */

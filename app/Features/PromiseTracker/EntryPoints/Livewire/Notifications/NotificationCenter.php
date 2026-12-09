@@ -124,8 +124,8 @@ final class NotificationCenter extends Component
             $direction = Direction::tryFrom((string) ($data['direction_snapshot'] ?? ''));
             $title = match ($type) {
                 NotificationType::ReminderDue => (string) ($data['title'] ?? $record->title),
-                NotificationType::ShareAccepted => (string) ($data['actor_name'] ?? 'Someone').' accepted a promise',
-                NotificationType::ShareDisputed => (string) ($data['actor_name'] ?? 'Someone').' disputed a promise',
+                NotificationType::ShareAcknowledged => __('app.share_acknowledged_notice', ['name' => (string) ($data['actor_name'] ?? __('app.unknown_sender'))]),
+                NotificationType::ShareDisputed => __('app.share_disputed_notice', ['name' => (string) ($data['actor_name'] ?? __('app.unknown_sender'))]),
             };
 
             return [

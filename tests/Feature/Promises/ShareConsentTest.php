@@ -24,7 +24,7 @@ use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Models\User;
-use App\Features\PromiseTracker\Notifications\ShareAccepted;
+use App\Features\PromiseTracker\Notifications\ShareAcknowledged;
 use App\Features\PromiseTracker\Notifications\ShareDisputed;
 use App\Features\PromiseTracker\Persistence\GenerateCharges;
 use Carbon\CarbonImmutable;
@@ -286,8 +286,8 @@ test('plain acknowledgement works without charge terms and records share notific
         ->assertRedirect(route('shares.show', ['token' => $shareResult['token']]));
 
     expect($shareResult['share']->fresh()->acknowledged_name)->toBe('Sam')
-        ->and($owner->notifications()->where('type', NotificationType::ShareAccepted->value)->exists())->toBeTrue();
-    $this->actingAs($owner)->get(route('notifications.index'))->assertOk()->assertSee('Sam accepted a promise');
+        ->and($owner->notifications()->where('type', NotificationType::ShareAcknowledged->value)->exists())->toBeTrue();
+    $this->actingAs($owner)->get(route('notifications.index'))->assertOk()->assertSee('Sam acknowledged a promise');
     Livewire::actingAs($owner)->test(NotificationCenter::class)->assertSee('Plain acknowledgement');
 });
 
@@ -429,7 +429,7 @@ test('inbox supports all notification types and blocks private record notificati
         'direction' => Direction::Payable->value,
         'amount' => '6.00',
     ], 'MYR'));
-    $viewer->notify(new ShareAccepted([
+    $viewer->notify(new ShareAcknowledged([
         'profile_id' => $profile->getKey(),
         'record_id' => $private->getKey(),
         'title' => $private->title,
@@ -447,7 +447,7 @@ test('inbox supports all notification types and blocks private record notificati
     $this->actingAs($viewer)->get(route('notifications.index'))
         ->assertOk()
         ->assertDontSee('Hidden notification target')
-        ->assertDontSee('Counterparty accepted a promise')
+        ->assertDontSee('Counterparty acknowledged a promise')
         ->assertSee('Counterparty disputed a promise')
         ->assertSee('Visible notification target');
 });

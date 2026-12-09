@@ -21,7 +21,7 @@ new #[Title('Profile settings')] class extends Component {
     public string $email = '';
     public string $locale = 'en';
     public bool $reminderNotificationsEnabled = true;
-    public bool $shareAcceptedNotificationsEnabled = true;
+    public bool $shareAcknowledgedNotificationsEnabled = true;
     public bool $shareDisputedNotificationsEnabled = true;
 
     /**
@@ -36,7 +36,7 @@ new #[Title('Profile settings')] class extends Component {
         abort_unless($user instanceof User, 401);
         $preferences = app(SetNotificationPreference::class);
         $this->reminderNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ReminderDue);
-        $this->shareAcceptedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareAccepted);
+        $this->shareAcknowledgedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareAcknowledged);
         $this->shareDisputedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareDisputed);
     }
 
@@ -79,9 +79,9 @@ new #[Title('Profile settings')] class extends Component {
         Flux::toast(variant: 'success', text: $enabled ? __('Reminder notifications enabled.') : __('Reminder notifications disabled.'));
     }
 
-    public function updatedShareAcceptedNotificationsEnabled(bool $enabled): void
+    public function updatedShareAcknowledgedNotificationsEnabled(bool $enabled): void
     {
-        $this->updateNotificationPreference(NotificationType::ShareAccepted, $enabled, 'Share acceptance notifications');
+        $this->updateNotificationPreference(NotificationType::ShareAcknowledged, $enabled, 'Share acknowledgement notifications');
     }
 
     public function updatedShareDisputedNotificationsEnabled(bool $enabled): void
@@ -188,8 +188,8 @@ new #[Title('Profile settings')] class extends Component {
                 <span><span class="font-medium">Due reminders</span><span class="block text-zinc-500">Notify me when a reminder reaches its due date.</span></span>
             </label>
             <label class="mt-4 flex items-start gap-3 text-sm">
-                <input wire:model.live="shareAcceptedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
-                <span><span class="font-medium">Share accepted</span><span class="block text-zinc-500">Notify me when someone accepts shared terms.</span></span>
+                <input wire:model.live="shareAcknowledgedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
+                <span><span class="font-medium">{{ __('app.share_acknowledged_label') }}</span><span class="block text-zinc-500">{{ __('app.share_acknowledged_help') }}</span></span>
             </label>
             <label class="mt-4 flex items-start gap-3 text-sm">
                 <input wire:model.live="shareDisputedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
