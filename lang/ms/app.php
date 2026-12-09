@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'reminder_email_subject' => 'Peringatan iPromise',
+    'reminder_email_body' => 'Anda mempunyai peringatan. Log masuk untuk menyemaknya dengan selamat.',
+    'reminder_email_action' => 'Buka iPromise',
     'platform' => 'Platform',
     'home' => 'Utama',
     'people' => 'Individu',

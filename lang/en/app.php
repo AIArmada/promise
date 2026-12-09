@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'reminder_email_subject' => 'iPromise reminder',
+    'reminder_email_body' => 'You have a reminder. Sign in to review it securely.',
+    'reminder_email_action' => 'Open iPromise',
     'platform' => 'Platform',
     'home' => 'Home',
     'people' => 'People',
