@@ -13,6 +13,7 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\BudgetPeriod;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\RepaymentPlan;
 use App\Features\PromiseTracker\Models\User;
@@ -39,8 +40,9 @@ final readonly class GeneratePlan
         }
 
         return DB::transaction(function () use ($user, $period, $strategy): RepaymentPlan {
-            $period = BudgetPeriod::query()->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
-            $period->load('profile');
+            $profile = FinancialProfile::query()->whereKey($period->profile_id)->lockForUpdate()->firstOrFail();
+            $period = BudgetPeriod::query()->where('profile_id', $profile->getKey())->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
+            $period->setRelation('profile', $profile);
             if (! $this->profileAccess->can($user, $period->profile, [MemberRole::Owner, MemberRole::Editor])) {
                 throw new AuthorizationException;
             }

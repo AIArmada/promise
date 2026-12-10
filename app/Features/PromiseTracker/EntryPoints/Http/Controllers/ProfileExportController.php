@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\PromiseTracker\EntryPoints\Http\Controllers;
 
+use App\Features\PromiseTracker\Actions\Profiles\RecoverPrivateWorkspace;
 use App\Features\PromiseTracker\Domain\Queries\DepartedWorkspaceQuery;
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Jobs\GenerateProfileExport;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -84,6 +86,17 @@ class ProfileExportController extends Controller
         $member = $departed->forUser($user)->whereKey($membership)->firstOrFail();
 
         return $this->archive($member->profile, $user, $export->forDepartedCreator());
+    }
+
+    public function transfer(string $membership, RecoverPrivateWorkspace $recover): RedirectResponse
+    {
+        $user = request()->user();
+        abort_unless($user instanceof User, 401);
+        abort_unless(Str::isUuid($membership), 404);
+        request()->validate(['confirm' => ['accepted']]);
+        $profile = $recover->handle($user, $membership);
+
+        return redirect()->route('today.index', $profile);
     }
 
     private function archive(FinancialProfile $profile, User $user, ProfileExport $export): BinaryFileResponse

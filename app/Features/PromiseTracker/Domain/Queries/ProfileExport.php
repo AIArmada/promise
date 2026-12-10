@@ -54,6 +54,15 @@ final readonly class ProfileExport
         return new self($this->profileTotals, $this->recordVisibilityQuery, $this->attachmentVisibilityQuery, true);
     }
 
+    /**
+     * @param  list<string>  $recordIds
+     * @return list<string>
+     */
+    public function activityIds(FinancialProfile $profile, User $viewer, array $recordIds): array
+    {
+        return $this->activityQuery($profile, $viewer, $recordIds)->pluck('activity_entries.id')->all();
+    }
+
     public function rowCount(FinancialProfile $profile, User $viewer): int
     {
         $recordIds = $this->visibleRecordIds($profile, $viewer);
@@ -723,7 +732,7 @@ final readonly class ProfileExport
         $returnIds = QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('quantity_returns.id');
         $reminderIds = Reminder::query()->whereIn('obligation_id', clone $obligationIds)->select('reminders.id');
         $shareIds = RecordShare::query()->whereIn('record_id', clone $recordIds)->select('record_shares.id');
-        $attachmentIds = $this->attachmentQuery($profile, $viewer, $snapshotIds)->select('attachments.id');
+        $attachmentIds = $this->attachmentQuery($profile, $viewer, $snapshotIds)->withTrashed()->select('attachments.id');
         $partyIds = $this->departedCreator
             ? $this->privateParties($profile, $viewer)->select('parties.id')
             : $profile->parties()->visibleTo($viewer)->select('parties.id');
