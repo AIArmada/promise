@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Parties;
 
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class ArchiveParty
+final readonly class ArchiveParty
 {
     public function __construct(
         private readonly ActivityLogger $activityLogger,
@@ -28,7 +30,8 @@ final class ArchiveParty
         return DB::transaction(function () use ($user, $party): Party {
             $locked = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
             $locked->loadMissing('profile');
-            $hasOpenObligation = $this->recordVisibilityQuery->forUser($locked->records()->getQuery(), $user)
+            $hasOpenObligation = $this->recordVisibilityQuery->forProfile($locked->profile, $user)
+                ->whereHas('partyLinks', fn (Builder $query): Builder => $query->where('party_id', $locked->getKey()))
                 ->whereHas('obligations', fn (Builder $query): Builder => $query->where('status', '!=', ObligationStatus::Settled->value))
                 ->exists();
 

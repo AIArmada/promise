@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Shares;
 
 use App\Features\PromiseTracker\Actions\Data\AcknowledgeShareData;
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
-final class AcknowledgeShare
+final readonly class AcknowledgeShare
 {
     public function __construct(
         private readonly AgreementSnapshot $agreementSnapshot,

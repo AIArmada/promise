@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Records;
 
 use App\Features\PromiseTracker\Actions\Data\RecordGuarantorData;
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class AddRecordGuarantor
+final readonly class AddRecordGuarantor
 {
     public function __construct(private readonly ActivityLogger $activityLogger, private readonly ResolveCounterparty $resolveCounterparty) {}
 

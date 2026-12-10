@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Imports;
 
 use App\Features\PromiseTracker\Actions\Data\ImportCsvData;
@@ -18,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-final class ImportCsv
+final readonly class ImportCsv
 {
     public function __construct(private readonly ProfileAccess $profileAccess, private readonly ImportMatcher $importMatcher) {}
 
@@ -91,7 +93,7 @@ final class ImportCsv
                     } else {
                         try {
                             $money = Money::parseMajor(trim((string) ($row[$positions['amount']] ?? '')), $currency);
-                        } catch (\InvalidArgumentException $exception) {
+                        } catch (\InvalidArgumentException) {
                             throw ValidationException::withMessages(['file' => __('promises.csv_row_amount_invalid', ['row' => $rowNumber])]);
                         }
                         $amount = $money->amountMinor;

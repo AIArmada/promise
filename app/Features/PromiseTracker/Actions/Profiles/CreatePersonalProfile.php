@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
@@ -10,7 +12,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
-final class CreatePersonalProfile
+final readonly class CreatePersonalProfile
 {
     public function handle(User $user): void
     {

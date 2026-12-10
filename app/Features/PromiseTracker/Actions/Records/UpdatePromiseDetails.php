@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Records;
 
 use App\Features\PromiseTracker\Actions\Data\UpdatePromiseDetailsData;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class UpdatePromiseDetails
+final readonly class UpdatePromiseDetails
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 
@@ -54,7 +56,7 @@ final class UpdatePromiseDetails
                 before: $before,
                 after: [
                     'title' => $lockedRecord->title,
-                    'due_on' => $obligation->fresh()->due_on?->toDateString(),
+                    'due_on' => $obligation->refresh()->due_on?->toDateString(),
                 ],
             );
 

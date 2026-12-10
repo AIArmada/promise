@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Models\ApiToken;
@@ -10,7 +12,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class RevokeApiToken
+final readonly class RevokeApiToken
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

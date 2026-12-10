@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Models;
 
 use Database\Factories\BudgetPeriodFactory;
@@ -13,14 +15,17 @@ use Illuminate\Support\Carbon;
 /**
  * @property Carbon $starts_on
  * @property Carbon $ends_on
+ * @property-read FinancialProfile $profile
  */
-class BudgetPeriod extends Model
+final class BudgetPeriod extends Model
 {
+    #[\Override]
     protected $table = 'budget_periods';
 
     /** @use HasFactory<BudgetPeriodFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['profile_id', 'starts_on', 'ends_on', 'income_minor', 'essential_minor', 'reserve_minor', 'currency'];
 
     protected function casts(): array

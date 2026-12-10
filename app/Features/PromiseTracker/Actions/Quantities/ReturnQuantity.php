@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Quantities;
 
 use App\Features\PromiseTracker\Actions\Data\RecordQuantityReturnData;
@@ -18,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class ReturnQuantity
+final readonly class ReturnQuantity
 {
     public function __construct(
         private readonly OutstandingQuantity $outstandingQuantity,

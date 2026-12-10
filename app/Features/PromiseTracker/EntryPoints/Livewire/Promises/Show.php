@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Livewire\Promises;
 
 use App\Features\PromiseTracker\Actions\Data\AddObligationData;
@@ -25,6 +27,7 @@ use App\Features\PromiseTracker\Actions\Evidence\AttachEvidence;
 use App\Features\PromiseTracker\Actions\Evidence\DetachEvidence;
 use App\Features\PromiseTracker\Actions\Money\ConfirmProposedMovement;
 use App\Features\PromiseTracker\Actions\Money\DismissProposedMovement;
+use App\Features\PromiseTracker\Actions\Money\GenerateCharges;
 use App\Features\PromiseTracker\Actions\Money\GenerateInstalmentSchedule;
 use App\Features\PromiseTracker\Actions\Money\RecordMoneyMovement;
 use App\Features\PromiseTracker\Actions\Money\RegenerateInstalments;
@@ -81,7 +84,6 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
-use App\Features\PromiseTracker\Persistence\GenerateCharges;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -229,7 +231,7 @@ final class Show extends Component
         $this->recordNote = (string) ($record->note ?? '');
         $this->visibility = $record->visibility;
         $this->promiseTitle = $record->title;
-        $this->promiseDueOn = $record->obligations()->oldest('created_at')->oldest('id')->value('due_on');
+        $this->promiseDueOn = $record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
         $this->paymentOccurredOn = today($profile->timezone)->toDateString();
         $this->quantityReturnedOn = today()->toDateString();
         $this->reminderDate = today()->addDay()->toDateString();
@@ -368,7 +370,7 @@ final class Show extends Component
         $forgiveObligation->handle($this->user(), $obligation, ReduceObligationData::fromInput([
             'amount' => $this->forgiveAmount,
             'note' => $this->movementNote,
-        ], (string) $obligation->moneySubject->currency));
+        ], (string) $obligation->requireMoneySubject()->currency));
         $this->forgiveAmount = '';
         $this->movementNote = '';
         $this->record->refresh();
@@ -380,7 +382,7 @@ final class Show extends Component
         $writeOffObligation->handle($this->user(), $obligation, ReduceObligationData::fromInput([
             'amount' => $this->writeOffAmount,
             'note' => $this->movementNote,
-        ], (string) $obligation->moneySubject->currency));
+        ], (string) $obligation->requireMoneySubject()->currency));
         $this->writeOffAmount = '';
         $this->movementNote = '';
         $this->record->refresh();
@@ -399,7 +401,7 @@ final class Show extends Component
     {
         Gate::authorize('update', $this->record);
         $this->promiseTitle = $this->record->title;
-        $this->promiseDueOn = $this->record->obligations()->oldest('created_at')->oldest('id')->value('due_on');
+        $this->promiseDueOn = $this->record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
         $this->editingDetails = true;
     }
 
@@ -518,7 +520,7 @@ final class Show extends Component
     public function recordPartial(RecordMoneyMovement $recordMovement, OutstandingBalance $outstandingBalance): void
     {
         $obligation = $this->moneyObligation();
-        $currency = (string) $obligation->moneySubject->currency;
+        $currency = (string) $obligation->requireMoneySubject()->currency;
 
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
@@ -546,7 +548,7 @@ final class Show extends Component
 
         $obligation = $this->moneyObligation();
         try {
-            $money = Money::parseMajor($this->manualChargeAmount, (string) $obligation->moneySubject->currency);
+            $money = Money::parseMajor($this->manualChargeAmount, (string) $obligation->requireMoneySubject()->currency);
         } catch (\InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['manualChargeAmount' => $exception->getMessage()]);
         }
@@ -970,7 +972,7 @@ final class Show extends Component
             return;
         }
 
-        $this->chargeCurrency = (string) $obligation->moneySubject->currency;
+        $this->chargeCurrency = (string) $obligation->requireMoneySubject()->currency;
         $terms = $obligation->chargeTerms;
         if (! $terms instanceof ObligationChargeTerm) {
             return;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Shares;
 
 use App\Features\PromiseTracker\Actions\Data\CreateRecordShareData;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
-final class CreateRecordShare
+final readonly class CreateRecordShare
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

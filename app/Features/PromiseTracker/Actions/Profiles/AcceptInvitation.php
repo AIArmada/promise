@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
@@ -12,7 +14,7 @@ use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class AcceptInvitation
+final readonly class AcceptInvitation
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

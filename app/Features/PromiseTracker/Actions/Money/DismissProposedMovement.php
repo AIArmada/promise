@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Money;
 
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class DismissProposedMovement
+final readonly class DismissProposedMovement
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Imports;
 
 use App\Features\PromiseTracker\Actions\Data\ImportProfileExportData;
@@ -36,11 +38,12 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 use ZipArchive;
 
-class ImportProfileExport
+final readonly class ImportProfileExport
 {
     public function __construct(
         private readonly ActivityLogger $activityLogger,
         private readonly ChargeTermsHash $chargeTermsHash,
+        private readonly AgreementSnapshot $agreementSnapshot,
     ) {}
 
     public function handle(User $user, ImportProfileExportData $data): FinancialProfile
@@ -572,7 +575,7 @@ class ImportProfileExport
             if ($acknowledgedAt !== null) {
                 $acknowledgedHash = $this->requiredString($shareData, 'acknowledged_hash');
                 $acknowledgedSnapshot = $shareData['acknowledged_snapshot'] ?? null;
-                if (! is_array($acknowledgedSnapshot) || ! hash_equals($acknowledgedHash, app(AgreementSnapshot::class)->hash($acknowledgedSnapshot))) {
+                if (! is_array($acknowledgedSnapshot) || ! hash_equals($acknowledgedHash, $this->agreementSnapshot->hash($acknowledgedSnapshot))) {
                     throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
                 }
             }
@@ -630,7 +633,7 @@ class ImportProfileExport
                 $filename = Str::uuid().($extension === '' ? '' : '.'.$extension);
                 $diskPath = $directory.'/'.$filename;
                 $storedPaths[] = $diskPath;
-                if (! $disk->put($diskPath, $stream)) {
+                if (! Storage::disk('private')->put($diskPath, $stream)) {
                     fclose($stream);
                     throw ValidationException::withMessages(['file' => __('promises.restore_file_store_failed')]);
                 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Pages;
 
 use App\Features\PromiseTracker\Actions\Staff\RevokeProfileInvite;
@@ -9,6 +11,7 @@ use App\Features\PromiseTracker\Domain\Enums\SupportCaseStatus;
 use App\Features\PromiseTracker\Domain\Presenters\PaymentDestinationPresenter;
 use App\Features\PromiseTracker\Domain\Queries\AttachmentVisibilityQuery;
 use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\ImportBatch;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
@@ -31,10 +34,13 @@ use Livewire\Attributes\Locked;
 
 class SupportCaseWorkspace extends Page
 {
+    #[\Override]
     protected static ?string $slug = 'support-cases/{record}/workspace';
 
+    #[\Override]
     protected static bool $shouldRegisterNavigation = false;
 
+    #[\Override]
     protected string $view = 'filament.pages.support-case-workspace';
 
     #[Locked]
@@ -57,6 +63,7 @@ class SupportCaseWorkspace extends Page
         $case = $this->supportCase();
         $supportCase = $case;
         $profile = $case->profile;
+        abort_unless($profile instanceof FinancialProfile, 404);
         $grant = $case->activeGrant();
         $actor = Filament::auth()->user();
 
@@ -90,7 +97,7 @@ class SupportCaseWorkspace extends Page
         $imports = [];
 
         if ($canViewRecords) {
-            $sharedRecords = $profile->records()->where('visibility', RecordVisibility::Shared->value)->getQuery();
+            $sharedRecords = Record::query()->where('records.profile_id', $profile->getKey())->where('visibility', RecordVisibility::Shared->value);
             $records = (clone $sharedRecords)->with([
                 'obligations.moneyMovements',
                 'obligations.quantityReturns',
@@ -186,6 +193,7 @@ class SupportCaseWorkspace extends Page
     {
         $case = $this->supportCase();
         $profile = $case->profile;
+        abort_unless($profile instanceof FinancialProfile, 404);
         $invite = $profile->invites()->whereKey($inviteId)->firstOrFail();
         $actor = Filament::auth()->user();
         abort_unless($actor instanceof User, 403);

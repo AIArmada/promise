@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Models;
 
 use Database\Factories\RecordShareFactory;
@@ -17,19 +19,23 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $acknowledged_snapshot
  * @property Carbon|null $acknowledged_at
  * @property Carbon|null $disputed_at
+ * @property-read Record $record
  */
-class RecordShare extends Model
+final class RecordShare extends Model
 {
+    #[\Override]
     protected $table = 'record_shares';
 
     /** @use HasFactory<RecordShareFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = [
         'record_id', 'token_hash', 'created_by', 'expires_at', 'revoked_at', 'acknowledged_at',
         'acknowledged_name', 'acknowledged_hash', 'acknowledged_snapshot', 'disputed_at', 'disputed_obligation_id', 'disputed_name', 'dispute_note',
     ];
 
+    #[\Override]
     protected $hidden = ['token_hash'];
 
     protected function casts(): array

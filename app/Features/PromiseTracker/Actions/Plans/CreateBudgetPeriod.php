@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Plans;
 
 use App\Features\PromiseTracker\Actions\Data\CreateBudgetPeriodData;
@@ -12,7 +14,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-final class CreateBudgetPeriod
+final readonly class CreateBudgetPeriod
 {
     public function __construct(private readonly ProfileAccess $profileAccess) {}
 

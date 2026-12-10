@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Obligations;
 
 use App\Features\PromiseTracker\Actions\Data\CompleteCommitmentData;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class CompleteCommitment
+final readonly class CompleteCommitment
 {
     public function __construct(
         private readonly ObligationStatusMachine $statusMachine,

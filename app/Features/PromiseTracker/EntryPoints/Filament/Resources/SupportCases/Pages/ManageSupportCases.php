@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportCases\Pages;
 
 use App\Features\PromiseTracker\Actions\Staff\OpenSupportCase;
@@ -16,6 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class ManageSupportCases extends ManageRecords
 {
+    #[\Override]
     protected static string $resource = SupportCaseResource::class;
 
     protected function getHeaderActions(): array

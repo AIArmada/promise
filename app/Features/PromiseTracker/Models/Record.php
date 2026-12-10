@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Models;
 
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
@@ -17,14 +19,17 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * @property RecordVisibility $visibility
+ * @property-read FinancialProfile $profile
  */
-class Record extends Model
+final class Record extends Model
 {
+    #[\Override]
     protected $table = 'records';
 
     /** @use HasFactory<RecordFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['title', 'note', 'is_archived', 'created_by', 'visibility'];
 
     protected function casts(): array

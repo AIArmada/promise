@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Records;
 
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class RemoveRecordGuarantor
+final readonly class RemoveRecordGuarantor
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

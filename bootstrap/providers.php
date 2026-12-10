@@ -1,11 +1,13 @@
 <?php
 
-use App\Features\PromiseTracker\FeatureServiceProvider;
+declare(strict_types=1);
+
+use App\Platform\PlatformServiceProvider;
 use App\Providers\AppServiceProvider;
 use Spatie\MediaLibrary\MediaLibraryServiceProvider;
 
 return [
-    FeatureServiceProvider::class,
+    PlatformServiceProvider::class,
     AppServiceProvider::class,
     MediaLibraryServiceProvider::class,
 ];

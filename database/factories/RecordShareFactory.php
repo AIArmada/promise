@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Features\PromiseTracker\Models\Record;
@@ -11,6 +13,7 @@ use Illuminate\Support\Str;
 /** @extends Factory<RecordShare> */
 class RecordShareFactory extends Factory
 {
+    #[\Override]
     protected $model = RecordShare::class;
 
     /** @return array<string, mixed> */

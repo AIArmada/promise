@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
@@ -12,9 +14,9 @@ use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordParty;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-final class AgreementSnapshot
+final readonly class AgreementSnapshot
 {
-    public function __construct(private readonly ChargeTermsHash $chargeTermsHash) {}
+    public function __construct(private ChargeTermsHash $chargeTermsHash) {}
 
     /** @return array<string, mixed> */
     public function forRecord(Record $record): array

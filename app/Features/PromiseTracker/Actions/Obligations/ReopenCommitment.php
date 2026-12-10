@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Obligations;
 
 use App\Features\PromiseTracker\Actions\Data\ReopenCommitmentData;
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class ReopenCommitment
+final readonly class ReopenCommitment
 {
     public function __construct(
         private readonly ObligationStatusMachine $statusMachine,

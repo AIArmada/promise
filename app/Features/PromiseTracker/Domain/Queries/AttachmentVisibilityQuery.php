@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Models\Attachment;
@@ -22,7 +24,7 @@ final class AttachmentVisibilityQuery
         $movementIds = MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->select('money_movements.id');
         $returnIds = QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('quantity_returns.id');
 
-        return $profile->attachments()->getQuery()
+        return Attachment::query()->where('attachments.profile_id', $profile->getKey())
             ->where(function (Builder $query) use ($profile, $recordIds, $obligationIds, $movementIds, $returnIds): void {
                 $query->where(function (Builder $parent) use ($profile): void {
                     $parent->where('attachable_type', (new FinancialProfile)->getMorphClass())

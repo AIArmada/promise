@@ -110,9 +110,7 @@ test('mail reminders use the mail channel and include promise details and the ac
 
     Notification::fake();
     expect(Artisan::call('reminders:send-due'))->toBe(0);
-    Notification::assertSentTo($user, ReminderDue::class, static function (ReminderDue $sentNotification, array $channels) use ($record): bool {
-        return $channels === ['mail'] && $sentNotification->payload['title'] === $record->title;
-    });
+    Notification::assertSentTo($user, ReminderDue::class, static fn (ReminderDue $sentNotification, array $channels): bool => $channels === ['mail'] && $sentNotification->payload['title'] === $record->title);
     expect(Reminder::query()->whereKey($reminder->getKey())->firstOrFail()->status->value)->toBe('sent');
 });
 

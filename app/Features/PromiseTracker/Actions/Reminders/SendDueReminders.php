@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Reminders;
 
 use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationChannel;
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 
-final class SendDueReminders
+final readonly class SendDueReminders
 {
     public function __construct(private readonly OutstandingBalance $outstandingBalance) {}
 
@@ -76,11 +78,9 @@ final class SendDueReminders
     private function recipients(Reminder $reminder, FinancialProfile $profile, Record $record): Collection
     {
         $recipientIds = collect([$profile->owner_user_id]);
-        $writableMembers = $profile->members->filter(function (ProfileMember $member): bool {
-            return $member->accepted_at !== null
-                && $member->revoked_at === null
-                && in_array($member->role, [MemberRole::Owner, MemberRole::Editor], true);
-        });
+        $writableMembers = $profile->members->filter(fn (ProfileMember $member): bool => $member->accepted_at !== null
+            && $member->revoked_at === null
+            && in_array($member->role, [MemberRole::Owner, MemberRole::Editor], true));
         $recipientIds = $recipientIds->merge($writableMembers->pluck('user_id'));
 
         $creatorIsWritableMember = $profile->owner_user_id === $reminder->created_by

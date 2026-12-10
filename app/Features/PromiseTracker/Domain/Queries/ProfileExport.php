@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
@@ -31,7 +33,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
 
-final class ProfileExport
+final readonly class ProfileExport
 {
     public const int ROW_CAP = 2000;
 
@@ -392,15 +394,13 @@ final class ProfileExport
             }
             foreach ($record->obligations as $obligation) {
                 foreach ($obligation->shares as $share) {
-                    if ($share->party instanceof Party) {
-                        $parties[(string) $share->party->getKey()] = [
-                            'id' => (string) $share->party->getKey(),
-                            'name' => $share->party->display_name,
-                            'kind' => $share->party->kind->value,
-                            'status' => $share->party->status->value,
-                            'visibility' => $share->party->private_owner_id === null ? 'shared' : 'private',
-                        ];
-                    }
+                    $parties[(string) $share->party->getKey()] = [
+                        'id' => (string) $share->party->getKey(),
+                        'name' => $share->party->display_name,
+                        'kind' => $share->party->kind->value,
+                        'status' => $share->party->status->value,
+                        'visibility' => $share->party->private_owner_id === null ? 'shared' : 'private',
+                    ];
                 }
             }
         }
@@ -510,8 +510,8 @@ final class ProfileExport
             ],
             'obligation_shares' => $obligation->shares->map(fn (ObligationShare $share): array => [
                 'party_id' => $share->party_id,
-                'party_name' => $share->party?->display_name,
-                'party_kind' => $share->party?->kind->value,
+                'party_name' => $share->party->display_name,
+                'party_kind' => $share->party->kind->value,
                 'share_bps' => $share->share_bps,
             ])->values()->all(),
             'instalments' => $obligation->instalments->map(fn (Instalment $instalment): array => [
@@ -625,7 +625,7 @@ final class ProfileExport
     /** @return Builder<Record> */
     private function visibleRecords(FinancialProfile $profile, User $viewer): Builder
     {
-        return $this->recordVisibilityQuery->forUser($profile->records()->getQuery(), $viewer);
+        return $this->recordVisibilityQuery->forProfile($profile, $viewer);
     }
 
     /**
@@ -695,7 +695,7 @@ final class ProfileExport
             (new Attachment)->getMorphClass(),
         ];
 
-        return $profile->activityEntries()->getQuery()
+        return ActivityEntry::query()->where('activity_entries.profile_id', $profile->getKey())
             ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
                 $query->whereNotIn('subject_type', $privateSubjectTypes)
                     ->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {

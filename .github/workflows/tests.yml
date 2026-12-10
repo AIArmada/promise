@@ -102,5 +102,16 @@ jobs:
       - name: Migrate test database
         run: php artisan migrate --force
 
-      - name: Run CI checks
-        run: composer ci:check
+      - name: Canonical Dune CI
+        run: composer ci
+
+      - name: Verify production boot without dev dependencies
+        env:
+          APP_ENV: production
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+          php -r 'require "vendor/autoload.php"; if (class_exists(\AIArmada\Dune\OwnershipRule::class)) exit(1);'
+          php artisan optimize
+          php artisan route:list --json > /dev/null
+          php artisan schedule:list
+          php artisan optimize:clear

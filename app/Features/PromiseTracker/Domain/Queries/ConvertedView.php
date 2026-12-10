@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
@@ -12,9 +14,9 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Validation\ValidationException;
 
-final class ConvertedView
+final readonly class ConvertedView
 {
-    public function __construct(private readonly MoneyBalanceQuery $moneyBalanceQuery) {}
+    public function __construct(private MoneyBalanceQuery $moneyBalanceQuery) {}
 
     /**
      * @return array{target_currency: string, to_pay: array<string, array{amount_minor: int, rate: string, rated_on: string, stale: bool}>, to_receive: array<string, array{amount_minor: int, rate: string, rated_on: string, stale: bool}>}

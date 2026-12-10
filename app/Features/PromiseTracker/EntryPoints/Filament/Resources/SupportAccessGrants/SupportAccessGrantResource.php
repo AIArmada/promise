@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportAccessGrants;
 
 use App\Features\PromiseTracker\Actions\Staff\ApproveSupportAccess;
@@ -22,10 +24,13 @@ use UnitEnum;
 
 class SupportAccessGrantResource extends Resource
 {
+    #[\Override]
     protected static ?string $model = SupportAccessGrant::class;
 
+    #[\Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedKey;
 
+    #[\Override]
     protected static string|UnitEnum|null $navigationGroup = 'Support';
 
     public static function form(Schema $schema): Schema

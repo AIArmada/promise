@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Domain\StringNormalizer;
@@ -9,7 +11,7 @@ use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\RecordShare;
 use Illuminate\Database\Eloquent\Builder;
 
-final class RevokeMemberCredentials
+final readonly class RevokeMemberCredentials
 {
     public function handle(ProfileMember $member): void
     {

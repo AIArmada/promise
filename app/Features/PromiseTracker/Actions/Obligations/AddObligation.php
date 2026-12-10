@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Obligations;
 
 use App\Features\PromiseTracker\Actions\Data\AddObligationData;
@@ -12,7 +14,7 @@ use App\Features\PromiseTracker\Persistence\PromiseSubjectWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class AddObligation
+final readonly class AddObligation
 {
     public function __construct(
         private readonly PromiseSubjectWriter $subjectWriter,

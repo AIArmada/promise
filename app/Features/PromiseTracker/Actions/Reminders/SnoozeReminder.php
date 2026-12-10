@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Reminders;
 
 use App\Features\PromiseTracker\Actions\Data\SnoozeReminderData;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class SnoozeReminder
+final readonly class SnoozeReminder
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 
@@ -31,8 +33,9 @@ final class SnoozeReminder
             if (! in_array($locked->status, [ReminderStatus::Pending, ReminderStatus::Sent, ReminderStatus::Snoozed], true)) {
                 throw ValidationException::withMessages(['reminder' => 'Only active reminders can be snoozed.']);
             }
-            $locked->forceFill(['snoozed_until' => Carbon::parse($data->until)->toDateString(), 'status' => ReminderStatus::Snoozed])->save();
-            $this->activityLogger->record($locked->obligation->record->profile, $user, $locked, 'reminder_snoozed', after: ['snoozed_until' => $locked->snoozed_until->toDateString()]);
+            $snoozedUntil = Carbon::parse($data->until)->toDateString();
+            $locked->forceFill(['snoozed_until' => $snoozedUntil, 'status' => ReminderStatus::Snoozed])->save();
+            $this->activityLogger->record($locked->obligation->record->profile, $user, $locked, 'reminder_snoozed', after: ['snoozed_until' => $snoozedUntil]);
 
             return $locked->refresh();
         });

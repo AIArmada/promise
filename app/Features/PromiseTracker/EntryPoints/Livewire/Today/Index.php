@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Livewire\Today;
 
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
@@ -32,7 +34,7 @@ final class Index extends Component
         abort_unless($user instanceof User, 401);
         abort_unless($access->can($user, $this->profile, [MemberRole::Owner, MemberRole::Editor, MemberRole::Viewer]), 404);
 
-        $records = $visibility->forUser($this->profile->records()->getQuery(), $user)->where('is_archived', false);
+        $records = $visibility->forProfile($this->profile, $user)->where('is_archived', false);
         $today = today($this->profile->timezone)->toDateString();
         $period = $this->profile->budgetPeriods()
             ->where('starts_on', '<=', $today)

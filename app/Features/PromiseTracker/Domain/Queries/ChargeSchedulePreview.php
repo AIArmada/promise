@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Charges\ChargeAnniversary;
@@ -12,11 +14,11 @@ use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
-final class ChargeSchedulePreview
+final readonly class ChargeSchedulePreview
 {
     public function __construct(
-        private readonly ChargeCalculator $calculator,
-        private readonly BalanceBreakdown $balanceBreakdown,
+        private ChargeCalculator $calculator,
+        private BalanceBreakdown $balanceBreakdown,
     ) {}
 
     /**

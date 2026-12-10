@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Money;
 
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
@@ -8,6 +10,7 @@ use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ConfirmedMovementWriter;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -24,6 +27,6 @@ final readonly class RecordMoneyMovement
             throw ValidationException::withMessages(['movement' => 'Use the paired offset workflow to record an agreed offset.']);
         }
 
-        return $this->writer->handle($user, $obligation, $data);
+        return DB::transaction(fn (): MoneyMovement => $this->writer->handle($user, $obligation, $data));
     }
 }

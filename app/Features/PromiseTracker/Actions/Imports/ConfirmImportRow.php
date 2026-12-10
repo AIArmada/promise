@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Imports;
 
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
@@ -15,7 +17,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class ConfirmImportRow
+final readonly class ConfirmImportRow
 {
     public function __construct(private readonly ProfileAccess $profileAccess, private readonly RecordMoneyMovement $recordMoneyMovement) {}
 

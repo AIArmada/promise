@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
@@ -9,7 +11,7 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\RecordShare;
 
-final class RecordShareView
+final readonly class RecordShareView
 {
     public function __construct(
         private readonly MoneyBalanceQuery $moneyBalanceQuery,

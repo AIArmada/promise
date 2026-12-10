@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
@@ -10,8 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class AssignStaffRole
+final readonly class AssignStaffRole
 {
+    public function __construct(private SupportAuditLogger $auditLogger, private RoleAdministrationApi $roles) {}
+
     public function handle(User $actor, User $target, string $roleName): void
     {
         Gate::forUser($actor)->authorize('staffAccess.assign');
@@ -22,7 +26,7 @@ class AssignStaffRole
 
         DB::transaction(function () use ($actor, $roleName, $target): void {
             $lockedTarget = User::query()->whereKey($target->getKey())->lockForUpdate()->firstOrFail();
-            $assigned = app(RoleAdministrationApi::class)->assignExistingRole(
+            $assigned = $this->roles->assignExistingRole(
                 new RecordReference($lockedTarget->getMorphClass(), (string) $lockedTarget->getKey()),
                 $roleName,
                 'web',
@@ -33,7 +37,7 @@ class AssignStaffRole
                 throw ValidationException::withMessages(['role' => 'The selected staff role could not be assigned.']);
             }
 
-            app(SupportAuditLogger::class)->record($actor, 'staff.role.assigned', subject: $lockedTarget, metadata: ['result' => $roleName]);
+            $this->auditLogger->record($actor, 'staff.role.assigned', subject: $lockedTarget, metadata: ['result' => $roleName]);
         });
     }
 }

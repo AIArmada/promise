@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "248dd32c10cddf3dd4608cfbdd937d72",
+    "content-hash": "5e0d223daa6bd700e3e13b33c6e8cecb",
     "packages": [
         {
             "name": "aiarmada/authz",
@@ -12554,12 +12554,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/dune.git",
-                "reference": "986be075535f267e6a9d3021c7a497bf7c66aace156fa575336bf10f1a2ef56a"
+                "reference": "a366248b0b3a27dbc09d6f0595889d1b244051bb668e18efbfaf8129cf03cea6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/dune/zipball/986be075535f267e6a9d3021c7a497bf7c66aace156fa575336bf10f1a2ef56a",
-                "reference": "986be075535f267e6a9d3021c7a497bf7c66aace156fa575336bf10f1a2ef56a",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/a366248b0b3a27dbc09d6f0595889d1b244051bb668e18efbfaf8129cf03cea6",
+                "reference": "a366248b0b3a27dbc09d6f0595889d1b244051bb668e18efbfaf8129cf03cea6",
                 "shasum": ""
             },
             "require": {
@@ -12666,7 +12666,7 @@
                 "source": "https://github.com/AIArmada/dune/tree/main",
                 "issues": "https://github.com/AIArmada/dune/issues"
             },
-            "time": "2026-12-09T18:14:16+00:00"
+            "time": "2026-12-10T07:38:12+00:00"
         },
         {
             "name": "brianium/paratest",

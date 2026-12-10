@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,6 +13,12 @@ use Illuminate\Support\Str;
 
 final class RecordVisibilityQuery
 {
+    /** @return Builder<Record> */
+    public function forProfile(FinancialProfile $profile, User $user): Builder
+    {
+        return $this->forUser(Record::query()->where('records.profile_id', $profile->getKey()), $user);
+    }
+
     /**
      * @param  Builder<Record>  $records
      * @return Builder<Record>

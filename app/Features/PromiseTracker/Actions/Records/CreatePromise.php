@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Records;
 
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
@@ -16,7 +18,7 @@ use App\Features\PromiseTracker\Persistence\PromiseSubjectWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class CreatePromise
+final readonly class CreatePromise
 {
     public function __construct(
         private readonly ResolveCounterparty $resolveCounterparty,

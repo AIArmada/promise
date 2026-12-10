@@ -64,7 +64,7 @@ test('home filters use one partition for overdue and due soon records', function
 
     $component = new PromisesIndex;
     $component->mount($profile);
-    $viewData = app()->call([$component, 'render'])->getData();
+    $viewData = app()->call($component->render(...))->getData();
 
     expect($viewData['filterCounts']->all())->toMatchArray([
         RecordArchiveFilter::Active->value => 4,
@@ -92,7 +92,7 @@ test('home filters use one partition for overdue and due soon records', function
         RecordArchiveFilter::Archived->value => [$archived],
     ] as $filter => $expectedRecords) {
         $component->statusFilter = $filter;
-        $records = app()->call([$component, 'render'])->getData()['records'];
+        $records = app()->call($component->render(...))->getData()['records'];
 
         $recordIds = $records->pluck('id')->all();
         $expectedIds = array_map(

@@ -72,35 +72,7 @@
             "Composer\\Config::disableProcessTimeout",
             "./scripts/deploy.sh"
         ],
-        "lint": [
-            "pint --parallel"
-        ],
-        "lint:check": [
-            "pint --parallel --test"
-        ],
-        "architecture:boundaries": "@php tools/architecture-check.php",
-        "architecture:types": "@php vendor/bin/phpstan analyse -c tools/architecture.neon --autoload-file=tools/Architecture/OwnedWriteRule.php --no-progress",
-        "architecture:test": [
-            "@architecture:boundaries",
-            "@architecture:types"
-        ],
-        "ci:check": [
-            "Composer\\Config::disableProcessTimeout",
-            "@test"
-        ],
-        "types:check": [
-            "phpstan analyse --memory-limit=1G"
-        ],
-        "test": [
-            "@php artisan config:clear --ansi",
-            "@lint:check",
-            "@types:check",
-            "@architecture:test",
-            "@php -d xdebug.start_with_request=no vendor/bin/pest"
-        ],
         "test:affected": "@php -d xdebug.mode=coverage -d xdebug.start_with_request=no vendor/bin/pest --tia --filtered",
-        "refactor:tests": "@php vendor/bin/rector process tests",
-        "refactor:tests:dry": "@php vendor/bin/rector process tests --dry-run",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi",
@@ -118,6 +90,33 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "test": [
+            "Composer\\Config::disableProcessTimeout",
+            "@dune:check",
+            "@dune:tests"
+        ],
+        "dune:check": "@php vendor/bin/dune check",
+        "dune:tests": "@php vendor/bin/dune tests",
+        "dune:ci": "@php vendor/bin/dune ci",
+        "dune:ci:prepare": "@php vendor/bin/dune ci:prepare",
+        "dune:architecture": "@php vendor/bin/dune architecture",
+        "dune:analyse": "@php vendor/bin/dune analyse",
+        "dune:lint": "@php vendor/bin/dune lint",
+        "dune:format": "@php vendor/bin/dune format",
+        "dune:refactor": "@php vendor/bin/dune refactor",
+        "dune:doctor": "@php vendor/bin/dune doctor",
+        "dune:sync": "@php vendor/bin/dune sync",
+        "dune:inventory": "@php vendor/bin/dune inventory",
+        "dune:rules": "@php vendor/bin/dune rules",
+        "dune:coverage": "@php vendor/bin/dune coverage",
+        "dune:verify:map": "@php vendor/bin/dune verify:map",
+        "dune:cache:check": "@php vendor/bin/dune cache:check",
+        "dune:routes:snapshot": "@php vendor/bin/dune routes:snapshot",
+        "dune:routes:compare": "@php vendor/bin/dune routes:compare",
+        "ci": [
+            "Composer\\Config::disableProcessTimeout",
+            "@dune:ci"
         ]
     },
     "extra": {
@@ -126,6 +125,9 @@
             "installer": {
                 "post-create-project": []
             }
+        },
+        "dune": {
+            "ci": "external"
         }
     },
     "config": {

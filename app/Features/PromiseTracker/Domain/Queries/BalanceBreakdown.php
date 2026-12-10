@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
@@ -43,7 +45,7 @@ final class BalanceBreakdown
         }
 
         foreach ($obligations->chunk(1000) as $batch) {
-            (new EloquentCollection($batch->values()->all()))->loadMissing('chargeTerms');
+            new EloquentCollection($batch->values()->all())->loadMissing('chargeTerms');
         }
         /** @var array<string, EloquentCollection<int, MoneyMovement>> $movementsByObligation */
         $movementsByObligation = [];

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
     'defaults' => [
         'country' => env('IPROMISE_DEFAULT_COUNTRY', 'MY'),

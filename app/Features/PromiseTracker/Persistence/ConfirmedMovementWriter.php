@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Persistence;
 
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
@@ -19,16 +21,17 @@ use App\Features\PromiseTracker\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
-final class ConfirmedMovementWriter
+final readonly class ConfirmedMovementWriter
 {
     public function __construct(
-        private readonly OutstandingBalance $outstandingBalance,
-        private readonly ObligationStatusMachine $statusMachine,
-        private readonly ActivityLogger $activityLogger,
-        private readonly ChargeGuard $chargeGuard,
-        private readonly ChargeTermsHash $chargeTermsHash,
-        private readonly InstalmentAllocator $instalmentAllocator,
+        private OutstandingBalance $outstandingBalance,
+        private ObligationStatusMachine $statusMachine,
+        private ActivityLogger $activityLogger,
+        private ChargeGuard $chargeGuard,
+        private ChargeTermsHash $chargeTermsHash,
+        private InstalmentAllocator $instalmentAllocator,
     ) {}
 
     public function handle(User $user, Obligation $obligation, RecordMovementData $data): MoneyMovement
@@ -36,103 +39,105 @@ final class ConfirmedMovementWriter
         $obligation->loadMissing('record.profile', 'moneySubject', 'chargeTerms');
         Gate::forUser($user)->authorize('recordMovement', $obligation);
 
-        return DB::transaction(function () use ($user, $obligation, $data): MoneyMovement {
-            $lockedObligation = Obligation::query()
-                ->whereKey($obligation->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-            $lockedObligation->loadMissing('record.profile', 'moneySubject', 'chargeTerms');
-            Gate::forUser($user)->authorize('recordMovement', $lockedObligation);
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Confirmed movement writes require an owning action transaction.');
+        }
 
-            if ($lockedObligation->subject_type !== SubjectType::Money) {
-                throw ValidationException::withMessages(['movement' => 'Only money promises can record money movements.']);
-            }
+        $lockedObligation = Obligation::query()
+            ->whereKey($obligation->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+        $lockedObligation->loadMissing('record.profile', 'moneySubject', 'chargeTerms');
+        Gate::forUser($user)->authorize('recordMovement', $lockedObligation);
 
-            if ($data->amountMinor <= 0) {
-                throw ValidationException::withMessages(['amount' => 'Enter a positive amount.']);
-            }
+        if ($lockedObligation->subject_type !== SubjectType::Money) {
+            throw ValidationException::withMessages(['movement' => 'Only money promises can record money movements.']);
+        }
 
-            $currency = StringNormalizer::uppercase($data->currency);
-            $this->outstandingBalance->forget($lockedObligation);
-            $balances = $this->outstandingBalance->forObligation($lockedObligation);
-            $currentBalance = $balances[$currency] ?? 0;
-            $entry = $data->entry ?? MoneyEntry::settlementFor($lockedObligation->direction, $currentBalance);
-            $amountMinor = $data->amountMinor;
+        if ($data->amountMinor <= 0) {
+            throw ValidationException::withMessages(['amount' => 'Enter a positive amount.']);
+        }
 
-            if ($entry->isCharge()) {
-                $this->chargeGuard->assertManualEntryAllowed(
-                    $lockedObligation->record->profile,
-                    $entry,
-                    $lockedObligation->chargeTerms,
-                );
-            }
+        $currency = StringNormalizer::uppercase($data->currency);
+        $this->outstandingBalance->forget($lockedObligation);
+        $balances = $this->outstandingBalance->forObligation($lockedObligation);
+        $currentBalance = $balances[$currency] ?? 0;
+        $entry = $data->entry ?? MoneyEntry::settlementFor($lockedObligation->direction, $currentBalance);
+        $amountMinor = $data->amountMinor;
 
-            if (in_array($entry, [MoneyEntry::Forgiveness, MoneyEntry::WriteOff, MoneyEntry::Offset], true)
-                && $amountMinor > abs($currentBalance)) {
-                throw ValidationException::withMessages(['amount' => 'The amount cannot exceed the outstanding balance.']);
-            }
+        if ($entry->isCharge()) {
+            $this->chargeGuard->assertManualEntryAllowed(
+                $lockedObligation->record->profile,
+                $entry,
+                $lockedObligation->chargeTerms,
+            );
+        }
 
-            if ($data->clampToOutstanding && $entry->isSettlement()) {
-                $amountMinor = min($amountMinor, abs($currentBalance));
-            }
+        if (in_array($entry, [MoneyEntry::Forgiveness, MoneyEntry::WriteOff, MoneyEntry::Offset], true)
+            && $amountMinor > abs($currentBalance)) {
+            throw ValidationException::withMessages(['amount' => 'The amount cannot exceed the outstanding balance.']);
+        }
 
-            if ($amountMinor <= 0) {
-                throw ValidationException::withMessages(['amount' => 'This promise is already settled in this currency.']);
-            }
+        if ($data->clampToOutstanding && $entry->isSettlement()) {
+            $amountMinor = min($amountMinor, abs($currentBalance));
+        }
 
-            $calculation = $data->calculation;
-            if (in_array($entry, [MoneyEntry::Forgiveness, MoneyEntry::WriteOff, MoneyEntry::Offset], true)) {
-                $calculation = array_merge($calculation ?? [], [
-                    'signed_effect' => $entry->signedEffectForBalance($lockedObligation->direction, $currentBalance),
-                ]);
-            }
+        if ($amountMinor <= 0) {
+            throw ValidationException::withMessages(['amount' => 'This promise is already settled in this currency.']);
+        }
 
-            $movement = $lockedObligation->moneyMovements()->create([
-                'entry' => $entry,
+        $calculation = $data->calculation;
+        if (in_array($entry, [MoneyEntry::Forgiveness, MoneyEntry::WriteOff, MoneyEntry::Offset], true)) {
+            $calculation = array_merge($calculation ?? [], [
+                'signed_effect' => $entry->signedEffectForBalance($lockedObligation->direction, $currentBalance),
+            ]);
+        }
+
+        $movement = $lockedObligation->moneyMovements()->create([
+            'entry' => $entry,
+            'amount_minor' => $amountMinor,
+            'currency' => $currency,
+            'occurred_on' => $data->occurredOn,
+            'status' => MovementStatus::Confirmed,
+            'note' => $data->note,
+            'calculation' => $calculation,
+            'recorded_by' => $user->getKey(),
+        ]);
+
+        $this->instalmentAllocator->allocateConfirmedReduction($movement, $currentBalance);
+
+        if (in_array($entry, [MoneyEntry::OpeningBalance, MoneyEntry::Advance], true)) {
+            $this->invalidateChargeAttestationAfterPrincipalChange($lockedObligation, $user);
+        }
+
+        $this->outstandingBalance->forget($lockedObligation);
+        $updatedBalances = $this->outstandingBalance->forObligation($lockedObligation);
+        $previousStatus = $lockedObligation->status;
+        $nextStatus = $this->statusMachine->afterConfirmedMovement($previousStatus, $updatedBalances);
+        $closureReason = $nextStatus === ObligationStatus::Settled
+            ? $this->statusMachine->closureReasonForMovement($entry) ?? $lockedObligation->closure_reason
+            : null;
+        $lockedObligation->forceFill([
+            'status' => $nextStatus,
+            'closure_reason' => $closureReason,
+        ])->save();
+
+        $this->activityLogger->record(
+            $lockedObligation->record->profile,
+            $user,
+            $movement,
+            $data->activityAction,
+            before: ['obligation_status' => $previousStatus->value, 'balances' => $balances],
+            after: [
+                'entry' => $entry->value,
                 'amount_minor' => $amountMinor,
                 'currency' => $currency,
-                'occurred_on' => $data->occurredOn,
-                'status' => MovementStatus::Confirmed,
-                'note' => $data->note,
-                'calculation' => $calculation,
-                'recorded_by' => $user->getKey(),
-            ]);
+                'obligation_status' => $lockedObligation->status->value,
+                'balances' => $updatedBalances,
+            ],
+        );
 
-            $this->instalmentAllocator->allocateConfirmedReduction($movement, $currentBalance);
-
-            if (in_array($entry, [MoneyEntry::OpeningBalance, MoneyEntry::Advance], true)) {
-                $this->invalidateChargeAttestationAfterPrincipalChange($lockedObligation, $user);
-            }
-
-            $this->outstandingBalance->forget($lockedObligation);
-            $updatedBalances = $this->outstandingBalance->forObligation($lockedObligation);
-            $previousStatus = $lockedObligation->status;
-            $nextStatus = $this->statusMachine->afterConfirmedMovement($previousStatus, $updatedBalances);
-            $closureReason = $nextStatus === ObligationStatus::Settled
-                ? $this->statusMachine->closureReasonForMovement($entry) ?? $lockedObligation->closure_reason
-                : null;
-            $lockedObligation->forceFill([
-                'status' => $nextStatus,
-                'closure_reason' => $closureReason,
-            ])->save();
-
-            $this->activityLogger->record(
-                $lockedObligation->record->profile,
-                $user,
-                $movement,
-                $data->activityAction,
-                before: ['obligation_status' => $previousStatus->value, 'balances' => $balances],
-                after: [
-                    'entry' => $entry->value,
-                    'amount_minor' => $amountMinor,
-                    'currency' => $currency,
-                    'obligation_status' => $lockedObligation->status->value,
-                    'balances' => $updatedBalances,
-                ],
-            );
-
-            return $movement;
-        });
+        return $movement;
     }
 
     private function invalidateChargeAttestationAfterPrincipalChange(Obligation $obligation, User $user): void

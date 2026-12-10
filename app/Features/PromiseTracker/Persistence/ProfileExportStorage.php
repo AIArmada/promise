@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Persistence;
 
 use Illuminate\Support\Facades\Storage;
@@ -20,18 +22,17 @@ final class ProfileExportStorage
     /** @param resource $contents */
     public function put(string $profileId, string $exportId, string $format, $contents, string $recordIds): void
     {
-        $disk = Storage::disk('private');
         $path = self::path($profileId, $exportId, $format);
         $manifest = self::recordIdsPath($profileId, $exportId);
-        if ($disk->exists($manifest) && ! $disk->delete($manifest)) {
+        if (Storage::disk('private')->exists($manifest) && ! Storage::disk('private')->delete($manifest)) {
             throw new RuntimeException('The previous export manifest could not be retired.');
         }
 
-        if (! $disk->put($path, $contents)) {
+        if (! Storage::disk('private')->put($path, $contents)) {
             throw new RuntimeException('The export could not be stored.');
         }
-        if (! $disk->put($manifest, $recordIds)) {
-            $disk->delete($path);
+        if (! Storage::disk('private')->put($manifest, $recordIds)) {
+            Storage::disk('private')->delete($path);
             throw new RuntimeException('The export manifest could not be stored.');
         }
     }

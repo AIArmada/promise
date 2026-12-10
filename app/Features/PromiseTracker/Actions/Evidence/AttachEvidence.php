@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Evidence;
 
 use App\Features\PromiseTracker\Actions\Data\AttachEvidenceData;
@@ -15,7 +17,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
-final class AttachEvidence
+final readonly class AttachEvidence
 {
     public function __construct(
         private readonly AttachmentParent $attachmentParent,
@@ -27,10 +29,9 @@ final class AttachEvidence
         Gate::forUser($user)->authorize('create', [Attachment::class, $parent]);
         $profile = $this->attachmentParent->profile($parent);
         $storedPath = null;
-        $disk = Storage::disk('private');
 
         try {
-            return DB::transaction(function () use ($user, $parent, $data, $profile, $disk, &$storedPath): Attachment {
+            return DB::transaction(function () use ($user, $parent, $data, $profile, &$storedPath): Attachment {
                 $originalName = $data->file?->getClientOriginalName() ?? (parse_url((string) $data->linkUrl, PHP_URL_HOST) ?: 'Evidence link');
                 $mime = $data->file?->getMimeType();
                 $size = $data->file?->getSize();
@@ -41,7 +42,7 @@ final class AttachEvidence
                     $storedName = Str::uuid().'-'.Str::slug(pathinfo($originalName, PATHINFO_FILENAME));
                     $extension = $data->file->guessExtension();
                     $storedPath = $directory.'/'.$storedName.($extension ? '.'.$extension : '');
-                    if (! $disk->putFileAs($directory, $data->file, basename($storedPath))) {
+                    if (! Storage::disk('private')->putFileAs($directory, $data->file, basename($storedPath))) {
                         throw new RuntimeException('Evidence file could not be stored.');
                     }
                     $diskPath = $storedPath;
@@ -78,7 +79,7 @@ final class AttachEvidence
             });
         } catch (Throwable $exception) {
             if ($storedPath !== null) {
-                $disk->delete($storedPath);
+                Storage::disk('private')->delete($storedPath);
             }
 
             throw $exception;

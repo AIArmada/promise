@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Notifications;
 
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 
-final class MarkNotificationsRead
+final readonly class MarkNotificationsRead
 {
     public function one(DatabaseNotification $notification): void
     {
@@ -14,6 +17,10 @@ final class MarkNotificationsRead
 
     public function all(User $user): void
     {
-        $user->unreadNotifications()->update(['read_at' => now()]);
+        DB::table('notifications')
+            ->where('notifiable_type', $user->getMorphClass())
+            ->where('notifiable_id', $user->getKey())
+            ->whereNull('read_at')
+            ->update(['read_at' => now(), 'updated_at' => now()]);
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Actions\Data\ChangeMemberRoleData;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class ChangeMemberRole
+final readonly class ChangeMemberRole
 {
     public function __construct(private readonly ActivityLogger $activityLogger, private readonly RevokeMemberCredentials $revokeMemberCredentials) {}
 
