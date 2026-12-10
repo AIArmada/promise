@@ -89,6 +89,7 @@ use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -235,7 +236,11 @@ final class Show extends Component
         abort_unless($record->profile_id === $profile->getKey() && Gate::allows('view', $record), 404);
         $this->profile = $profile;
         $this->record = $record;
-        $this->selectedObligationId = (string) $record->obligations()->firstOrFail()->getKey();
+        $requestedPart = request()->query('part');
+        abort_unless($requestedPart === null || (is_string($requestedPart) && Str::isUuid($requestedPart)), 404);
+        $this->selectedObligationId = (string) ($requestedPart === null
+            ? $record->obligations()->firstOrFail()->getKey()
+            : $this->obligationForRecord($requestedPart)->getKey());
         $this->recordNote = (string) ($record->note ?? '');
         $this->visibility = $record->visibility;
         $this->promiseTitle = $record->title;
@@ -1080,6 +1085,8 @@ final class Show extends Component
 
     private function obligationForRecord(string $obligationId): Obligation
     {
+        abort_unless(Str::isUuid($obligationId), 404);
+
         return $this->record->obligations()->whereKey($obligationId)->firstOrFail();
     }
 

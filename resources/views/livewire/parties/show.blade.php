@@ -248,10 +248,23 @@
         </div>
         <div class="divide-y divide-zinc-200/80 dark:divide-zinc-700/80">
             @forelse ($records as $record)
-                <a href="{{ route('promises.show', [$profile, $record]) }}" wire:key="party-record-{{ $record->id }}" wire:navigate class="block px-5 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/60">
-                    <div class="font-medium">{{ $record->title }}</div>
-                    <div class="mt-1 text-sm text-zinc-500">{{ $record->obligations_count }} {{ $record->obligations_count === 1 ? __('promises.part') : __('promises.parts') }}@if ($record->is_archived) · {{ __('promises.filters.archived') }}@endif</div>
-                </a>
+                <div wire:key="party-record-{{ $record->id }}" class="px-5 py-4">
+                    <a href="{{ route('promises.show', [$profile, $record]) }}" wire:navigate class="block hover:underline">
+                        <div class="font-medium">{{ $record->title }}</div>
+                        <div class="mt-1 text-sm text-zinc-500">{{ $record->obligations_count }} {{ $record->obligations_count === 1 ? __('promises.part') : __('promises.parts') }}@if ($record->is_archived) · {{ __('promises.filters.archived') }}@endif</div>
+                    </a>
+                    @can('update', $record)
+                        @if (! $record->is_archived && $record->partyLinks->isNotEmpty())
+                            @foreach ($record->obligations as $part)
+                                <div wire:key="party-quick-actions-{{ $part->id }}" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                                    <span class="text-zinc-500">{{ __('promises.directions.'.$part->direction->value) }} · {{ $part->moneySubject?->currency }}</span>
+                                    <a href="{{ route('promises.show', [$profile, $record, 'part' => $part->id]) }}#promise-summary" class="font-medium text-emerald-700 hover:underline dark:text-emerald-300">{{ __('promises.record_settlement') }}</a>
+                                    <a href="{{ route('promises.show', [$profile, $record, 'part' => $part->id]) }}#promise-message" class="font-medium text-zinc-700 hover:underline dark:text-zinc-300">{{ __('promises.message') }}</a>
+                                </div>
+                            @endforeach
+                        @endif
+                    @endcan
+                </div>
             @empty
                 <div class="px-5 py-10 text-sm text-zinc-500">{{ $recordFilter === 'active' && trim($recordSearch) === '' ? __('app.no_active_records') : __('app.no_matching_records') }}</div>
             @endforelse
@@ -271,7 +284,7 @@
             @forelse ($recordHistory as $entry)
                 <div wire:key="party-history-{{ $entry->getMorphClass() }}-{{ $entry->id }}" class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <a href="{{ route('promises.show', [$profile, $entry->obligation->record]) }}" wire:navigate class="font-medium hover:underline">{{ $entry->obligation->record->title }}</a>
+                        <a href="{{ route('promises.show', [$profile, $entry->obligation->record, 'part' => $entry->obligation->id]) }}" wire:navigate class="font-medium hover:underline">{{ $entry->obligation->record->title }}</a>
                         <div class="mt-1 text-sm text-zinc-500">{{ $entry->obligation->title }} · {{ $entry->occurred_on->format('d M Y') }}</div>
                         <div class="mt-1 text-xs text-zinc-500">{{ __('app.party_history_statuses.'.$entry->status->value) }}</div>
                     </div>

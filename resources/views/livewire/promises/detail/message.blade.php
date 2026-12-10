@@ -1,6 +1,6 @@
 @can('update', $record)
     @if ($chargeObligation)
-        <section class="app-card rounded-2xl p-5 sm:p-7">
+        <section id="promise-message" class="app-card rounded-2xl p-5 sm:p-7">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <flux:heading size="lg">{{ __('promises.message') }}</flux:heading>

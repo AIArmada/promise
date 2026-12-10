@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'record_settlement' => 'Record payment or collection',
     'select_part' => 'Choose the promise part to work on',
     'title' => 'Promises',
     'intro' => 'A clear list of what you owe and what others owe you.',

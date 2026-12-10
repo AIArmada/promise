@@ -1,4 +1,4 @@
-<section class="app-card rounded-2xl p-5 sm:p-7">
+<section id="promise-summary" class="app-card rounded-2xl p-5 sm:p-7">
     <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div>
             <div class="text-sm text-zinc-500">{{ __('promises.directions.'.$obligation->direction->value) }}</div>

@@ -21,10 +21,13 @@ use App\Features\PromiseTracker\Actions\Parties\RevealPaymentDestination;
 use App\Features\PromiseTracker\Actions\Parties\SavePartyPrivateNote;
 use App\Features\PromiseTracker\Actions\Parties\SetPrimaryContact;
 use App\Features\PromiseTracker\Actions\Parties\VerifyPaymentDestination;
+use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyRelationshipKind;
+use App\Features\PromiseTracker\Domain\Enums\PartyRole;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\PaymentDestinationKind;
 use App\Features\PromiseTracker\Domain\Enums\RecordArchiveFilter;
+use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Money\Money;
 use App\Features\PromiseTracker\Domain\Presenters\PaymentDestinationPresenter;
 use App\Features\PromiseTracker\Domain\Queries\OffsetSuggestions;
@@ -306,7 +309,12 @@ final class Show extends Component
             RecordArchiveFilter::All->value => $records,
             default => $records->where('is_archived', false),
         };
-        $records = $records->withCount('obligations')
+        $records = $records->with([
+            'obligations' => fn (HasMany $query) => $query->where('subject_type', SubjectType::Money->value)
+                ->where('status', ObligationStatus::Open->value)->whereDoesntHave('shares')->with('moneySubject'),
+            'partyLinks' => fn (HasMany $query) => $query->where('party_id', $this->party->getKey())
+                ->where('role', PartyRole::Counterparty->value)->where('is_primary', true),
+        ])->withCount('obligations')
             ->latest('records.created_at')
             ->latest('records.id')
             ->paginate(30, pageName: 'recordsPage');
