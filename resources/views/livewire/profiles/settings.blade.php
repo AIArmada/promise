@@ -13,6 +13,12 @@
     <section class="app-card rounded-2xl p-5 sm:p-7">
         <form wire:submit="save" class="space-y-5">
             <flux:input wire:model="name" label="Profile name" required />
+            <flux:select wire:model="countryCode" :label="__('app.profile_country')" :description="__('app.profile_country_description')">
+                <option value="">{{ __('app.country_unspecified') }}</option>
+                @foreach ($countries as $countryCodeOption => $countryName)
+                    <option value="{{ $countryCodeOption }}">{{ $countryName }}</option>
+                @endforeach
+            </flux:select>
             <flux:select wire:model="timezone" label="Timezone" required>
                 @foreach ($timezones as $timezoneOption)
                     <option value="{{ $timezoneOption }}">{{ $timezoneOption }}</option>

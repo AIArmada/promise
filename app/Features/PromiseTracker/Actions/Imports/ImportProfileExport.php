@@ -17,7 +17,9 @@ use App\Features\PromiseTracker\Domain\Enums\PartyRole;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
+use App\Features\PromiseTracker\Domain\Geography\Country;
 use App\Features\PromiseTracker\Domain\Money\Currency;
+use App\Features\PromiseTracker\Domain\Queries\AgreementSnapshot;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\FinancialProfile;
@@ -41,6 +43,7 @@ final readonly class ImportProfileExport
     public function __construct(
         private readonly ActivityLogger $activityLogger,
         private readonly ChargeTermsHash $chargeTermsHash,
+        private readonly AgreementSnapshot $agreementSnapshot,
     ) {}
 
     public function handle(User $user, ImportProfileExportData $data): FinancialProfile
@@ -83,7 +86,7 @@ final readonly class ImportProfileExport
     }
 
     /**
-     * @param  array{version: 2, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>}  $payload
+     * @param  array{version: 3, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>}  $payload
      * @param  list<string>  $storedPaths
      */
     private function restore(User $user, array $payload, ZipArchive $archive, array &$storedPaths): FinancialProfile
@@ -91,6 +94,14 @@ final readonly class ImportProfileExport
         $profilePayload = $payload['profile'];
         $baseCurrency = strtoupper($this->requiredString($profilePayload, 'base_currency'));
         $timezone = $this->requiredString($profilePayload, 'timezone');
+        if (! array_key_exists('country_code', $profilePayload)) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+        }
+        $country = $this->optionalString($profilePayload, 'country_code');
+        if ($country !== null && ! Country::isSupported($country)) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+        }
+
         if (! Currency::isSupported($baseCurrency) || ! in_array($timezone, timezone_identifiers_list(), true)) {
             throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
         }
@@ -98,6 +109,7 @@ final readonly class ImportProfileExport
         $profile = $user->financialProfiles()->create([
             'name' => $this->requiredString($profilePayload, 'name').' '.__('promises.restored_suffix'),
             'base_currency' => $baseCurrency,
+            'country_code' => $country,
             'timezone' => $timezone,
             'is_archived' => false,
             'interest_free_mode' => $this->optionalBool($profilePayload, 'interest_free_mode', true),
@@ -109,7 +121,7 @@ final readonly class ImportProfileExport
             'accepted_at' => now(),
         ]);
 
-        $partyIds = $this->restoreParties($profile, $payload['parties']);
+        $partyIds = $this->restoreParties($profile, $user, $payload['parties']);
         $maps = [
             'records' => [],
             'obligations' => [],
@@ -138,7 +150,7 @@ final readonly class ImportProfileExport
                     $pendingChargeTerms[] = [$obligation, $obligationData['charge_terms']];
                 }
             }
-            $this->restoreRecordShares($record, $recordData, $user);
+            $this->restoreRecordShares($record, $recordData, $user, $maps['obligations']);
         }
 
         $this->restoreMovementLinks($pendingMovementLinks, $maps['movements']);
@@ -164,22 +176,26 @@ final readonly class ImportProfileExport
         return $profile;
     }
 
-    /** @return array{version: 2, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>} */
+    /** @return array{version: 3, profile: array<string, mixed>, parties: list<array<string, mixed>>, records: list<array<string, mixed>>, attachments: list<array<string, mixed>>} */
     private function validatedPayload(mixed $decoded): array
     {
         if (! is_array($decoded)) {
             throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
         }
-        if (($decoded['version'] ?? null) !== 2) {
+        if (($decoded['version'] ?? null) !== 3) {
             throw ValidationException::withMessages(['file' => __('promises.restore_version_unsupported')]);
         }
 
-        if (! is_array($decoded['profile'] ?? null)) {
+        if (($decoded['restorable'] ?? null) === false) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_export_partial')]);
+        }
+
+        if (($decoded['restorable'] ?? null) !== true || ! is_array($decoded['profile'] ?? null)) {
             throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
         }
 
         return [
-            'version' => 2,
+            'version' => 3,
             'profile' => $decoded['profile'],
             'parties' => $this->listOfArrays($decoded['parties'] ?? null),
             'records' => $this->listOfArrays($decoded['records'] ?? null),
@@ -218,17 +234,19 @@ final readonly class ImportProfileExport
     /** @param list<array<string, mixed>> $parties
      * @return array<string, Party>
      */
-    private function restoreParties(FinancialProfile $profile, array $parties): array
+    private function restoreParties(FinancialProfile $profile, User $user, array $parties): array
     {
         $partyIds = [];
         foreach ($parties as $partyData) {
             $oldId = $this->requiredUuid($partyData, 'id');
             $kind = PartyKind::tryFrom($this->requiredString($partyData, 'kind'));
             $status = PartyStatus::tryFrom($this->requiredString($partyData, 'status'));
-            if ($kind === null || $status === null || isset($partyIds[$oldId])) {
+            $visibility = RecordVisibility::tryFrom($this->requiredString($partyData, 'visibility'));
+            if ($kind === null || $status === null || $visibility === null || isset($partyIds[$oldId])) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
             $partyIds[$oldId] = $profile->parties()->create([
+                'private_owner_id' => $visibility->partyOwnerId($user->getKey()),
                 'kind' => $kind,
                 'display_name' => $this->requiredString($partyData, 'name'),
                 'status' => $status,
@@ -243,20 +261,23 @@ final readonly class ImportProfileExport
      */
     private function restoreRecord(FinancialProfile $profile, User $user, array $recordData, array $partyIds): Record
     {
+        $visibility = RecordVisibility::tryFrom($this->requiredString($recordData, 'visibility'));
+        if ($visibility === null) {
+            throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+        }
+
         $record = $profile->records()->create([
             'created_by' => $user->getKey(),
             'title' => $this->requiredString($recordData, 'title'),
             'note' => $this->optionalString($recordData, 'note'),
             'is_archived' => $this->optionalBool($recordData, 'is_archived', false),
-            'visibility' => ($recordData['visibility'] ?? null) === RecordVisibility::Private->value
-                ? RecordVisibility::Private
-                : RecordVisibility::Shared,
+            'visibility' => $visibility,
         ]);
 
         foreach ($this->listOfArrays($recordData['parties'] ?? null) as $linkData) {
             $partyId = $partyIds[$this->requiredUuid($linkData, 'id')] ?? null;
             $role = PartyRole::tryFrom($this->requiredString($linkData, 'role'));
-            if (! $partyId instanceof Party || $role === null) {
+            if (! $partyId instanceof Party || $role === null || $partyId->private_owner_id !== $visibility->partyOwnerId($user->getKey())) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
             $record->partyLinks()->create([
@@ -331,7 +352,7 @@ final readonly class ImportProfileExport
         foreach ($shares as $shareData) {
             $party = $partyIds[$this->requiredUuid($shareData, 'party_id')] ?? null;
             $shareBps = $this->requiredInt($shareData, 'share_bps');
-            if (! $party instanceof Party || $shareBps < 1 || $shareBps > 10000 || in_array($party->getKey(), $sharePartyIds, true)) {
+            if (! $party instanceof Party || $party->private_owner_id !== $obligation->record->visibility->partyOwnerId((string) $obligation->record->created_by) || $shareBps < 1 || $shareBps > 10000 || in_array($party->getKey(), $sharePartyIds, true)) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
             $sharePartyIds[] = $party->getKey();
@@ -382,6 +403,10 @@ final readonly class ImportProfileExport
     {
         foreach ($this->listOfArrays($obligationData['confirmed_movements'] ?? null) as $movementData) {
             $oldId = $this->requiredUuid($movementData, 'id');
+            if (isset($maps['movements'][$oldId])) {
+                throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+            }
+
             $entry = MoneyEntry::tryFrom($this->requiredString($movementData, 'entry'));
             $status = MovementStatus::tryFrom($this->requiredString($movementData, 'status'));
             $currency = strtoupper($this->requiredString($movementData, 'currency'));
@@ -407,8 +432,15 @@ final readonly class ImportProfileExport
                 'calculation' => $calculation,
             ]);
             $maps['movements'][$oldId] = $movement;
-            if (is_string($movementData['linked_movement_id'] ?? null)) {
-                $pendingMovementLinks[] = ['movement_id' => $oldId, 'linked_movement_id' => $movementData['linked_movement_id']];
+            $linkedId = $movementData['linked_movement_id'] ?? null;
+            if ($entry === MoneyEntry::Offset) {
+                if (! is_string($linkedId) || ! Str::isUuid($linkedId) || ($calculation['counterparty_agreement_attested'] ?? null) !== true) {
+                    throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+                }
+
+                $pendingMovementLinks[] = ['movement_id' => $oldId, 'linked_movement_id' => $linkedId];
+            } elseif ($linkedId !== null) {
+                throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
         }
     }
@@ -442,12 +474,24 @@ final readonly class ImportProfileExport
      */
     private function restoreMovementLinks(array $links, array $movements): void
     {
+        $targets = array_column($links, 'linked_movement_id', 'movement_id');
+
         foreach ($links as $link) {
             $movement = $movements[$link['movement_id']] ?? null;
             $linkedMovement = $movements[$link['linked_movement_id']] ?? null;
-            if (! $movement instanceof MoneyMovement || ! $linkedMovement instanceof MoneyMovement) {
+            if (! $movement instanceof MoneyMovement
+                || ! $linkedMovement instanceof MoneyMovement
+                || $movement->obligation_id === $linkedMovement->obligation_id
+                || $movement->entry !== MoneyEntry::Offset
+                || $linkedMovement->entry !== MoneyEntry::Offset
+                || ($targets[$link['linked_movement_id']] ?? null) !== $link['movement_id']
+                || $movement->status !== $linkedMovement->status
+                || $movement->currency !== $linkedMovement->currency
+                || $movement->amount_minor !== $linkedMovement->amount_minor
+                || $movement->occurred_on->toDateString() !== $linkedMovement->occurred_on->toDateString()) {
                 throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
             }
+
             $movement->forceFill(['linked_movement_id' => $linkedMovement->getKey()])->save();
         }
     }
@@ -482,8 +526,7 @@ final readonly class ImportProfileExport
     {
         foreach ($terms as [$obligation, $termData]) {
             $mode = $this->requiredString($termData, 'mode');
-            $isFormal = $this->optionalBool($termData, 'is_formal', false);
-            if ($mode === 'auto_apply' && ! $isFormal) {
+            if ($mode === 'auto_apply') {
                 $mode = 'auto_propose';
             }
             $terms = $obligation->chargeTerms()->create([
@@ -498,13 +541,9 @@ final readonly class ImportProfileExport
                 'penalty_kind' => $this->requiredString($termData, 'penalty_kind'),
                 'penalty_value' => $this->optionalInt($termData, 'penalty_value'),
                 'allocation_order' => $this->requiredString($termData, 'allocation_order'),
-                'is_formal' => $isFormal,
-                'auto_apply_on_acceptance' => $this->optionalBool($termData, 'auto_apply_on_acceptance', false),
+                'is_formal' => false,
                 'next_charge_on' => $this->optionalString($termData, 'next_charge_on'),
                 'last_charge_on' => $this->optionalString($termData, 'last_charge_on'),
-                'accepted_terms_hash' => null,
-                'accepted_at' => null,
-                'accepted_name' => null,
                 'fixed_total_agreed_upfront_at' => null,
                 'fixed_total_agreed_upfront_by' => null,
                 'fixed_total_posted_at' => $this->optionalString($termData, 'fixed_total_posted_at'),
@@ -514,17 +553,44 @@ final readonly class ImportProfileExport
         }
     }
 
-    /** @param array<string, mixed> $recordData */
-    private function restoreRecordShares(Record $record, array $recordData, User $user): void
+    /**
+     * @param  array<string, mixed>  $recordData
+     * @param  array<string, Obligation>  $obligations
+     */
+    private function restoreRecordShares(Record $record, array $recordData, User $user, array $obligations): void
     {
         foreach ($this->listOfArrays($recordData['shares'] ?? null) as $shareData) {
+            $disputedAt = $this->optionalString($shareData, 'disputed_at');
+            $disputedObligation = null;
+            if ($disputedAt !== null) {
+                $disputedObligation = $obligations[$this->requiredUuid($shareData, 'disputed_obligation_id')] ?? null;
+                if ($disputedObligation === null || $disputedObligation->record_id !== $record->getKey()) {
+                    throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+                }
+            }
+
+            $acknowledgedAt = $this->optionalString($shareData, 'acknowledged_at');
+            $acknowledgedHash = null;
+            $acknowledgedSnapshot = null;
+            if ($acknowledgedAt !== null) {
+                $acknowledgedHash = $this->requiredString($shareData, 'acknowledged_hash');
+                $acknowledgedSnapshot = $shareData['acknowledged_snapshot'] ?? null;
+                if (! is_array($acknowledgedSnapshot) || ! hash_equals($acknowledgedHash, $this->agreementSnapshot->hash($acknowledgedSnapshot))) {
+                    throw ValidationException::withMessages(['file' => __('promises.restore_zip_invalid')]);
+                }
+            }
+
             $record->shares()->create([
                 'token_hash' => hash('sha256', Str::random(64)),
                 'created_by' => $user->getKey(),
-                'expires_at' => $this->optionalString($shareData, 'expires_at'),
-                'acknowledged_at' => $this->optionalString($shareData, 'acknowledged_at'),
+                'expires_at' => $this->requiredString($shareData, 'expires_at'),
+                'acknowledged_at' => $acknowledgedAt,
+                'acknowledged_hash' => $acknowledgedHash,
+                'acknowledged_snapshot' => $acknowledgedSnapshot,
+                'revoked_at' => now(),
                 'acknowledged_name' => $this->optionalString($shareData, 'acknowledged_name'),
-                'disputed_at' => $this->optionalString($shareData, 'disputed_at'),
+                'disputed_at' => $disputedAt,
+                'disputed_obligation_id' => $disputedObligation?->getKey(),
                 'disputed_name' => $this->optionalString($shareData, 'disputed_name'),
                 'dispute_note' => $this->optionalString($shareData, 'dispute_note'),
             ]);

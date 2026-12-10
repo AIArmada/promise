@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\AcceptInvitationController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\AttachmentController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\LocaleController;
+use App\Features\PromiseTracker\EntryPoints\Http\Controllers\PartyStatementController;
+use App\Features\PromiseTracker\EntryPoints\Http\Controllers\PrivateNotesExportController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\ProfileExportController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\RecordShareController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\StaffMfaChallengeController;
@@ -21,6 +23,7 @@ use App\Features\PromiseTracker\EntryPoints\Livewire\Profiles\Tokens as ProfileT
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Create as CreatePromise;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Index as PromisesIndex;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as ShowPromise;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Today\Index as TodayIndex;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Services\ProfileAccess;
 use Illuminate\Support\Facades\Route;
@@ -35,7 +38,7 @@ Route::middleware('web')->prefix('/')->group(function (): void {
 
             $profile = app(ProfileAccess::class)->accessibleProfiles($user)->firstOrFail();
 
-            return redirect()->route('promises.index', ['profile' => $profile]);
+            return redirect()->route('today.index', ['profile' => $profile]);
         });
     });
 
@@ -68,11 +71,22 @@ Route::middleware('web')->prefix('/')->group(function (): void {
     });
 
     Route::middleware(['auth', 'verified'])->group(function (): void {
+        Route::prefix('settings/private-recovery')->name('private-recovery.')->middleware('password.confirm')->group(function (): void {
+            Route::get('/', [ProfileExportController::class, 'recoveryIndex'])->name('index');
+            Route::get('{membership}', [ProfileExportController::class, 'recover'])->middleware('throttle:5,1')->name('download');
+            Route::post('{membership}/transfer', [ProfileExportController::class, 'transfer'])->middleware('throttle:5,1')->name('transfer');
+        });
+        Route::prefix('settings/private-notes')->name('private-notes.')->middleware('password.confirm')->group(function (): void {
+            Route::get('export', PrivateNotesExportController::class)->middleware('throttle:5,1')->name('export');
+        });
         Route::name('notifications.')->group(function (): void {
             Route::get('notifications', NotificationCenter::class)->name('index');
         });
         Route::name('help.')->group(function (): void {
             Route::view('help/promise-support', 'help.promise-support')->name('promise-support');
+        });
+        Route::name('today.')->group(function (): void {
+            Route::get('p/{profile}/today', TodayIndex::class)->name('index');
         });
         Route::prefix('p/{profile}/promises')->name('promises.')->group(function (): void {
             Route::get('/', PromisesIndex::class)->name('index');
@@ -82,6 +96,7 @@ Route::middleware('web')->prefix('/')->group(function (): void {
         Route::prefix('p/{profile}/people')->name('people.')->group(function (): void {
             Route::get('/', PeopleIndex::class)->name('index');
             Route::get('{party}', PartyShow::class)->scopeBindings()->name('show');
+            Route::get('{party}/statement', PartyStatementController::class)->scopeBindings()->middleware('throttle:10,1')->name('statement');
         });
         Route::name('members.')->group(function (): void {
             Route::get('p/{profile}/settings/members', MembersIndex::class)->name('index');

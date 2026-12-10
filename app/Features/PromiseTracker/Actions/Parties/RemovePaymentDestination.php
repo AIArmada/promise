@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\PromiseTracker\Actions\Parties;
 
+use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\PaymentDestination;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
@@ -20,8 +21,11 @@ final readonly class RemovePaymentDestination
         Gate::forUser($user)->authorize('managePaymentDestinations', $destination->party);
 
         DB::transaction(function () use ($user, $destination): void {
-            $locked = PaymentDestination::query()->whereKey($destination->getKey())->lockForUpdate()->firstOrFail();
-            $locked->loadMissing('party.profile');
+            $party = Party::query()->whereKey($destination->party_id)->lockForUpdate()->firstOrFail();
+            Gate::forUser($user)->authorize('managePaymentDestinations', $party);
+            $locked = PaymentDestination::query()->whereKey($destination->getKey())->where('party_id', $party->getKey())->lockForUpdate()->firstOrFail();
+            $party->loadMissing('profile');
+            $locked->setRelation('party', $party);
             $this->activityLogger->record($locked->party->profile, $user, $locked, 'payment_destination_removed');
             $locked->delete();
         });

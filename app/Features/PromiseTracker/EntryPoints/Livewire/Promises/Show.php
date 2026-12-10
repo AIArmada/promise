@@ -71,6 +71,7 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Money\LargestRemainderAllocator;
 use App\Features\PromiseTracker\Domain\Money\Money;
 use App\Features\PromiseTracker\Domain\Presenters\HijriDatePresenter;
+use App\Features\PromiseTracker\Domain\Queries\AttachmentVisibilityQuery;
 use App\Features\PromiseTracker\Domain\Queries\BalanceBreakdown;
 use App\Features\PromiseTracker\Domain\Queries\ChargeSchedulePreview;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
@@ -79,6 +80,7 @@ use App\Features\PromiseTracker\Domain\Queries\OutstandingQuantity;
 use App\Features\PromiseTracker\Domain\Queries\PromiseShowData;
 use App\Features\PromiseTracker\Domain\Queries\RecordActivity;
 use App\Features\PromiseTracker\Domain\Queries\RecordStatusQuery;
+use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
@@ -87,7 +89,9 @@ use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -100,6 +104,9 @@ final class Show extends Component
 
     public Record $record;
 
+    #[Locked]
+    public string $selectedObligationId;
+
     public bool $editingDetails = false;
 
     public string $promiseTitle = '';
@@ -107,6 +114,8 @@ final class Show extends Component
     public ?string $promiseDueOn = null;
 
     public string $partialAmount = '';
+
+    public string $paymentOccurredOn = '';
 
     public string $movementNote = '';
 
@@ -200,8 +209,6 @@ final class Show extends Component
 
     public bool $chargeIsFormal = false;
 
-    public bool $chargeAutoApplyOnAcceptance = false;
-
     public bool $fixedTotalAgreedUpfront = false;
 
     public ?TemporaryUploadedFile $evidenceFile = null;
@@ -226,17 +233,23 @@ final class Show extends Component
 
     public function mount(FinancialProfile $profile, Record $record): void
     {
+        abort_unless($record->profile_id === $profile->getKey() && Gate::allows('view', $record), 404);
         $this->profile = $profile;
         $this->record = $record;
+        $requestedPart = request()->query('part');
+        abort_unless($requestedPart === null || (is_string($requestedPart) && Str::isUuid($requestedPart)), 404);
+        $this->selectedObligationId = (string) ($requestedPart === null
+            ? $record->obligations()->firstOrFail()->getKey()
+            : $this->obligationForRecord($requestedPart)->getKey());
         $this->recordNote = (string) ($record->note ?? '');
         $this->visibility = $record->visibility;
         $this->promiseTitle = $record->title;
-        $this->promiseDueOn = $record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
-        $this->quantityReturnedOn = today()->toDateString();
-        $this->reminderDate = today()->addDay()->toDateString();
-        $this->instalmentFirstDueOn = today()->addMonthNoOverflow()->toDateString();
-        abort_unless(Gate::allows('view', $record), 404);
-        $this->manualChargeOccurredOn = today()->toDateString();
+        $this->promiseDueOn = $this->primaryObligation()->due_on?->toDateString();
+        $this->paymentOccurredOn = today($profile->timezone)->toDateString();
+        $this->quantityReturnedOn = today($this->profile->timezone)->toDateString();
+        $this->reminderDate = today($this->profile->timezone)->addDay()->toDateString();
+        $this->instalmentFirstDueOn = today($this->profile->timezone)->addMonthNoOverflow()->toDateString();
+        $this->manualChargeOccurredOn = today($this->profile->timezone)->toDateString();
         $this->loadChargeForm();
         foreach ($record->obligations()->with('shares')->get() as $obligation) {
             $this->shareRows[$obligation->getKey()] = array_values($obligation->shares
@@ -248,6 +261,33 @@ final class Show extends Component
                 ->values()
                 ->all());
         }
+    }
+
+    public function selectObligation(string $obligationId): void
+    {
+        abort_unless(Gate::allows('view', $this->record), 404);
+        $obligation = $this->obligationForRecord($obligationId);
+        if ($this->selectedObligationId === $obligationId) {
+            return;
+        }
+
+        $this->selectedObligationId = $obligationId;
+        $this->reset([
+            'editingDetails', 'partialAmount', 'movementNote', 'forgiveAmount', 'writeOffAmount',
+            'quantityReturn', 'completionNote', 'reopenReason', 'manualChargeEntry', 'manualChargeAmount',
+            'manualChargeNote', 'instalmentCount', 'instalmentFrequency', 'instalmentPayDayOfMonth',
+            'reminderChannel', 'messageTemplate', 'voidReason', 'evidenceFile', 'evidenceLinkUrl',
+            'evidenceCategory', 'evidenceMovementId', 'evidenceReturnId', 'showEvidenceForm',
+        ]);
+        $this->promiseTitle = $this->record->title;
+        $this->promiseDueOn = $obligation->due_on?->toDateString();
+        $this->paymentOccurredOn = today($this->profile->timezone)->toDateString();
+        $this->quantityReturnedOn = $this->paymentOccurredOn;
+        $this->manualChargeOccurredOn = $this->paymentOccurredOn;
+        $this->reminderDate = today($this->profile->timezone)->addDay()->toDateString();
+        $this->instalmentFirstDueOn = today($this->profile->timezone)->addMonthNoOverflow()->toDateString();
+        $this->resetValidation();
+        $this->loadChargeForm();
     }
 
     public function updatedChargeTotalPayable(string $value): void
@@ -400,7 +440,7 @@ final class Show extends Component
     {
         Gate::authorize('update', $this->record);
         $this->promiseTitle = $this->record->title;
-        $this->promiseDueOn = $this->record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
+        $this->promiseDueOn = $this->primaryObligation()->due_on?->toDateString();
         $this->editingDetails = true;
     }
 
@@ -410,7 +450,7 @@ final class Show extends Component
         abort_unless($user instanceof User, 401);
         $this->record = $updatePromiseDetails->handle($user, $this->record, UpdatePromiseDetailsData::fromInput([
             'recordId' => $this->record->getKey(),
-            'obligationId' => $this->record->obligations()->oldest('created_at')->oldest('id')->value('id'),
+            'obligationId' => $this->primaryObligation()->getKey(),
             'title' => $this->promiseTitle,
             'dueOn' => $this->promiseDueOn,
         ]));
@@ -430,16 +470,19 @@ final class Show extends Component
     {
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
-        $query = $promiseShowData->restartQuery($this->record);
+        Gate::authorize('view', $this->record);
+        $prefill = $promiseShowData->prefill($this->record);
         $deleteRecord->handle($user, $this->record);
-        $this->redirectRoute('promises.create', ['profile' => $this->profile] + $query, navigate: true);
+        session()->flash('promise-prefill.'.$user->getKey().'.'.$this->profile->getKey(), $prefill);
+        $this->redirectRoute('promises.create', ['profile' => $this->profile], navigate: true);
     }
 
     public function addAnotherLikeThis(PromiseShowData $promiseShowData): void
     {
         Gate::authorize('createObligation', $this->profile);
-        $query = $promiseShowData->restartQuery($this->record);
-        $this->redirectRoute('promises.create', ['profile' => $this->profile] + $query, navigate: true);
+        Gate::authorize('view', $this->record);
+        session()->flash('promise-prefill.'.$this->user()->getKey().'.'.$this->profile->getKey(), $promiseShowData->prefill($this->record));
+        $this->redirectRoute('promises.create', ['profile' => $this->profile], navigate: true);
     }
 
     public function archive(ArchiveRecord $archiveRecord): void
@@ -504,11 +547,11 @@ final class Show extends Component
         $this->record->refresh();
     }
 
-    public function detachEvidence(string $attachmentId, DetachEvidence $detachEvidence): void
+    public function detachEvidence(string $attachmentId, DetachEvidence $detachEvidence, AttachmentVisibilityQuery $attachments, RecordVisibilityQuery $records): void
     {
-        $attachment = $this->profile->attachments()->whereKey($attachmentId)->firstOrFail();
-        $user = Auth::user();
-        abort_unless($user instanceof User, 401);
+        $user = $this->user();
+        $recordIds = $records->forProfile($this->profile, $user)->whereKey($this->record->getKey())->select('records.id');
+        $attachment = $attachments->forRecords($this->profile, $recordIds, false)->whereKey($attachmentId)->firstOrFail();
         $detachEvidence->handle($user, $attachment);
         $this->record->refresh();
     }
@@ -523,10 +566,12 @@ final class Show extends Component
         $data = RecordMovementData::settlementFromInput([
             'amount' => $this->partialAmount,
             'note' => $this->movementNote,
-        ], $currency, today()->toDateString());
+            'occurredOn' => $this->paymentOccurredOn,
+        ], $currency, today($this->profile->timezone)->toDateString());
         $recordMovement->handle($user, $obligation, $data);
         $outstandingBalance->forget($obligation);
         $this->partialAmount = '';
+        $this->paymentOccurredOn = today($this->profile->timezone)->toDateString();
         $this->movementNote = '';
         $this->record->refresh();
     }
@@ -581,7 +626,6 @@ final class Show extends Component
             'penaltyValue' => $this->chargePenaltyValue,
             'allocationOrder' => $this->chargeAllocationOrder,
             'isFormal' => $this->chargeIsFormal,
-            'autoApplyOnAcceptance' => $this->chargeAutoApplyOnAcceptance,
             'fixedTotalAgreedUpfront' => $this->fixedTotalAgreedUpfront,
         ]));
         $this->record->refresh();
@@ -591,7 +635,7 @@ final class Show extends Component
     public function generateChargesNow(GenerateCharges $generateCharges): void
     {
         $obligation = $this->moneyObligation();
-        $generateCharges->forObligation($obligation, now($this->profile->timezone));
+        $generateCharges->forObligation($obligation, now($this->profile->timezone), $this->user());
         $this->record->refresh();
     }
 
@@ -752,9 +796,12 @@ final class Show extends Component
         LargestRemainderAllocator $shareAllocator,
         HijriDatePresenter $hijriDatePresenter,
     ): View {
+        abort_unless($this->record->profile_id === $this->profile->getKey() && Gate::allows('view', $this->record), 404);
+
         $obligations = $promiseShowData->obligations($this->record);
         $this->record->loadMissing('attachments', 'partyLinks.party');
-        $obligation = $obligations->firstOrFail();
+        $obligation = $obligations->first(fn (Obligation $part): bool => $part->getKey() === $this->selectedObligationId);
+        abort_unless($obligation instanceof Obligation, 404);
         $hijriDueDates = [];
         if ($this->profile->show_hijri) {
             foreach ($obligations as $part) {
@@ -763,7 +810,7 @@ final class Show extends Component
                 }
             }
         }
-        $chargeObligation = $obligations->first(fn (Obligation $part): bool => $part->subject_type === SubjectType::Money);
+        $chargeObligation = $obligation->subject_type === SubjectType::Money ? $obligation : null;
         $moneyBalances = $outstandingBalance->forObligations(
             $obligations->filter(static fn (Obligation $part): bool => $part->subject_type === SubjectType::Money)->values(),
         );
@@ -791,7 +838,7 @@ final class Show extends Component
             ? $balanceBreakdown->forObligation($chargeObligation)
             : [];
         $chargeTerms = $chargeObligation?->chargeTerms;
-        $chargeTermsAccepted = false;
+        $chargeTermsAttested = false;
         $chargeTermsGuardedAccrual = false;
         $chargeTermsGuardedPenalty = false;
         $chargePreview = [];
@@ -836,9 +883,9 @@ final class Show extends Component
                 && $chargeTerms instanceof ObligationChargeTerm
                 && $chargeTerms->penalty_kind === 'percent_of_overdue';
 
-            if ($chargeTerms instanceof ObligationChargeTerm && $chargeTerms->accepted_terms_hash !== null) {
+            if ($chargeTerms instanceof ObligationChargeTerm) {
                 $currentTermsHash = $chargeTermsHash->forObligation($chargeObligation);
-                $chargeTermsAccepted = hash_equals((string) $chargeTerms->accepted_terms_hash, $currentTermsHash);
+                $chargeTermsAttested = $chargeTermsHash->isAttested($chargeTerms, $currentTermsHash);
             }
 
             $previewTerms = new ObligationChargeTerm([
@@ -893,7 +940,7 @@ final class Show extends Component
             'movements' => $obligation->moneyMovements,
             'chargeObligation' => $chargeObligation,
             'chargeTerms' => $chargeTerms,
-            'chargeTermsAccepted' => $chargeTermsAccepted,
+            'chargeTermsAttested' => $chargeTermsAttested,
             'chargeTermsGuardedAccrual' => $chargeTermsGuardedAccrual,
             'chargeTermsGuardedPenalty' => $chargeTermsGuardedPenalty,
             'chargePreview' => $chargePreview,
@@ -913,7 +960,7 @@ final class Show extends Component
             'instalmentPaid' => $instalmentPaid,
             'canRegenerateInstalments' => $canRegenerateInstalments,
             'shareAmounts' => $shareAmounts,
-            'shareParties' => $this->profile->parties()->where('status', 'active')->orderBy('display_name')->get(),
+            'shareParties' => $this->profile->parties()->inNamespace($this->record->visibility->partyOwnerId($this->user()->getKey()))->where('status', 'active')->orderBy('display_name')->get(),
             'guarantors' => $this->record->partyLinks->where('role', PartyRole::Guarantor),
             'hijriDueDates' => $hijriDueDates,
         ])->layout('layouts.app', ['title' => $this->record->title]);
@@ -950,6 +997,7 @@ final class Show extends Component
     private function moneyObligation(): Obligation
     {
         return $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Money->value)
             ->with('moneySubject')
             ->firstOrFail();
@@ -957,7 +1005,13 @@ final class Show extends Component
 
     private function loadChargeForm(): void
     {
+        $this->reset([
+            'chargeCurrency', 'chargeMode', 'chargeKind', 'chargeRate', 'chargeBasis', 'chargePeriod',
+            'chargeGraceDays', 'chargeCap', 'chargeTotalPayable', 'chargePenaltyKind', 'chargePenaltyValue',
+            'chargeAllocationOrder', 'chargeIsFormal', 'fixedTotalAgreedUpfront',
+        ]);
         $obligation = $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Money->value)
             ->with(['moneySubject', 'chargeTerms'])
             ->first();
@@ -989,7 +1043,6 @@ final class Show extends Component
                 : (string) $terms->penalty_value);
         $this->chargeAllocationOrder = $terms->allocation_order;
         $this->chargeIsFormal = $terms->is_formal;
-        $this->chargeAutoApplyOnAcceptance = $terms->auto_apply_on_acceptance;
         $this->fixedTotalAgreedUpfront = $terms->fixed_total_agreed_upfront_at !== null;
 
         if ($this->profile->interest_free_mode) {
@@ -1027,17 +1080,20 @@ final class Show extends Component
 
     private function primaryObligation(): Obligation
     {
-        return $this->record->obligations()->firstOrFail();
+        return $this->obligationForRecord($this->selectedObligationId);
     }
 
     private function obligationForRecord(string $obligationId): Obligation
     {
+        abort_unless(Str::isUuid($obligationId), 404);
+
         return $this->record->obligations()->whereKey($obligationId)->firstOrFail();
     }
 
     private function quantityObligation(): Obligation
     {
         return $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Quantity->value)
             ->with('quantitySubject')
             ->firstOrFail();
@@ -1046,6 +1102,7 @@ final class Show extends Component
     private function commitmentObligation(): Obligation
     {
         return $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Commitment->value)
             ->with('commitmentSubject')
             ->firstOrFail();

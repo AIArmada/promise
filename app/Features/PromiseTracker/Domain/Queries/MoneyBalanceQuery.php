@@ -7,7 +7,9 @@ namespace App\Features\PromiseTracker\Domain\Queries;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -79,8 +81,22 @@ final readonly class MoneyBalanceQuery
      */
     public function totalsForProfile(FinancialProfile $profile, User $viewer, ?array $recordIds = null): Collection
     {
+        $visibleRecords = $this->recordVisibilityQuery->forProfile($profile, $viewer)->select('records.id');
+        if ($recordIds !== null) {
+            $this->recordVisibilityQuery->withinIds($visibleRecords, $recordIds);
+        }
+
+        return $this->totalsForRecords($profile, $visibleRecords);
+    }
+
+    /**
+     * @param  EloquentBuilder<Record>  $visibleRecords
+     * @return Collection<int, \stdClass>
+     */
+    public function totalsForRecords(FinancialProfile $profile, EloquentBuilder $visibleRecords): Collection
+    {
         return DB::query()
-            ->fromSub($this->profileBalances($profile, $viewer, $recordIds), 'balances')
+            ->fromSub($this->balancesForRecords($profile, $visibleRecords), 'balances')
             ->where('balance', '!=', 0)
             ->selectRaw("currency, CASE WHEN (direction = 'payable' AND balance > 0) OR (direction = 'receivable' AND balance < 0) THEN 'to_pay' ELSE 'to_receive' END AS bucket, SUM(ABS(balance)) AS total")
             ->groupBy('currency', 'bucket')
@@ -97,6 +113,12 @@ final readonly class MoneyBalanceQuery
             $this->recordVisibilityQuery->withinIds($visibleRecordIds, $recordIds);
         }
 
+        return $this->balancesForRecords($profile, $visibleRecordIds);
+    }
+
+    /** @param EloquentBuilder<Record> $visibleRecordIds */
+    private function balancesForRecords(FinancialProfile $profile, EloquentBuilder $visibleRecordIds): Builder
+    {
         return DB::table('money_movements')
             ->join('obligations', 'obligations.id', '=', 'money_movements.obligation_id')
             ->join('records', 'records.id', '=', 'obligations.record_id')

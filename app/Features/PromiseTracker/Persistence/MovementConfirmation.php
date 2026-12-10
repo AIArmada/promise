@@ -105,11 +105,8 @@ final readonly class MovementConfirmation
             throw ValidationException::withMessages(['movement' => 'The charge proposal uses outdated terms.']);
         }
 
-        if ($isFixedTotal
-            && ! $terms->is_formal
-            && (! is_string($terms->accepted_terms_hash)
-                || ! hash_equals($currentTermsHash, $terms->accepted_terms_hash))) {
-            throw ValidationException::withMessages(['movement' => 'The fixed total terms must be accepted before confirmation.']);
+        if ($isFixedTotal && ! $this->chargeTermsHash->isAttested($terms, $currentTermsHash)) {
+            throw ValidationException::withMessages(['movement' => 'Attest to the current documented fixed total terms before confirmation.']);
         }
     }
 

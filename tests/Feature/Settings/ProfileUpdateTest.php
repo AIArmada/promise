@@ -2,6 +2,16 @@
 
 use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\MoneyMovement;
+use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\PaymentDestination;
+use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\SupportAccessGrant;
+use App\Features\PromiseTracker\Models\SupportCase;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -83,3 +93,183 @@ test('correct password must be provided to delete account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('account deletion cannot orphan a private record in another workspace', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $user->getKey(),
+        'visibility' => RecordVisibility::Private,
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account']);
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($record->fresh()->created_by)->toBe($user->getKey())
+        ->and($record->fresh()->visibility)->toBe(RecordVisibility::Private)
+        ->and(auth()->check())->toBeTrue();
+});
+
+test('account deletion cannot cascade a workspace ledger belonging to another creator', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'created_by' => $member->getKey(),
+        'visibility' => RecordVisibility::Private,
+    ]);
+
+    $this->actingAs($owner);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account']);
+
+    expect($owner->fresh())->not->toBeNull()
+        ->and($profile->fresh())->not->toBeNull()
+        ->and($record->fresh()->created_by)->toBe($member->getKey());
+});
+
+test('account deletion cannot cascade shared ledger history', function () {
+    $user = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $user->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $user->getKey(),
+        'visibility' => RecordVisibility::Shared,
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account']);
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($record->fresh())->not->toBeNull();
+});
+
+test('account deletion blocks retained external movement attribution before foreign key failure', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $owner->getKey(),
+        'visibility' => RecordVisibility::Shared,
+    ]);
+    $obligation = Obligation::factory()->for($record)->create();
+    $movement = MoneyMovement::factory()->for($obligation)->create(['recorded_by' => $user->getKey()]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_history_review'));
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($movement->fresh()->recorded_by)->toBe($user->getKey());
+});
+
+test('account deletion blocks private stored evidence instead of orphaning its file', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create(['profile_id' => $profile->getKey(), 'created_by' => $user->getKey(), 'visibility' => RecordVisibility::Private]);
+    $attachment = Attachment::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'attachable_id' => $record->getKey(),
+        'recorded_by' => $user->getKey(),
+        'disk_path' => 'attachments/private-file.pdf',
+        'link_url' => null,
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_evidence_review'));
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($attachment->fresh())->not->toBeNull();
+});
+
+test('account deletion preserves fixed-total attestation in another workspace', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $owner->getKey(),
+        'visibility' => RecordVisibility::Shared,
+    ]);
+    $obligation = Obligation::factory()->for($record)->create();
+    $terms = ObligationChargeTerm::factory()->create([
+        'obligation_id' => $obligation->getKey(),
+        'basis' => 'fixed_total',
+        'total_payable_minor' => 15000,
+        'fixed_total_agreed_upfront_at' => now(),
+        'fixed_total_agreed_upfront_by' => $user->getKey(),
+        'terms_hash' => str_repeat('a', 64),
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_history_review'));
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($terms->fresh()->fixed_total_agreed_upfront_by)->toBe($user->getKey())
+        ->and($terms->fresh()->fixed_total_agreed_upfront_at)->not->toBeNull()
+        ->and(auth()->check())->toBeTrue();
+});
+
+test('account deletion preserves external payment destination verification attribution', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $party = Party::factory()->create(['profile_id' => $owner->financialProfiles()->firstOrFail()->getKey()]);
+    $destination = PaymentDestination::factory()->for($party)->create([
+        'created_by' => $owner->getKey(),
+        'is_verified' => true,
+        'verified_by' => $user->getKey(),
+        'verified_at' => now(),
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_history_review'));
+
+    expect($destination->fresh()->verified_by)->toBe($user->getKey())
+        ->and($user->fresh())->not->toBeNull();
+});
+
+test('account deletion preserves support history attribution', function (string $field) {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $case = SupportCase::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'opened_by' => $owner->getKey(),
+    ]);
+    $subject = $field === 'closed_by'
+        ? tap($case, fn (SupportCase $case) => $case->update(['closed_by' => $user->getKey(), 'closed_at' => now()]))
+        : SupportAccessGrant::factory()->create(['case_id' => $case->getKey(), 'requested_by' => $owner->getKey(), $field => $user->getKey()]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_support_review'));
+
+    expect($subject->fresh()->getAttribute($field))->toBe($user->getKey())
+        ->and($user->fresh())->not->toBeNull();
+})->with(['closed_by', 'approved_by', 'revoked_by']);

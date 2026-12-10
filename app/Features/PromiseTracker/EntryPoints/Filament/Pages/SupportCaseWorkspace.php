@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Pages;
 
 use App\Features\PromiseTracker\Actions\Staff\RevokeProfileInvite;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
 use App\Features\PromiseTracker\Domain\Enums\SupportCaseStatus;
 use App\Features\PromiseTracker\Domain\Presenters\PaymentDestinationPresenter;
+use App\Features\PromiseTracker\Domain\Queries\AttachmentVisibilityQuery;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\ImportBatch;
@@ -95,7 +97,8 @@ class SupportCaseWorkspace extends Page
         $imports = [];
 
         if ($canViewRecords) {
-            $records = $profile->records()->with([
+            $sharedRecords = Record::query()->where('records.profile_id', $profile->getKey())->where('visibility', RecordVisibility::Shared->value);
+            $records = (clone $sharedRecords)->with([
                 'obligations.moneyMovements',
                 'obligations.quantityReturns',
                 'obligations.quantitySubject',
@@ -124,7 +127,7 @@ class SupportCaseWorkspace extends Page
                 ])->all(),
             ])->all();
 
-            $parties = $profile->parties()->with(['contacts', 'paymentDestinations'])->get()->map(
+            $parties = $profile->parties()->inNamespace(null)->with(['contacts', 'paymentDestinations'])->get()->map(
                 fn (Party $party): array => [
                     'name' => $party->display_name,
                     'contacts' => $party->contacts->map(fn (PartyContact $contact): array => ['label' => $contact->label, 'value' => $contact->value])->all(),
@@ -136,7 +139,7 @@ class SupportCaseWorkspace extends Page
                 fn (ImportBatch $batch): array => ['filename' => $batch->filename, 'row_count' => $batch->row_count, 'created_at' => $batch->created_at?->toDateTimeString()],
             )->all();
 
-            $attachments = $profile->attachments()->latest('created_at')->get([
+            $attachments = app(AttachmentVisibilityQuery::class)->forRecords($profile, (clone $sharedRecords)->select('records.id'))->latest('created_at')->get([
                 'original_name',
                 'category',
                 'mime',

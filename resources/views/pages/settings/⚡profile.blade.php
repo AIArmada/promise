@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\PromiseTracker\Concerns\ProfileValidationRules;
+use App\Features\PromiseTracker\Actions\Profiles\UpdateUserProfile;
 use App\Features\PromiseTracker\Actions\Data\UpdateUserLocaleData;
 use App\Features\PromiseTracker\Actions\Profiles\UpdateUserLocale;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
@@ -15,13 +15,11 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Profile settings')] class extends Component {
-    use ProfileValidationRules;
-
     public string $name = '';
     public string $email = '';
     public string $locale = 'en';
     public bool $reminderNotificationsEnabled = true;
-    public bool $shareAcceptedNotificationsEnabled = true;
+    public bool $shareAcknowledgedNotificationsEnabled = true;
     public bool $shareDisputedNotificationsEnabled = true;
 
     /**
@@ -36,26 +34,21 @@ new #[Title('Profile settings')] class extends Component {
         abort_unless($user instanceof User, 401);
         $preferences = app(SetNotificationPreference::class);
         $this->reminderNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ReminderDue);
-        $this->shareAcceptedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareAccepted);
+        $this->shareAcknowledgedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareAcknowledged);
         $this->shareDisputedNotificationsEnabled = $preferences->isEnabled($user, NotificationType::ShareDisputed);
     }
 
     /**
      * Update the profile information for the currently authenticated user.
      */
-    public function updateProfileInformation(): void
+    public function updateProfileInformation(UpdateUserProfile $updateUserProfile): void
     {
         $user = Auth::user();
+        abort_unless($user instanceof User, 401);
 
-        $validated = $this->validate($this->profileRules($user->id));
-
-        $user->fill($validated);
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
+        $updated = $updateUserProfile->handle($user, ['name' => $this->name, 'email' => $this->email]);
+        $this->name = $updated->name;
+        $this->email = $updated->email;
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
@@ -79,9 +72,9 @@ new #[Title('Profile settings')] class extends Component {
         Flux::toast(variant: 'success', text: $enabled ? __('Reminder notifications enabled.') : __('Reminder notifications disabled.'));
     }
 
-    public function updatedShareAcceptedNotificationsEnabled(bool $enabled): void
+    public function updatedShareAcknowledgedNotificationsEnabled(bool $enabled): void
     {
-        $this->updateNotificationPreference(NotificationType::ShareAccepted, $enabled, 'Share acceptance notifications');
+        $this->updateNotificationPreference(NotificationType::ShareAcknowledged, $enabled, 'Share acknowledgement notifications');
     }
 
     public function updatedShareDisputedNotificationsEnabled(bool $enabled): void
@@ -188,14 +181,24 @@ new #[Title('Profile settings')] class extends Component {
                 <span><span class="font-medium">Due reminders</span><span class="block text-zinc-500">Notify me when a reminder reaches its due date.</span></span>
             </label>
             <label class="mt-4 flex items-start gap-3 text-sm">
-                <input wire:model.live="shareAcceptedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
-                <span><span class="font-medium">Share accepted</span><span class="block text-zinc-500">Notify me when someone accepts shared terms.</span></span>
+                <input wire:model.live="shareAcknowledgedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
+                <span><span class="font-medium">{{ __('app.share_acknowledged_label') }}</span><span class="block text-zinc-500">{{ __('app.share_acknowledged_help') }}</span></span>
             </label>
             <label class="mt-4 flex items-start gap-3 text-sm">
                 <input wire:model.live="shareDisputedNotificationsEnabled" type="checkbox" class="mt-1 rounded border-zinc-300 text-emerald-600" />
                 <span><span class="font-medium">Share disputed</span><span class="block text-zinc-500">Notify me when someone disputes a shared promise.</span></span>
             </label>
         </div>
+
+        @if ($this->showDeleteUser)
+            <div class="my-6 space-y-2 border-t border-zinc-200/80 pt-6 dark:border-zinc-700/80">
+                <flux:heading size="sm">{{ __('app.private_recovery_title') }}</flux:heading>
+                <flux:text>{{ __('app.private_recovery_intro') }}</flux:text>
+                <flux:button :href="route('private-recovery.index')">{{ __('app.private_recovery_title') }}</flux:button>
+                <flux:button :href="route('private-notes.export')">{{ __('app.export_private_notes') }}</flux:button>
+                <flux:text>{{ __('app.export_private_notes_intro') }}</flux:text>
+            </div>
+        @endif
 
         @if ($this->showDeleteUser)
             <livewire:pages::settings.delete-user-form />

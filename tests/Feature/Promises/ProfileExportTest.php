@@ -1,13 +1,19 @@
 <?php
 
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
+use App\Features\PromiseTracker\Actions\Data\OffsetObligationsData;
 use App\Features\PromiseTracker\Actions\Data\RecordGuarantorData;
 use App\Features\PromiseTracker\Actions\Data\RecordQuantityReturnData;
 use App\Features\PromiseTracker\Actions\Data\SaveChargeTermsData;
+use App\Features\PromiseTracker\Actions\Data\SetRecordVisibilityData;
+use App\Features\PromiseTracker\Actions\Data\VoidMovementData;
+use App\Features\PromiseTracker\Actions\Money\OffsetObligations;
+use App\Features\PromiseTracker\Actions\Money\VoidMovement;
 use App\Features\PromiseTracker\Actions\Obligations\SaveChargeTerms;
 use App\Features\PromiseTracker\Actions\Quantities\ReturnQuantity;
 use App\Features\PromiseTracker\Actions\Records\AddRecordGuarantor;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
+use App\Features\PromiseTracker\Actions\Records\SetRecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
@@ -18,6 +24,7 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
 use App\Features\PromiseTracker\Domain\Queries\ProfileTotals;
 use App\Features\PromiseTracker\Jobs\GenerateProfileExport;
+use App\Features\PromiseTracker\Models\ActivityEntry;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Record;
@@ -63,6 +70,7 @@ test('profile exports include promises, confirmed movements, returns, attachment
     $this->actingAs($user);
     $jsonResponse = $this->get(route('profile.exports.json', $profile));
     $jsonResponse->assertOk()->assertHeader('Content-Type', 'application/json; charset=UTF-8');
+    expect($jsonResponse->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
     $payload = $jsonResponse->json();
 
     expect($payload['profile']['id'])->toBe($profile->getKey())
@@ -86,6 +94,7 @@ test('profile exports include promises, confirmed movements, returns, attachment
         ->assertSee('5000')
         ->assertSee('receipt.pdf')
         ->assertSee('promise_created');
+    expect($csvResponse->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 });
 
 test('an empty profile has a clean export', function () {
@@ -114,10 +123,10 @@ test('member activity exports exclude private charge terms and guarantor subject
     ]);
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Private terms record',
+        'visibility' => RecordVisibility::Private->value,
         'direction' => Direction::Payable->value,
         'amount' => '100.00',
     ], 'MYR'));
-    $record->forceFill(['visibility' => RecordVisibility::Private])->save();
     $obligation = $record->obligations->firstOrFail();
     $terms = app(SaveChargeTerms::class)->handle($owner, $obligation, SaveChargeTermsData::fromInput([
         'currency' => 'MYR',
@@ -133,12 +142,12 @@ test('member activity exports exclude private charge terms and guarantor subject
         'penaltyValue' => '',
         'allocationOrder' => 'charges_first',
         'isFormal' => false,
-        'autoApplyOnAcceptance' => false,
         'fixedTotalAgreedUpfront' => false,
     ]));
     $party = $profile->parties()->create([
         'kind' => PartyKind::Individual,
         'display_name' => 'Private guarantor name',
+        'private_owner_id' => $owner->getKey(),
         'status' => PartyStatus::Active,
     ]);
     app(AddRecordGuarantor::class)->handle(
@@ -195,11 +204,13 @@ test('large exports are queued above the synchronous row cap', function () {
     $response = $this->actingAs($user)->get(route('profile.exports.json', $profile));
 
     $response->assertStatus(202)->assertJsonPath('status', 'queued');
+    expect($response->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
     $downloadUrl = (string) $response->json('download_url');
     $exportId = basename((string) parse_url($downloadUrl, PHP_URL_PATH));
     Storage::disk('private')->put(GenerateProfileExport::path($profile->getKey(), $exportId, 'json'), 'private export');
     Storage::disk('private')->put(GenerateProfileExport::recordIdsPath($profile->getKey(), $exportId), '[]');
-    $this->actingAs($user)->get($downloadUrl)->assertOk();
+    $download = $this->actingAs($user)->get($downloadUrl)->assertOk();
+    expect($download->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
     $this->actingAs($user)->get(str_replace('signature=', 'signature=invalid', $downloadUrl))->assertNotFound();
     $this->actingAs($member)->get($downloadUrl)->assertNotFound();
     Queue::assertPushed(GenerateProfileExport::class, fn (GenerateProfileExport $job): bool => $job->profileId === $profile->getKey() && $job->userId === $user->getKey() && $job->format === 'json');
@@ -371,4 +382,107 @@ test('export totals and ZIP attachments are constrained to the exported record s
     ]);
     expect(collect(app(ProfileExport::class)->attachmentFiles($profile, $user, $ids))->pluck('id')->all())->toBe([$attachment->getKey()])
         ->and(collect(app(ProfileExport::class)->attachmentFiles($profile, $user, [])))->toBeEmpty();
+});
+
+test('exports redact linked movement identities outside the viewer scope without losing visible history', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    ProfileMember::query()->forceCreate([
+        'profile_id' => $profile->getKey(),
+        'user_id' => $member->getKey(),
+        'role' => MemberRole::Viewer,
+        'accepted_at' => now(),
+    ]);
+    $records = [];
+    foreach ([Direction::Payable, Direction::Receivable] as $direction) {
+        $records[] = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+            'partyName' => 'Offset counterparty',
+            'purpose' => $direction->value,
+            'direction' => $direction->value,
+            'amount' => '100.00',
+            'visibility' => RecordVisibility::Shared->value,
+        ], 'MYR'));
+    }
+    $pair = app(OffsetObligations::class)->handle($owner, OffsetObligationsData::fromInput([
+        'payableObligationId' => $records[0]->obligations()->firstOrFail()->getKey(),
+        'receivableObligationId' => $records[1]->obligations()->firstOrFail()->getKey(),
+        'amount' => '25.00',
+        'currency' => 'MYR',
+        'occurredOn' => today($profile->timezone)->toDateString(),
+        'agreementAttested' => true,
+    ]));
+    app(VoidMovement::class)->handle($owner, $pair['payable'], VoidMovementData::fromInput(['reason' => 'Correction']));
+    app(SetRecordVisibility::class)->handle($owner, $records[1], SetRecordVisibilityData::fromInput(['visibility' => RecordVisibility::Private->value]));
+
+    $export = app(ProfileExport::class);
+    $ownerPayload = $export->payload($profile, $owner);
+    $memberPayload = $export->payload($profile, $member);
+    $memberJson = $export->toJson($profile, $member);
+    $memberCsv = $export->toCsv($profile, $member);
+
+    expect($ownerPayload['restorable'])->toBeTrue()
+        ->and($memberPayload['restorable'])->toBeFalse()
+        ->and($memberPayload['records'])->toHaveCount(1)
+        ->and($memberJson)->toContain($pair['payable']->getKey())
+        ->and($memberJson)->not->toContain($pair['receivable']->getKey())
+        ->and($memberCsv)->not->toContain($pair['receivable']->getKey())
+        ->and(json_decode($memberJson, true, flags: JSON_THROW_ON_ERROR))->toBe($memberPayload);
+});
+
+test('CSV export neutralizes spreadsheet formulas without modifying JSON or ledger amounts', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $title = '=HYPERLINK("https://example.test","Open")';
+    $record = app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Formula test',
+        'purpose' => $title,
+        'direction' => Direction::Payable->value,
+        'amount' => '50.00',
+    ], (string) $profile->base_currency));
+    $filename = '@SUM(1,2).pdf';
+    Attachment::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'attachable_id' => $record->getKey(),
+        'recorded_by' => $user->getKey(),
+        'original_name' => $filename,
+        'link_url' => 'https://example.test/receipt.pdf',
+    ]);
+
+    $export = app(ProfileExport::class);
+    $csv = $export->toCsv($profile, $user);
+    $stream = fopen('php://temp', 'w+');
+    expect($stream)->not->toBeFalse();
+    fwrite($stream, $csv);
+    rewind($stream);
+    $rows = [];
+    while (($row = fgetcsv($stream, escape: '')) !== false) {
+        $rows[] = $row;
+    }
+    fclose($stream);
+
+    expect(collect($rows)->firstWhere(0, 'record')[4])->toBe("'".$title)
+        ->and(collect($rows)->firstWhere(0, 'attachment')[4])->toBe("'".$filename)
+        ->and(collect($rows)->firstWhere(0, 'movement')[8])->toBe('5000')
+        ->and($export->payload($profile, $user)['records'][0]['title'])->toBe($title)
+        ->and($export->payload($profile, $user)['attachments'][0]['original_name'])->toBe($filename);
+});
+
+test('export activity denies unknown subject types instead of treating them as workspace wide', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    ActivityEntry::query()->create([
+        'profile_id' => $profile->getKey(),
+        'actor_user_id' => $user->getKey(),
+        'subject_type' => 'unclassified-private-subject',
+        'subject_id' => $profile->getKey(),
+        'action' => 'unknown_private_activity',
+        'after' => ['note' => 'Confidential unclassified activity'],
+        'occurred_at' => now(),
+    ]);
+
+    $export = app(ProfileExport::class);
+    expect($export->payload($profile, $user)['activity'])->toBe([])
+        ->and($export->toJson($profile, $user))->not->toContain('Confidential unclassified activity')
+        ->and($export->toCsv($profile, $user))->not->toContain('Confidential unclassified activity');
 });

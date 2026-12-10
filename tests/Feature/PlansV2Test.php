@@ -4,24 +4,30 @@ use App\Features\PromiseTracker\Actions\Data\CreateBudgetPeriodData;
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
 use App\Features\PromiseTracker\Actions\Plans\CreateBudgetPeriod;
 use App\Features\PromiseTracker\Actions\Plans\GeneratePlan;
+use App\Features\PromiseTracker\Actions\Profiles\RemoveMember;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
+use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\PlanStatus;
 use App\Features\PromiseTracker\Domain\Enums\PlanStrategy;
 use App\Features\PromiseTracker\Domain\Queries\PlanProgress;
 use App\Features\PromiseTracker\Domain\Queries\PromiseFreeProjection;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Plans\Index;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Plans\Show;
 use App\Features\PromiseTracker\Models\BudgetPeriod;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 
 pest()->use(RefreshDatabase::class);
 
@@ -285,4 +291,27 @@ test('regenerating a repayment plan leaves exactly one active plan per budget pe
         'generated_at' => now(),
     ])))->toThrow(QueryException::class);
     expect($period->repaymentPlans()->count())->toBe(2);
+});
+
+test('hydrated plan pages deny access after workspace membership is revoked', function () {
+    $owner = User::factory()->create();
+    $editor = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $period = planBudget($owner, '150.00');
+    $member = ProfileMember::query()->forceCreate([
+        'profile_id' => $profile->getKey(),
+        'user_id' => $editor->getKey(),
+        'role' => MemberRole::Editor,
+        'accepted_at' => now(),
+        'revoked_at' => null,
+    ]);
+
+    $this->actingAs($editor);
+    $index = Livewire::test(Index::class, ['profile' => $profile])->assertOk();
+    $show = Livewire::test(Show::class, ['profile' => $profile, 'budgetPeriod' => $period])->assertOk();
+
+    app(RemoveMember::class)->handle($owner, $member);
+
+    $index->call('$refresh')->assertForbidden();
+    $show->call('$refresh')->assertForbidden();
 });

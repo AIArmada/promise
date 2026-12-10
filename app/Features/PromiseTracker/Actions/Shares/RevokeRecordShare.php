@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\PromiseTracker\Actions\Shares;
 
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
@@ -21,7 +22,8 @@ final readonly class RevokeRecordShare
         Gate::forUser($user)->authorize('createShare', $share->record);
 
         return DB::transaction(function () use ($user, $share): RecordShare {
-            $locked = RecordShare::query()->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
+            $record = Record::query()->whereKey($share->record_id)->lockForUpdate()->firstOrFail();
+            $locked = RecordShare::query()->where('record_id', $record->getKey())->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
             $locked->loadMissing('record.profile');
             Gate::forUser($user)->authorize('createShare', $locked->record);
 

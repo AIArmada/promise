@@ -69,6 +69,7 @@ final readonly class SaveChargeTerms
                 'rate' => $term->rate,
                 'total_payable_minor' => $term->total_payable_minor,
                 'allocation_order' => $term->allocation_order,
+                'is_formal' => $term->is_formal,
             ];
             $previousTotal = $term->total_payable_minor === null ? null : (int) $term->total_payable_minor;
             $principalMinor = $this->principalTotal($lockedObligation, $currency);
@@ -89,7 +90,6 @@ final readonly class SaveChargeTerms
                 'penalty_value' => $data->penaltyValue,
                 'allocation_order' => $data->allocationOrder,
                 'is_formal' => $data->isFormal,
-                'auto_apply_on_acceptance' => $data->autoApplyOnAcceptance,
             ]);
 
             if ($data->basis !== 'fixed_total' || ! $data->fixedTotalAgreedUpfront) {
@@ -122,15 +122,6 @@ final readonly class SaveChargeTerms
             if ($data->mode === 'auto_apply' && $shouldDowngradeAutoApply) {
                 $term->forceFill(['mode' => 'auto_propose']);
                 $newHash = $this->chargeTermsHash->forObligation($lockedObligation);
-                $hashChanged = $oldHash === null || $oldHash !== $newHash;
-            }
-
-            if ($hashChanged || $storedHashIsStale) {
-                $term->forceFill([
-                    'accepted_terms_hash' => null,
-                    'accepted_at' => null,
-                    'accepted_name' => null,
-                ]);
             }
 
             if ($isExisting && $storedTermsHash !== $newHash) {
@@ -154,6 +145,7 @@ final readonly class SaveChargeTerms
                     'rate' => $term->rate,
                     'total_payable_minor' => $term->total_payable_minor,
                     'allocation_order' => $term->allocation_order,
+                    'is_formal' => $term->is_formal,
                     'terms_hash' => $newHash,
                 ],
             );

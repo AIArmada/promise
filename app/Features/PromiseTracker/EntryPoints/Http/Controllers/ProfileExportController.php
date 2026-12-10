@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Features\PromiseTracker\EntryPoints\Http\Controllers;
 
+use App\Features\PromiseTracker\Actions\Profiles\RecoverPrivateWorkspace;
+use App\Features\PromiseTracker\Domain\Queries\DepartedWorkspaceQuery;
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Jobs\GenerateProfileExport;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 use JsonException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -36,6 +40,7 @@ class ProfileExportController extends Controller
         return response($export->toCsv($profile, $user), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="promises.csv"',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
@@ -52,6 +57,7 @@ class ProfileExportController extends Controller
         return response($export->toJson($profile, $user), 200, [
             'Content-Type' => 'application/json; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="promises.json"',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
@@ -61,6 +67,42 @@ class ProfileExportController extends Controller
         $user = request()->user() ?? Auth::user();
         abort_unless($user instanceof User, 401);
 
+        return $this->archive($profile, $user, $export);
+    }
+
+    public function recoveryIndex(DepartedWorkspaceQuery $departed): View
+    {
+        $user = request()->user();
+        abort_unless($user instanceof User, 401);
+
+        return view('settings.private-recovery', [
+            'memberships' => $departed->forUser($user)->latest('revoked_at')->get(),
+        ]);
+    }
+
+    public function recover(string $membership, DepartedWorkspaceQuery $departed, ProfileExport $export): BinaryFileResponse
+    {
+        $user = request()->user();
+        abort_unless($user instanceof User, 401);
+        abort_unless(Str::isUuid($membership), 404);
+        $member = $departed->forUser($user)->whereKey($membership)->firstOrFail();
+
+        return $this->archive($member->profile, $user, $export->forDepartedCreator());
+    }
+
+    public function transfer(string $membership, RecoverPrivateWorkspace $recover): RedirectResponse
+    {
+        $user = request()->user();
+        abort_unless($user instanceof User, 401);
+        abort_unless(Str::isUuid($membership), 404);
+        request()->validate(['confirm' => ['accepted']]);
+        $profile = $recover->handle($user, $membership);
+
+        return redirect()->route('today.index', $profile);
+    }
+
+    private function archive(FinancialProfile $profile, User $user, ProfileExport $export): BinaryFileResponse
+    {
         $path = tempnam(sys_get_temp_dir(), 'promise-profile-export-');
         if ($path === false) {
             throw new RuntimeException('A temporary export file could not be created.');
@@ -124,6 +166,7 @@ class ProfileExportController extends Controller
 
         return response()->download($path, 'promise-profile.zip', [
             'Content-Type' => 'application/zip',
+            'Cache-Control' => 'private, no-store',
         ])->deleteFileAfterSend(true);
     }
 
@@ -154,7 +197,7 @@ class ProfileExportController extends Controller
         $visible = $recordVisibilityQuery->forProfile($profile, $user);
         abort_unless($recordVisibilityQuery->withinIds($visible, $recordIds)->count() === count($recordIds), 404);
 
-        return Storage::disk('private')->download($path, "promises.{$format}");
+        return Storage::disk('private')->download($path, "promises.{$format}", ['Cache-Control' => 'private, no-store']);
     }
 
     private function queue(FinancialProfile $profile, User $user, string $format): Response
@@ -171,6 +214,6 @@ class ProfileExportController extends Controller
                 'export' => $exportId,
                 'user_id' => $user->getKey(),
             ]),
-        ], 202);
+        ], 202, ['Cache-Control' => 'private, no-store']);
     }
 }

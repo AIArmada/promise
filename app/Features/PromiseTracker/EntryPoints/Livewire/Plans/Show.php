@@ -61,6 +61,9 @@ final class Show extends Component
 
     public function render(PlanProgress $planProgress, RecordVisibilityQuery $recordVisibilityQuery, PromiseFreeProjection $promiseFreeProjection): View
     {
+        abort_unless($this->period->profile_id === $this->profile->getKey(), 404);
+        Gate::authorize('view', $this->profile);
+
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
         $visibleRecordIds = $recordVisibilityQuery

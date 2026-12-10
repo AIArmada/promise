@@ -30,6 +30,7 @@ final readonly class ArchiveParty
         return DB::transaction(function () use ($user, $party): Party {
             $locked = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
             $locked->loadMissing('profile');
+            Gate::forUser($user)->authorize('update', $locked);
             $hasOpenObligation = $this->recordVisibilityQuery->forProfile($locked->profile, $user)
                 ->whereHas('partyLinks', fn (Builder $query): Builder => $query->where('party_id', $locked->getKey()))
                 ->whereHas('obligations', fn (Builder $query): Builder => $query->where('status', '!=', ObligationStatus::Settled->value))

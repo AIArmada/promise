@@ -25,7 +25,6 @@ final readonly class SaveChargeTermsData
         public ?int $penaltyValue,
         public string $allocationOrder,
         public bool $isFormal,
-        public bool $autoApplyOnAcceptance,
         public bool $fixedTotalAgreedUpfront,
     ) {}
 
@@ -55,7 +54,6 @@ final readonly class SaveChargeTermsData
             'penaltyValue' => ['nullable', 'string'],
             'allocationOrder' => ['required', 'string', 'in:charges_first,principal_first'],
             'isFormal' => ['required', 'boolean'],
-            'autoApplyOnAcceptance' => ['required', 'boolean'],
             'fixedTotalAgreedUpfront' => ['required', 'boolean'],
         ])->validate();
 
@@ -85,7 +83,6 @@ final readonly class SaveChargeTermsData
             penaltyValue: $penaltyValue,
             allocationOrder: (string) $validated['allocationOrder'],
             isFormal: filter_var($validated['isFormal'], FILTER_VALIDATE_BOOLEAN),
-            autoApplyOnAcceptance: filter_var($validated['autoApplyOnAcceptance'], FILTER_VALIDATE_BOOLEAN),
             fixedTotalAgreedUpfront: filter_var($validated['fixedTotalAgreedUpfront'], FILTER_VALIDATE_BOOLEAN),
         );
     }

@@ -47,7 +47,7 @@ final readonly class CreatePromiseData
     {
         $validated = Validator::make($input + [
             'subjectType' => SubjectType::Money->value,
-            'visibility' => RecordVisibility::Shared->value,
+            'visibility' => RecordVisibility::Private->value,
         ], self::rules())->validate();
         $partyName = StringNormalizer::trimmed((string) $validated['partyName']);
         $purpose = StringNormalizer::optionalTrimmed($validated['purpose'] ?? null);

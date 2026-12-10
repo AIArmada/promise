@@ -7,6 +7,7 @@ namespace App\Features\PromiseTracker\Actions\Evidence;
 use App\Features\PromiseTracker\Actions\Data\AttachEvidenceData;
 use App\Features\PromiseTracker\Domain\Attachments\AttachmentParent;
 use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -32,6 +34,13 @@ final readonly class AttachEvidence
 
         try {
             return DB::transaction(function () use ($user, $parent, $data, $profile, &$storedPath): Attachment {
+                $profile = FinancialProfile::query()->whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
+                $parent->refresh();
+                if (! $this->attachmentParent->profile($parent)->is($profile)) {
+                    throw ValidationException::withMessages(['evidence' => 'The evidence parent has moved. Reload the promise.']);
+                }
+                Gate::forUser($user)->authorize('create', [Attachment::class, $parent]);
+
                 $originalName = $data->file?->getClientOriginalName() ?? (parse_url((string) $data->linkUrl, PHP_URL_HOST) ?: 'Evidence link');
                 $mime = $data->file?->getMimeType();
                 $size = $data->file?->getSize();

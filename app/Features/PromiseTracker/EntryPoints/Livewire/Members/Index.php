@@ -60,6 +60,8 @@ final class Index extends Component
 
     public function render(): View
     {
+        Gate::authorize('manageMembers', $this->profile);
+
         return view('livewire.members.index', ['members' => $this->profile->members()->with('user')->whereNull('revoked_at')->get()])
             ->layout('layouts.app', ['title' => 'Members']);
     }

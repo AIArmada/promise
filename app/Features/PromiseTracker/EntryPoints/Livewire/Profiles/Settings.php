@@ -6,6 +6,7 @@ namespace App\Features\PromiseTracker\EntryPoints\Livewire\Profiles;
 
 use App\Features\PromiseTracker\Actions\Data\UpdateFinancialProfileData;
 use App\Features\PromiseTracker\Actions\Profiles\UpdateFinancialProfile;
+use App\Features\PromiseTracker\Domain\Geography\Country;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\View\View;
@@ -21,6 +22,8 @@ final class Settings extends Component
 
     public string $timezone = 'UTC';
 
+    public string $countryCode = '';
+
     public bool $interestFreeMode = true;
 
     public bool $showHijri = false;
@@ -31,6 +34,7 @@ final class Settings extends Component
         Gate::authorize('update', $profile);
         $this->name = $profile->name;
         $this->timezone = $profile->timezone;
+        $this->countryCode = $profile->country_code ?? '';
         $this->interestFreeMode = $profile->interest_free_mode;
         $this->showHijri = $profile->show_hijri;
     }
@@ -46,6 +50,7 @@ final class Settings extends Component
             UpdateFinancialProfileData::fromInput([
                 'name' => $this->name,
                 'timezone' => $this->timezone,
+                'countryCode' => $this->countryCode === '' ? null : $this->countryCode,
                 'interestFreeMode' => $this->interestFreeMode,
                 'showHijri' => $this->showHijri,
             ]),
@@ -55,7 +60,9 @@ final class Settings extends Component
 
     public function render(): View
     {
-        return view('livewire.profiles.settings', ['timezones' => timezone_identifiers_list()])
+        Gate::authorize('update', $this->profile);
+
+        return view('livewire.profiles.settings', ['timezones' => timezone_identifiers_list(), 'countries' => Country::options(app()->getLocale())])
             ->layout('layouts.app', ['title' => 'Profile settings']);
     }
 }

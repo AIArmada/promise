@@ -6,6 +6,7 @@ use App\Features\PromiseTracker\Actions\Staff\CloseSupportCase;
 use App\Features\PromiseTracker\Actions\Staff\RevokeProfileInvite;
 use App\Features\PromiseTracker\Actions\Staff\RevokeSupportAccess;
 use App\Features\PromiseTracker\Domain\Enums\AttachmentCategory;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
 use App\Features\PromiseTracker\EntryPoints\Filament\Pages\SupportCaseWorkspace;
@@ -57,6 +58,9 @@ test('the workspace hides customer data until its case has an active grant', fun
         'reason' => 'Metadata case reason.',
     ]);
     Record::factory()->create(['profile_id' => $profile->getKey(), 'title' => 'Secret record title']);
+    $private = Record::factory()->create(['profile_id' => $profile->getKey(), 'title' => 'Creator-only record', 'visibility' => RecordVisibility::Private]);
+    Attachment::factory()->create(['profile_id' => $profile->getKey(), 'attachable_type' => $private->getMorphClass(), 'attachable_id' => $private->getKey(), 'original_name' => 'creator-only-evidence.pdf']);
+    Party::factory()->create(['profile_id' => $profile->getKey(), 'private_owner_id' => $profile->owner_user_id, 'display_name' => 'Creator-only contact']);
     $party = Party::factory()->create(['profile_id' => $profile->getKey(), 'display_name' => 'Masked destination party']);
     PartyContact::factory()->create([
         'party_id' => $party->getKey(),
@@ -92,6 +96,9 @@ test('the workspace hides customer data until its case has an active grant', fun
     $this->get("/admin/support-cases/{$case->getKey()}/workspace")
         ->assertOk()
         ->assertSee('Secret record title')
+        ->assertDontSee('Creator-only record')
+        ->assertDontSee('creator-only-evidence.pdf')
+        ->assertDontSee('Creator-only contact')
         ->assertSee('Masked destination party')
         ->assertSee('profile-contact@example.test')
         ->assertSee('•••• 3210')

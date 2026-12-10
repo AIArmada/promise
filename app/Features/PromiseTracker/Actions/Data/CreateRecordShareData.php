@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Validator;
 
 final readonly class CreateRecordShareData
 {
-    private function __construct(public ?Carbon $expiresAt) {}
+    private function __construct(public Carbon $expiresAt) {}
 
     /** @return array<string, array<int, string>> */
     public static function rules(): array
@@ -23,6 +23,6 @@ final readonly class CreateRecordShareData
         /** @var array{expiresAt?: string|null} $validated */
         $validated = Validator::make($input, self::rules())->validate();
 
-        return new self(isset($validated['expiresAt']) ? Carbon::parse($validated['expiresAt']) : null);
+        return new self(isset($validated['expiresAt']) ? Carbon::parse($validated['expiresAt']) : Carbon::now()->addDays(7));
     }
 }

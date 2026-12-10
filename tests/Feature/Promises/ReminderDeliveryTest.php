@@ -2,6 +2,7 @@
 
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
 use App\Features\PromiseTracker\Actions\Data\ScheduleReminderData;
+use App\Features\PromiseTracker\Actions\Profiles\RemoveMember;
 use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Actions\Reminders\ScheduleReminder;
@@ -14,6 +15,7 @@ use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Reminder;
 use App\Features\PromiseTracker\Models\User;
+use App\Features\PromiseTracker\Notifications\ReminderDue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +44,7 @@ test('due delivery uses Laravel database notifications, expands recipients, and 
 
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Delivery target',
+        'visibility' => 'shared',
         'direction' => Direction::Payable->value,
         'amount' => '10.00',
         'dueOn' => today()->addDay()->toDateString(),
@@ -92,6 +95,7 @@ test('the reminder creator is included when still an editor member and recipient
     ]);
     $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
         'partyName' => 'Creator covered',
+        'visibility' => 'shared',
         'direction' => Direction::Receivable->value,
         'amount' => '5.00',
     ], 'MYR'));
@@ -187,4 +191,56 @@ test('disabled reminder preference suppresses only delivery and re-enabling rest
 
     expect(Reminder::query()->whereKey($second->getKey())->firstOrFail()->status->value)->toBe(ReminderStatus::Sent->value)
         ->and($user->fresh()->notifications()->count())->toBe(1);
+});
+
+test('reminder email never includes financial details or a record-specific link', function (string $locale) {
+    app()->setLocale($locale);
+    $notification = new ReminderDue([
+        'title' => 'Confidential counterparty',
+        'amount_snapshot' => ['MYR' => 123456],
+        'due_on_snapshot' => '2026-10-23',
+        'action_url' => 'https://example.com/private-record',
+    ], ReminderChannel::Mail);
+
+    $mail = $notification->toMail(User::factory()->make());
+    expect($mail->subject)->toBe(__('app.reminder_email_subject'))
+        ->and($mail->introLines)->toBe([__('app.reminder_email_body')])
+        ->and($mail->actionUrl)->toBe(route('home'))
+        ->and($mail->actionText)->toBe(__('app.reminder_email_action'));
+})->with(['en', 'ms']);
+
+test('private reminders remain pending during departure and deliver only to their creator after rejoining', function () {
+    $owner = User::factory()->create();
+    $creator = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $member = ProfileMember::query()->forceCreate([
+        'profile_id' => $profile->getKey(),
+        'user_id' => $creator->getKey(),
+        'role' => MemberRole::Editor,
+        'accepted_at' => now(),
+        'revoked_at' => null,
+    ]);
+    $record = app(CreatePromise::class)->handle($creator, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Private reminder',
+        'visibility' => 'private',
+        'direction' => Direction::Payable->value,
+        'amount' => '10.00',
+    ], 'MYR'));
+    $reminder = app(ScheduleReminder::class)->handle($creator, $record->obligations->firstOrFail(), ScheduleReminderData::fromInput([
+        'remindOn' => today()->toDateString(),
+    ]));
+
+    app(RemoveMember::class)->handle($owner, $member);
+    $this->artisan('reminders:send-due')->assertExitCode(0);
+
+    expect($reminder->fresh()->status)->toBe(ReminderStatus::Pending)
+        ->and($owner->notifications()->count())->toBe(0)
+        ->and($creator->notifications()->count())->toBe(0);
+
+    $member->refresh()->forceFill(['revoked_at' => null])->save();
+    $this->artisan('reminders:send-due')->assertExitCode(0);
+
+    expect($reminder->fresh()->status)->toBe(ReminderStatus::Sent)
+        ->and($owner->notifications()->count())->toBe(0)
+        ->and($creator->notifications()->count())->toBe(1);
 });

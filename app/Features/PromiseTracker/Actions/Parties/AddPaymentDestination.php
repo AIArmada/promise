@@ -22,6 +22,7 @@ final readonly class AddPaymentDestination
 
         return DB::transaction(function () use ($user, $party, $data): PaymentDestination {
             $lockedParty = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
+            Gate::forUser($user)->authorize('managePaymentDestinations', $lockedParty);
             $destination = PaymentDestination::query()->create([
                 'party_id' => $lockedParty->getKey(),
                 'kind' => $data->kind,

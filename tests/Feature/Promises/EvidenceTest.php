@@ -125,7 +125,7 @@ test('evidence downloads require the signed profile-scoped route', function () {
     $owner = User::factory()->create();
     $other = User::factory()->create();
     $profile = $owner->financialProfiles()->firstOrFail();
-    $record = $profile->records()->create(['title' => 'Download record', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $owner->getKey(), 'title' => 'Download record', 'note' => null, 'is_archived' => false]);
     $attachment = app(AttachEvidence::class)->handle(
         $owner,
         $record,
@@ -159,6 +159,7 @@ test('evidence rejects unsupported sources and cleans files when attachment pers
 
     $user = User::factory()->create();
     $record = $user->financialProfiles()->firstOrFail()->records()->create([
+        'created_by' => $user->getKey(),
         'title' => 'Rollback record',
         'note' => null,
         'is_archived' => false,
@@ -202,11 +203,32 @@ test('a viewer cannot attach evidence', function () {
         'role' => MemberRole::Viewer,
         'accepted_at' => now(),
     ]);
-    $record = $profile->records()->create(['title' => 'Read only', 'note' => null, 'is_archived' => false]);
+    $record = $profile->records()->create(['created_by' => $owner->getKey(), 'visibility' => 'shared', 'title' => 'Read only', 'note' => null, 'is_archived' => false]);
 
     expect(fn () => app(AttachEvidence::class)->handle(
         $viewer,
         $record,
         AttachEvidenceData::fromInput(['category' => AttachmentCategory::Other->value], UploadedFile::fake()->create('read-only.txt', 1, 'text/plain')),
     ))->toThrow(AuthorizationException::class);
+});
+
+test('promise detail cannot detach evidence belonging to another promise in the same profile', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $make = fn (string $name) => app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => $name,
+        'direction' => Direction::Payable->value,
+        'amount' => '10.00',
+    ], 'MYR'));
+    $record = $make('First evidence record');
+    $other = $make('Second evidence record');
+    $attachment = app(AttachEvidence::class)->handle($user, $other, AttachEvidenceData::fromInput([
+        'category' => AttachmentCategory::Receipt->value,
+        'linkUrl' => 'https://example.test/receipt',
+    ]));
+
+    Livewire::actingAs($user)->test(PromiseShow::class, ['profile' => $profile, 'record' => $record])
+        ->call('detachEvidence', $attachment->getKey())->assertNotFound();
+
+    expect($attachment->fresh()->deleted_at)->toBeNull();
 });

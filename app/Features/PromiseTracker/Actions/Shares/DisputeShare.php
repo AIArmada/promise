@@ -15,6 +15,7 @@ use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use App\Features\PromiseTracker\Services\RecordShareNotificationRecipients;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 
 final readonly class DisputeShare
 {
@@ -26,27 +27,29 @@ final readonly class DisputeShare
     public function handle(RecordShare $share, DisputeShareData $data): RecordShare
     {
         return DB::transaction(function () use ($share, $data): RecordShare {
-            $lockedShare = RecordShare::query()->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
-            $this->assertActive($lockedShare);
-            $record = Record::query()->whereKey($lockedShare->record_id)->lockForUpdate()->firstOrFail();
+            $record = Record::query()->whereKey($share->record_id)->lockForUpdate()->firstOrFail();
+            $lockedShare = RecordShare::query()->active()->where('record_id', $record->getKey())->whereKey($share->getKey())->lockForUpdate()->firstOrFail();
             $record->loadMissing('profile');
-            $obligations = Obligation::query()
-                ->where('record_id', $record->getKey())
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-            $beforeStatuses = $obligations->mapWithKeys(static fn (Obligation $obligation): array => [
-                $obligation->getKey() => $obligation->status->value,
-            ])->all();
-            $changedObligations = [];
-
-            foreach ($obligations as $obligation) {
-                $obligation->forceFill(['status' => ObligationStatus::Disputed])->save();
-                $changedObligations[] = $obligation->getKey();
+            if ($lockedShare->disputed_at !== null) {
+                throw ValidationException::withMessages(['share' => 'A dispute has already been submitted using this link.']);
             }
+
+            $obligation = Obligation::query()
+                ->where('record_id', $record->getKey())
+                ->whereKey($data->obligationId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! in_array($obligation->status, [ObligationStatus::Open, ObligationStatus::Paused], true)) {
+                throw ValidationException::withMessages(['obligationId' => 'Only an open or paused obligation can be disputed using this link.']);
+            }
+
+            $beforeStatus = $obligation->status->value;
+            $obligation->forceFill(['status' => ObligationStatus::Disputed])->save();
 
             $lockedShare->forceFill([
                 'disputed_at' => now(),
+                'disputed_obligation_id' => $obligation->getKey(),
                 'disputed_name' => $data->name,
                 'dispute_note' => $data->note,
             ])->save();
@@ -55,13 +58,13 @@ final readonly class DisputeShare
                 null,
                 $lockedShare,
                 'record_share_disputed',
-                before: ['obligation_statuses' => $beforeStatuses],
+                before: ['obligation_statuses' => [$obligation->getKey() => $beforeStatus]],
                 after: [
                     'record_id' => $record->getKey(),
                     'share_id' => $lockedShare->getKey(),
                     'disputed_name' => $data->name,
                     'dispute_note' => $data->note,
-                    'disputed_obligation_ids' => $changedObligations,
+                    'disputed_obligation_id' => $obligation->getKey(),
                 ],
             );
 
@@ -78,12 +81,5 @@ final readonly class DisputeShare
 
             return $lockedShare->refresh();
         });
-    }
-
-    private function assertActive(RecordShare $share): void
-    {
-        if ($share->revoked_at !== null || ($share->expires_at !== null && $share->expires_at->isPast())) {
-            abort(404);
-        }
     }
 }

@@ -104,9 +104,9 @@ test('mail reminders use the mail channel and include promise details and the ac
     $mail = $notification->toMail($user);
 
     expect($notification->via($user))->toBe(['mail'])
-        ->and($mail->subject)->toContain('Travel costs')
-        ->and($mail->introLines)->toContain('Promise: Travel costs', 'Amount: RM125.50')
-        ->and($mail->actionUrl)->toContain('/promises/');
+        ->and($mail->subject)->toBe(__('app.reminder_email_subject'))
+        ->and($mail->introLines)->toBe([__('app.reminder_email_body')])
+        ->and($mail->actionUrl)->toBe(route('home'));
 
     Notification::fake();
     expect(Artisan::call('reminders:send-due'))->toBe(0);

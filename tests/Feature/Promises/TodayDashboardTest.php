@@ -1,0 +1,103 @@
+<?php
+
+use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
+use App\Features\PromiseTracker\Actions\Records\CreatePromise;
+use App\Features\PromiseTracker\Domain\Enums\Direction;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Domain\Enums\SubjectType;
+use App\Features\PromiseTracker\Domain\Money\Money;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Create;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Today\Index;
+use App\Features\PromiseTracker\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+
+pest()->use(RefreshDatabase::class);
+
+test('today dashboard shows scoped attention items and masks balances until requested', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $otherUser = User::factory()->create();
+    $otherProfile = $otherUser->financialProfiles()->firstOrFail();
+
+    app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Visible overdue',
+        'direction' => Direction::Payable->value,
+        'amount' => '123.45',
+        'dueOn' => today()->subDays(2)->toDateString(),
+    ], 'MYR'));
+    app(CreatePromise::class)->handle($otherUser, $otherProfile, CreatePromiseData::fromInput([
+        'partyName' => 'Other profile hidden',
+        'direction' => Direction::Payable->value,
+        'amount' => '567.89',
+        'dueOn' => today()->subDays(2)->toDateString(),
+    ], 'MYR'));
+
+    $this->actingAs($user)->get(route('today.index', $otherProfile))->assertNotFound();
+
+    $component = Livewire::actingAs($user)->test(Index::class, ['profile' => $profile])
+        ->assertSee(__('today.title'))
+        ->assertSee('Visible overdue')
+        ->assertDontSee('Other profile hidden')
+        ->assertDontSee(Money::display(12345, 'MYR'));
+
+    $component->set('showBalances', true)
+        ->assertSee(Money::display(12345, 'MYR'))
+        ->assertDontSee(Money::display(56789, 'MYR'))
+        ->set('showBalances', false)
+        ->assertDontSee(Money::display(12345, 'MYR'));
+});
+
+test('goal shortcuts select the subject and direction without putting private details in URLs', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+
+    Livewire::withQueryParams(['direction' => 'receivable', 'subjectType' => 'quantity', 'partyName' => 'Ignored', 'note' => 'Ignored'])
+        ->actingAs($user)
+        ->test(Create::class, ['profile' => $profile])
+        ->assertSet('direction', Direction::Receivable->value)
+        ->assertSet('subjectType', SubjectType::Quantity)
+        ->assertSet('visibility', RecordVisibility::Private)
+        ->assertSet('partyName', '')
+        ->assertSet('note', '');
+});
+
+test('unfinished capture is private to the signed-in user and profile and only resumes explicitly', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $otherUser = User::factory()->create();
+    $otherProfile = $otherUser->financialProfiles()->firstOrFail();
+
+    Livewire::actingAs($user)->test(Create::class, ['profile' => $profile])
+        ->set('partyName', 'Draft only person')
+        ->set('note', 'Private unfinished details')
+        ->call('saveDraft')
+        ->assertHasNoErrors()
+        ->assertSee(__('promises.draft_available'));
+
+    expect($profile->records()->count())->toBe(0);
+
+    Livewire::actingAs($otherUser)->test(Create::class, ['profile' => $otherProfile])
+        ->assertDontSee(__('promises.draft_available'))
+        ->call('resumeDraft')
+        ->assertSet('partyName', '');
+
+    Livewire::actingAs($user)->test(Create::class, ['profile' => $profile])
+        ->assertSet('partyName', '')
+        ->assertSee(__('promises.draft_available'))
+        ->call('resumeDraft')
+        ->assertSet('partyName', 'Draft only person')
+        ->assertSet('note', 'Private unfinished details')
+        ->set('amount', '15.00')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($profile->records()->count())->toBe(1);
+
+    Livewire::actingAs($user)->test(Create::class, ['profile' => $profile])
+        ->assertDontSee(__('promises.draft_available'))
+        ->set('partyName', 'Discard me')
+        ->call('saveDraft')
+        ->call('discardDraft')
+        ->assertDontSee(__('promises.draft_available'));
+});

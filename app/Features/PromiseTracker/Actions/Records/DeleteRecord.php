@@ -30,7 +30,7 @@ final readonly class DeleteRecord
 
             if (! $lockedRecord->canBeDeleted()) {
                 throw ValidationException::withMessages([
-                    'record' => 'Remove confirmed movements, returns, and attachments before deleting this promise.',
+                    'record' => __('promises.delete_requirements'),
                 ]);
             }
 

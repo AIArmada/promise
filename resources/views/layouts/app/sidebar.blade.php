@@ -14,6 +14,7 @@
 
             @php($currentProfile = request()->route('profile'))
             @php($accessibleProfiles = app(\App\Features\PromiseTracker\Services\ProfileAccess::class)->accessibleProfiles(auth()->user())->get())
+            @php($navigationProfile = $currentProfile instanceof \App\Features\PromiseTracker\Models\FinancialProfile ? $currentProfile : $accessibleProfiles->first())
             <div class="px-3 py-3">
                 <flux:dropdown align="start">
                     <flux:button variant="subtle" class="w-full justify-between" data-test="profile-switcher">
@@ -22,7 +23,7 @@
                     </flux:button>
                     <flux:menu>
                         @foreach ($accessibleProfiles as $accessibleProfile)
-                            <flux:menu.item :href="route('promises.index', ['profile' => $accessibleProfile])" wire:navigate>{{ $accessibleProfile->name }}</flux:menu.item>
+                            <flux:menu.item :href="route('today.index', ['profile' => $accessibleProfile])" wire:navigate>{{ $accessibleProfile->name }}</flux:menu.item>
                         @endforeach
                     </flux:menu>
                 </flux:dropdown>
@@ -30,17 +31,22 @@
 
             <flux:sidebar.nav>
                 <flux:sidebar.group :heading="__('app.platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('home')" :current="request()->routeIs('promises.*')" wire:navigate>
-                        {{ __('app.home') }}
+                    <flux:sidebar.item icon="home" :href="$currentProfile ? route('today.index', $currentProfile) : route('home')" :current="request()->routeIs('today.*')" wire:navigate>
+                        {{ __('today.title') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="list-bullet" :href="$currentProfile ? route('promises.index', $currentProfile) : route('home')" :current="request()->routeIs('promises.*')" wire:navigate>
+                        {{ __('promises.title') }}
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="user-group" :href="$currentProfile ? route('people.index', ['profile' => $currentProfile]) : route('home')" :current="request()->routeIs('people.*')" wire:navigate>
                         {{ __('app.people') }}
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="arrow-up-tray" :href="$currentProfile ? route('imports.index', ['profile' => $currentProfile]) : route('home')" :current="request()->routeIs('imports.*')" wire:navigate>
-                        {{ __('app.imports') }}
-                    </flux:sidebar.item>
                     <flux:sidebar.item icon="chart-bar" :href="$currentProfile ? route('plans.index', ['profile' => $currentProfile]) : route('home')" :current="request()->routeIs('plans.*')" wire:navigate>
                         {{ __('app.plans') }}
+                    </flux:sidebar.item>
+                </flux:sidebar.group>
+                <flux:sidebar.group :heading="__('app.settings')" class="grid">
+                    <flux:sidebar.item icon="arrow-up-tray" :href="$navigationProfile ? route('imports.index', $navigationProfile) : route('home')" :current="request()->routeIs('imports.*')" wire:navigate>
+                        {{ __('app.imports') }}
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="arrow-path-rounded-square" :href="$currentProfile ? route('exchange-rates.index', ['profile' => $currentProfile]) : route('home')" :current="request()->routeIs('exchange-rates.*')" wire:navigate>
                         {{ __('app.currency') }}
@@ -122,6 +128,23 @@
         </flux:header>
 
         {{ $slot }}
+
+        @if ($navigationProfile)
+            <nav aria-label="{{ __('today.navigation') }}" class="fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t border-zinc-200 bg-white px-1 pb-[env(safe-area-inset-bottom)] dark:border-zinc-700 dark:bg-zinc-950 lg:hidden">
+                @foreach ([
+                    ['route' => 'today.index', 'icon' => 'home', 'label' => __('today.title'), 'active' => request()->routeIs('today.*')],
+                    ['route' => 'promises.index', 'icon' => 'list-bullet', 'label' => __('promises.title'), 'active' => request()->routeIs('promises.index', 'promises.show')],
+                    ... (auth()->user()->can('createObligation', $navigationProfile) ? [['route' => 'promises.create', 'icon' => 'plus', 'label' => __('today.add'), 'active' => request()->routeIs('promises.create')]] : []),
+                    ['route' => 'people.index', 'icon' => 'user-group', 'label' => __('app.people'), 'active' => request()->routeIs('people.*')],
+                    ['route' => 'plans.index', 'icon' => 'chart-bar', 'label' => __('app.plans'), 'active' => request()->routeIs('plans.*')],
+                ] as $nav)
+                    <a href="{{ route($nav['route'], $navigationProfile) }}" wire:navigate @if ($nav['active']) aria-current="page" @endif class="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs {{ $nav['active'] ? 'font-semibold text-emerald-700 dark:text-emerald-300' : 'text-zinc-600 dark:text-zinc-300' }}">
+                        <flux:icon :name="$nav['icon']" class="size-5" />
+                        <span class="text-center">{{ $nav['label'] }}</span>
+                    </a>
+                @endforeach
+            </nav>
+        @endif
 
         @persist('toast')
             <flux:toast.group>

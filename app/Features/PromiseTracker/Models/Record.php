@@ -99,7 +99,11 @@ final class Record extends Model
             return false;
         }
 
-        if ($this->obligations()->whereHas('quantityReturns')->exists()) {
+        if ($this->obligations()
+            ->whereHas('moneyMovements', fn (Builder $query): Builder => $query->where('status', MovementStatus::Voided->value))
+            ->exists()
+            || $this->obligations()->whereHas('quantityReturns')->exists()
+            || $this->shares()->where(fn (Builder $query): Builder => $query->whereNotNull('acknowledged_at')->orWhereNotNull('disputed_at'))->exists()) {
             return false;
         }
 

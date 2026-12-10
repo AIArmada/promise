@@ -13,9 +13,11 @@ use App\Features\PromiseTracker\Domain\Obligations\ObligationStatusMachine;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use App\Features\PromiseTracker\Persistence\InstalmentAllocator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -37,14 +39,27 @@ final readonly class VoidMovement
         return DB::transaction(function () use ($user, $movement, $data): MoneyMovement {
             $initial = MoneyMovement::query()->whereKey($movement->getKey())->firstOrFail();
             $linkedId = $initial->linked_movement_id;
-            $reverseLinkedId = MoneyMovement::query()
+            $reverseLinkedIds = MoneyMovement::query()
                 ->where('linked_movement_id', $initial->getKey())
-                ->value('id');
-            $movementIds = collect([$initial->getKey(), $linkedId, $reverseLinkedId])
+                ->pluck('id');
+            $movementIds = collect([$initial->getKey(), $linkedId])->merge($reverseLinkedIds)
                 ->filter()
                 ->unique()
                 ->sort()
                 ->values();
+            $obligationIds = MoneyMovement::query()->whereIn('id', $movementIds)->pluck('obligation_id')->unique()->sort()->values();
+            $recordIds = Obligation::query()->whereIn('id', $obligationIds)->pluck('record_id')->unique()->sort()->values();
+            Record::query()->whereIn('id', $recordIds)->orderBy('id')->lockForUpdate()->get();
+            $lockedObligations = Obligation::query()
+                ->whereKey($obligationIds->all())
+                ->with('record.profile')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            foreach ($lockedObligations as $obligation) {
+                Gate::forUser($user)->authorize('recordMovement', $obligation);
+            }
+
             $lockedMovements = MoneyMovement::query()
                 ->whereIn('id', $movementIds)
                 ->orderBy('id')
@@ -57,9 +72,18 @@ final readonly class VoidMovement
                 throw ValidationException::withMessages(['movement' => 'This movement is no longer available.']);
             }
 
-            foreach ($lockedMovements as $candidate) {
-                Gate::forUser($user)->authorize('recordMovement', $candidate->obligation);
+            if ($lockedMovements->count() !== $movementIds->count() || $lockedObligations->count() !== $obligationIds->count()) {
+                throw ValidationException::withMessages(['movement' => 'The linked movement history has changed.']);
             }
+
+            foreach ($lockedMovements as $candidate) {
+                $obligation = $lockedObligations->firstWhere('id', $candidate->obligation_id);
+                if (! $obligation instanceof Obligation) {
+                    throw ValidationException::withMessages(['movement' => 'The linked movement history has changed.']);
+                }
+                Gate::forUser($user)->authorize('recordMovement', $obligation);
+            }
+            $this->assertValidLinkage($lockedMovement, $lockedMovements);
 
             if ($lockedMovements->contains(fn (MoneyMovement $candidate): bool => $candidate->status === MovementStatus::Proposed)) {
                 throw ValidationException::withMessages(['movement' => 'Proposed movements must be dismissed, not voided.']);
@@ -69,16 +93,10 @@ final readonly class VoidMovement
                 throw ValidationException::withMessages(['movement' => 'Only confirmed movements can be voided.']);
             }
 
-            $obligationIds = $lockedMovements->pluck('obligation_id')->unique()->sort()->values();
-            $lockedObligations = Obligation::query()
-                ->whereKey($obligationIds->all())
-                ->with('record.profile')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
             $beforeBalances = [];
 
             foreach ($lockedObligations as $obligation) {
+                $this->outstandingBalance->forget($obligation);
                 $beforeBalances[$obligation->getKey()] = $this->outstandingBalance->forObligation($obligation);
             }
 
@@ -120,6 +138,36 @@ final readonly class VoidMovement
 
             return $lockedMovement->refresh();
         });
+    }
+
+    /** @param Collection<int, MoneyMovement> $movements */
+    private function assertValidLinkage(MoneyMovement $movement, Collection $movements): void
+    {
+        $reverse = MoneyMovement::query()->where('linked_movement_id', $movement->getKey())->pluck('id');
+        if ($movement->entry !== MoneyEntry::Offset) {
+            if ($movements->count() === 1 && $movement->linked_movement_id === null && $reverse->isEmpty()) {
+                return;
+            }
+            throw ValidationException::withMessages(['movement' => 'Non-offset movements cannot have linked settlement history.']);
+        }
+
+        $pair = $movements->firstWhere('id', $movement->linked_movement_id);
+        if ($movements->count() !== 2
+            || ! $pair instanceof MoneyMovement
+            || $pair->is($movement)
+            || $pair->entry !== MoneyEntry::Offset
+            || $pair->linked_movement_id !== $movement->getKey()
+            || $reverse->all() !== [$pair->getKey()]
+            || MoneyMovement::query()->where('linked_movement_id', $pair->getKey())->pluck('id')->all() !== [$movement->getKey()]
+            || $pair->obligation_id === $movement->obligation_id
+            || $pair->obligation->record->profile_id !== $movement->obligation->record->profile_id
+            || $pair->amount_minor !== $movement->amount_minor
+            || $pair->currency !== $movement->currency
+            || $pair->occurred_on->toDateString() !== $movement->occurred_on->toDateString()
+            || ($movement->calculation['counterparty_agreement_attested'] ?? false) !== true
+            || ($pair->calculation['counterparty_agreement_attested'] ?? false) !== true) {
+            throw ValidationException::withMessages(['movement' => 'The offset pair is incomplete or inconsistent. No movement was voided.']);
+        }
     }
 
     private function closureReasonAfterVoid(Obligation $obligation, ObligationStatus $status): ?ClosureReason

@@ -1,8 +1,6 @@
 <?php
 
-use App\Features\PromiseTracker\Actions\Data\AcknowledgeShareData;
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
-use App\Features\PromiseTracker\Actions\Data\CreateRecordShareData;
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
 use App\Features\PromiseTracker\Actions\Data\SaveChargeTermsData;
 use App\Features\PromiseTracker\Actions\Data\VoidMovementData;
@@ -13,12 +11,12 @@ use App\Features\PromiseTracker\Actions\Money\RecordMoneyMovement;
 use App\Features\PromiseTracker\Actions\Money\VoidMovement;
 use App\Features\PromiseTracker\Actions\Obligations\SaveChargeTerms;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
-use App\Features\PromiseTracker\Actions\Shares\AcknowledgeShare;
-use App\Features\PromiseTracker\Actions\Shares\CreateRecordShare;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
+use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Queries\BalanceBreakdown;
 use App\Features\PromiseTracker\Domain\Queries\ChargeSchedulePreview;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
@@ -26,6 +24,7 @@ use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as PromiseShow;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Carbon\CarbonImmutable;
@@ -134,7 +133,6 @@ test('charge terms reject guarded modes and changed hashes clear acceptance and 
         'penaltyValue' => '',
         'allocationOrder' => 'charges_first',
         'isFormal' => false,
-        'autoApplyOnAcceptance' => false,
         'fixedTotalAgreedUpfront' => false,
     ];
     $save = fn (array $overrides = []) => app(SaveChargeTerms::class)->handle(
@@ -165,18 +163,11 @@ test('charge terms reject guarded modes and changed hashes clear acceptance and 
     ]))->toThrow(ValidationException::class);
 
     $profile->forceFill(['interest_free_mode' => false])->save();
-    $formal = $save([
+    $save([
         'mode' => 'auto_apply',
         'isFormal' => true,
     ]);
     $hash = app(ChargeTermsHash::class)->forObligation($obligation->fresh());
-    $formal->forceFill([
-        'terms_hash' => $hash,
-        'accepted_terms_hash' => $hash,
-        'accepted_at' => now(),
-        'accepted_name' => 'Ari',
-    ])->save();
-
     $changed = $save([
         'mode' => 'auto_apply',
         'kind' => 'interest',
@@ -185,8 +176,6 @@ test('charge terms reject guarded modes and changed hashes clear acceptance and 
     ]);
 
     expect($changed->mode)->toBe('auto_propose')
-        ->and($changed->accepted_terms_hash)->toBeNull()
-        ->and($changed->accepted_at)->toBeNull()
         ->and($changed->terms_hash)->not->toBe($hash);
 
     $formalMode = $save([
@@ -322,7 +311,7 @@ test('an auto propose charge does not change balance until confirmed', function 
         ->and($afterConfirmation)->toBe($before + 100);
 });
 
-test('auto apply requires acceptance unless the formal promise choice is set', function () {
+test('auto apply requires current authenticated external-term attestation', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
     $profile->forceFill(['interest_free_mode' => false])->save();
@@ -336,7 +325,7 @@ test('auto apply requires acceptance unless the formal promise choice is set', f
     foreach ([$formal, $unaccepted] as $obligation) {
         $obligation->moneyMovements()->where('entry', MoneyEntry::OpeningBalance->value)->update(['occurred_on' => '2026-01-01']);
     }
-    ObligationChargeTerm::factory()->create([
+    $formalTerms = ObligationChargeTerm::factory()->create([
         'obligation_id' => $formal->getKey(),
         'mode' => 'auto_apply',
         'kind' => 'interest',
@@ -345,6 +334,7 @@ test('auto apply requires acceptance unless the formal promise choice is set', f
         'rate' => '0.10000000',
         'is_formal' => true,
     ]);
+    $formalTerms->forceFill(['terms_hash' => app(ChargeTermsHash::class)->forObligation($formal->fresh())])->save();
     ObligationChargeTerm::factory()->create([
         'obligation_id' => $unaccepted->getKey(),
         'mode' => 'auto_apply',
@@ -424,7 +414,7 @@ test('automatic proposals reserve lifetime cap across later generation runs', fu
         ->toBe(2);
 });
 
-test('fixed total proposals confirm once and acceptance auto applies once', function () {
+test('fixed total proposals confirm once and authenticated attestation auto applies once', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
     $createPromise = fn (string $name): Record => app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
@@ -446,7 +436,6 @@ test('fixed total proposals confirm once and acceptance auto applies once', func
         'penaltyValue' => '',
         'allocationOrder' => 'charges_first',
         'isFormal' => false,
-        'autoApplyOnAcceptance' => false,
         'fixedTotalAgreedUpfront' => true,
     ];
     $proposalRecord = $createPromise('Fixed total proposal');
@@ -454,14 +443,8 @@ test('fixed total proposals confirm once and acceptance auto applies once', func
     $proposalTerms = app(SaveChargeTerms::class)->handle(
         $user,
         $proposalObligation,
-        SaveChargeTermsData::fromInput($termsInput),
+        SaveChargeTermsData::fromInput(array_replace($termsInput, ['isFormal' => true])),
     );
-    $acceptedHash = app(ChargeTermsHash::class)->forObligation($proposalObligation->fresh());
-    $proposalTerms->forceFill([
-        'accepted_terms_hash' => $acceptedHash,
-        'accepted_at' => now(),
-        'accepted_name' => 'Rina',
-    ])->save();
     app(GenerateCharges::class)->forObligation($proposalObligation, CarbonImmutable::now($profile->timezone));
     $proposal = $proposalObligation->moneyMovements()->where('entry', MoneyEntry::ProfitCharge->value)->firstOrFail();
     app(ConfirmProposedMovement::class)->handle($user, $proposal);
@@ -476,16 +459,7 @@ test('fixed total proposals confirm once and acceptance auto applies once', func
     $autoApplyTerms = app(SaveChargeTerms::class)->handle(
         $user,
         $acceptanceObligation,
-        SaveChargeTermsData::fromInput(array_replace($termsInput, ['autoApplyOnAcceptance' => true])),
-    );
-    $shareResult = app(CreateRecordShare::class)->handle($user, $acceptanceRecord, CreateRecordShareData::fromInput([]));
-    $displayedHash = app(ChargeTermsHash::class)->forObligation($acceptanceObligation->fresh());
-    app(AcknowledgeShare::class)->handle(
-        $shareResult['share'],
-        AcknowledgeShareData::fromInput([
-            'name' => 'Sam',
-            'termsHashes' => [$acceptanceObligation->getKey() => $displayedHash],
-        ]),
+        SaveChargeTermsData::fromInput(array_replace($termsInput, ['mode' => 'auto_apply', 'isFormal' => true])),
     );
     app(GenerateCharges::class)->forObligation($acceptanceObligation, CarbonImmutable::now($profile->timezone));
     $acceptedProfit = $acceptanceObligation->moneyMovements()->where('entry', MoneyEntry::ProfitCharge->value)->firstOrFail();
@@ -495,7 +469,7 @@ test('fixed total proposals confirm once and acceptance auto applies once', func
         ->and($acceptanceObligation->moneyMovements()->where('entry', MoneyEntry::ProfitCharge->value)->count())->toBe(1);
 });
 
-test('fixed total auto proposals are generated before acceptance but cannot confirm until accepted', function () {
+test('fixed total proposals cannot confirm until current external terms are attested', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
     $profile->forceFill(['interest_free_mode' => false])->save();
@@ -505,7 +479,7 @@ test('fixed total auto proposals are generated before acceptance but cannot conf
         'amount' => '10.00',
     ], 'MYR'));
     $obligation = $record->obligations->firstOrFail();
-    $terms = app(SaveChargeTerms::class)->handle($user, $obligation, SaveChargeTermsData::fromInput([
+    $termsInput = [
         'currency' => 'MYR',
         'mode' => 'auto_propose',
         'kind' => 'profit',
@@ -519,9 +493,9 @@ test('fixed total auto proposals are generated before acceptance but cannot conf
         'penaltyValue' => '',
         'allocationOrder' => 'charges_first',
         'isFormal' => false,
-        'autoApplyOnAcceptance' => false,
         'fixedTotalAgreedUpfront' => true,
-    ]));
+    ];
+    $terms = app(SaveChargeTerms::class)->handle($user, $obligation, SaveChargeTermsData::fromInput($termsInput));
     $beforeBalance = app(OutstandingBalance::class)->forObligation($obligation)['MYR'];
 
     app(GenerateCharges::class)->forObligation($obligation, CarbonImmutable::now($profile->timezone));
@@ -534,19 +508,17 @@ test('fixed total auto proposals are generated before acceptance but cannot conf
         ->and($terms->fresh()->fixed_total_posted_at)->toBeNull()
         ->and(fn () => app(ConfirmProposedMovement::class)->handle($user, $proposal))->toThrow(ValidationException::class);
 
-    $acceptedHash = app(ChargeTermsHash::class)->forObligation($obligation->fresh());
-    $terms->forceFill([
-        'accepted_terms_hash' => $acceptedHash,
-        'accepted_at' => now(),
-        'accepted_name' => 'Sam',
-    ])->save();
-    app(ConfirmProposedMovement::class)->handle($user, $proposal->fresh());
+    app(SaveChargeTerms::class)->handle($user, $obligation, SaveChargeTermsData::fromInput(array_replace($termsInput, ['isFormal' => true])));
+    expect($proposal->fresh()->status)->toBe(MovementStatus::Voided);
+    app(GenerateCharges::class)->forObligation($obligation, CarbonImmutable::now($profile->timezone));
+    $proposal = $obligation->moneyMovements()->where('entry', MoneyEntry::ProfitCharge->value)->where('status', MovementStatus::Proposed->value)->firstOrFail();
+    app(ConfirmProposedMovement::class)->handle($user, $proposal);
 
     expect($proposal->fresh()->status)->toBe(MovementStatus::Confirmed)
         ->and($terms->fresh()->fixed_total_posted_at)->not->toBeNull();
 });
 
-test('fixed total auto apply stays gated by acceptance or the formal promise choice', function () {
+test('fixed total auto apply stays gated by current authenticated attestation', function () {
     $user = User::factory()->create();
     $profile = $user->financialProfiles()->firstOrFail();
     $profile->forceFill(['interest_free_mode' => false])->save();
@@ -584,7 +556,6 @@ test('fixed total auto apply stays gated by acceptance or the formal promise cho
         'penaltyValue' => '',
         'allocationOrder' => 'charges_first',
         'isFormal' => true,
-        'autoApplyOnAcceptance' => false,
         'fixedTotalAgreedUpfront' => true,
     ]));
 
@@ -620,8 +591,7 @@ test('changed charge terms void old proposals and only a current fixed total con
         'penaltyKind' => 'none',
         'penaltyValue' => '',
         'allocationOrder' => 'charges_first',
-        'isFormal' => false,
-        'autoApplyOnAcceptance' => false,
+        'isFormal' => true,
         'fixedTotalAgreedUpfront' => true,
     ];
     $terms = app(SaveChargeTerms::class)->handle($user, $obligation, SaveChargeTermsData::fromInput($termsInput));
@@ -645,12 +615,6 @@ test('changed charge terms void old proposals and only a current fixed total con
         ->and($terms->fresh()->fixed_total_posted_at)->toBeNull()
         ->and($obligation->moneyMovements()->where('entry', MoneyEntry::ProfitCharge->value)->count())->toBe(2);
 
-    $currentHash = app(ChargeTermsHash::class)->forObligation($obligation->fresh());
-    $terms->forceFill([
-        'accepted_terms_hash' => $currentHash,
-        'accepted_at' => now(),
-        'accepted_name' => 'Sam',
-    ])->save();
     app(ConfirmProposedMovement::class)->handle($user, $freshProposal);
 
     expect($terms->fresh()->fixed_total_posted_at)->not->toBeNull()
@@ -685,7 +649,7 @@ test('confirmation rejects a proposed charge when its calculation hash is stale'
     expect(fn () => app(ConfirmProposedMovement::class)->handle($user, $proposal))->toThrow(ValidationException::class);
 
     expect($proposal->fresh()->status)->toBe(MovementStatus::Proposed)
-        ->and($terms->fresh()->accepted_terms_hash)->toBeNull()
+        ->and($terms->fresh()->is_formal)->toBeFalse()
         ->and(app(OutstandingBalance::class)->forObligation($obligation->fresh())['MYR'])->toBe(10000);
 });
 
@@ -826,4 +790,25 @@ test('schedule preview shows six projected periods and promise UI records fixed 
 
     expect($obligation->moneyMovements()->where('entry', MoneyEntry::Fee->value)->firstOrFail()->amount_minor)->toBe(2500)
         ->and(app(OutstandingBalance::class)->forObligation($obligation->fresh())['MYR'])->toBe(102500);
+});
+
+test('interactive charge generation denies read-only members at the action boundary', function () {
+    $owner = User::factory()->create();
+    $viewer = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Shared charge record',
+        'visibility' => RecordVisibility::Shared->value,
+        'direction' => Direction::Payable->value,
+        'amount' => '100.00',
+    ], 'MYR'));
+    $obligation = $record->obligations()->firstOrFail();
+    ProfileMember::query()->forceCreate(['profile_id' => $profile->getKey(), 'user_id' => $viewer->getKey(), 'role' => MemberRole::Viewer, 'accepted_at' => now()]);
+
+    Livewire::actingAs($viewer)
+        ->test(PromiseShow::class, ['profile' => $profile, 'record' => $record])
+        ->call('generateChargesNow')
+        ->assertForbidden();
+
+    expect($obligation->moneyMovements()->count())->toBe(1);
 });

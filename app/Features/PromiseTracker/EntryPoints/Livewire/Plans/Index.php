@@ -55,6 +55,8 @@ final class Index extends Component
 
     public function render(): View
     {
+        Gate::authorize('view', $this->profile);
+
         return view('livewire.plans.index', [
             'periods' => $this->profile->budgetPeriods()->latest('starts_on')->get(),
         ])->layout('layouts.app', ['title' => __('plans.title')]);
