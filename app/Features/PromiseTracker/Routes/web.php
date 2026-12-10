@@ -69,6 +69,10 @@ Route::middleware('web')->prefix('/')->group(function (): void {
     });
 
     Route::middleware(['auth', 'verified'])->group(function (): void {
+        Route::prefix('settings/private-recovery')->name('private-recovery.')->middleware('password.confirm')->group(function (): void {
+            Route::get('/', [ProfileExportController::class, 'recoveryIndex'])->name('index');
+            Route::get('{membership}', [ProfileExportController::class, 'recover'])->middleware('throttle:5,1')->name('download');
+        });
         Route::name('notifications.')->group(function (): void {
             Route::get('notifications', NotificationCenter::class)->name('index');
         });

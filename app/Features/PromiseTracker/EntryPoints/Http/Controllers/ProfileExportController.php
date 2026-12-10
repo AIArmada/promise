@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\PromiseTracker\EntryPoints\Http\Controllers;
 
+use App\Features\PromiseTracker\Domain\Queries\DepartedWorkspaceQuery;
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Jobs\GenerateProfileExport;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 use JsonException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -61,6 +63,31 @@ class ProfileExportController extends Controller
         $user = request()->user() ?? Auth::user();
         abort_unless($user instanceof User, 401);
 
+        return $this->archive($profile, $user, $export);
+    }
+
+    public function recoveryIndex(DepartedWorkspaceQuery $departed): View
+    {
+        $user = request()->user();
+        abort_unless($user instanceof User, 401);
+
+        return view('settings.private-recovery', [
+            'memberships' => $departed->forUser($user)->latest('revoked_at')->get(),
+        ]);
+    }
+
+    public function recover(string $membership, DepartedWorkspaceQuery $departed, ProfileExport $export): BinaryFileResponse
+    {
+        $user = request()->user();
+        abort_unless($user instanceof User, 401);
+        abort_unless(Str::isUuid($membership), 404);
+        $member = $departed->forUser($user)->whereKey($membership)->firstOrFail();
+
+        return $this->archive($member->profile, $user, $export->forDepartedCreator());
+    }
+
+    private function archive(FinancialProfile $profile, User $user, ProfileExport $export): BinaryFileResponse
+    {
         $path = tempnam(sys_get_temp_dir(), 'promise-profile-export-');
         if ($path === false) {
             throw new RuntimeException('A temporary export file could not be created.');
@@ -124,6 +151,7 @@ class ProfileExportController extends Controller
 
         return response()->download($path, 'promise-profile.zip', [
             'Content-Type' => 'application/zip',
+            'Cache-Control' => 'private, no-store',
         ])->deleteFileAfterSend(true);
     }
 

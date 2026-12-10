@@ -41,7 +41,13 @@ final readonly class ProfileExport
         private readonly ProfileTotals $profileTotals,
         private readonly RecordVisibilityQuery $recordVisibilityQuery,
         private readonly AttachmentVisibilityQuery $attachmentVisibilityQuery,
+        private bool $departedCreator = false,
     ) {}
+
+    public function forDepartedCreator(): self
+    {
+        return new self($this->profileTotals, $this->recordVisibilityQuery, $this->attachmentVisibilityQuery, true);
+    }
 
     public function rowCount(FinancialProfile $profile, User $viewer): int
     {
@@ -151,7 +157,7 @@ final readonly class ProfileExport
         $snapshotIds = array_values($ids->all());
 
         $this->writeCsvRow($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
-        $totals = $this->profileTotals->forProfile($profile, $viewer, $snapshotIds);
+        $totals = $this->totals($profile, $viewer, $snapshotIds);
         foreach (['to_pay', 'to_receive'] as $bucket) {
             foreach ($totals[$bucket] as $currency => $amount) {
                 $this->writeCsvRow($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
@@ -322,17 +328,18 @@ final readonly class ProfileExport
     {
         return [
             'version' => 3,
-            'restorable' => $restorable,
+            'restorable' => ! $this->departedCreator && $restorable,
             'profile' => [
                 'id' => $profile->getKey(),
-                'name' => $profile->name,
+                'name' => $this->departedCreator ? __('app.private_recovery_title') : $profile->name,
                 'base_currency' => $profile->base_currency,
                 'country_code' => $profile->country_code,
                 'timezone' => $profile->timezone,
                 'interest_free_mode' => $profile->interest_free_mode,
                 'show_hijri' => $profile->show_hijri,
             ],
-            'totals' => $this->profileTotals->forProfile($profile, $viewer, $recordIds),
+            'totals' => $this->totals($profile, $viewer, $recordIds),
+            ...($this->departedCreator ? ['private_directory' => $this->privateDirectory($profile, $viewer), 'recovery_scope' => 'departed_creator'] : []),
         ];
     }
 
@@ -355,6 +362,7 @@ final readonly class ProfileExport
                     'obligations.chargeTerms.fixedTotalAgreedBy',
                     'obligations.shares.party',
                     'obligations.instalments.allocations',
+                    'obligations.reminders',
                     'obligations.moneyMovements' => function (Relation $query) use ($profile, $viewer, $snapshotIds): void {
                         $query->whereIn('status', [MovementStatus::Confirmed->value, MovementStatus::Voided->value])->with([
                             'attachments',
@@ -526,6 +534,13 @@ final readonly class ProfileExport
                     'amount_minor' => $allocation->amount_minor,
                 ])->values()->all(),
             ])->values()->all(),
+            ...($this->departedCreator ? ['reminders' => $obligation->reminders->map(static fn (Reminder $reminder): array => [
+                'id' => $reminder->getKey(),
+                'remind_on' => $reminder->remind_on->toDateString(),
+                'snoozed_until' => $reminder->snoozed_until?->toDateString(),
+                'channel' => $reminder->channel->value,
+                'status' => $reminder->status->value,
+            ])->values()->all()] : []),
             'confirmed_movements' => $obligation->moneyMovements->map(fn (MoneyMovement $movement): array => [
                 'id' => $movement->getKey(),
                 'entry' => $movement->entry->value,
@@ -572,7 +587,7 @@ final readonly class ProfileExport
                 'category' => $attachment->category->value,
                 'link_url' => $attachment->link_url,
                 'created_at' => $attachment->created_at->toIso8601String(),
-                'url' => URL::temporarySignedRoute('attachments.download', now()->addDays(7), [
+                'url' => $this->departedCreator ? null : URL::temporarySignedRoute('attachments.download', now()->addDays(7), [
                     'profile' => $profile,
                     'attachment' => $attachment,
                 ]),
@@ -625,7 +640,9 @@ final readonly class ProfileExport
     /** @return Builder<Record> */
     private function visibleRecords(FinancialProfile $profile, User $viewer): Builder
     {
-        return $this->recordVisibilityQuery->forProfile($profile, $viewer);
+        return $this->departedCreator
+            ? $this->recordVisibilityQuery->forDepartedCreator($profile, $viewer)
+            : $this->recordVisibilityQuery->forProfile($profile, $viewer);
     }
 
     /**
@@ -656,7 +673,7 @@ final readonly class ProfileExport
      */
     private function attachmentQuery(FinancialProfile $profile, User $viewer, ?array $snapshotIds = null): Builder
     {
-        return $this->attachmentVisibilityQuery->forRecords($profile, $this->visibleRecordIds($profile, $viewer, $snapshotIds));
+        return $this->attachmentVisibilityQuery->forRecords($profile, $this->visibleRecordIds($profile, $viewer, $snapshotIds), ! $this->departedCreator);
     }
 
     /**
@@ -674,7 +691,9 @@ final readonly class ProfileExport
         $reminderIds = Reminder::query()->whereIn('obligation_id', clone $obligationIds)->select('reminders.id');
         $shareIds = RecordShare::query()->whereIn('record_id', clone $recordIds)->select('record_shares.id');
         $attachmentIds = $this->attachmentQuery($profile, $viewer, $snapshotIds)->select('attachments.id');
-        $partyIds = $profile->parties()->visibleTo($viewer)->select('parties.id');
+        $partyIds = $this->departedCreator
+            ? $this->privateParties($profile, $viewer)->select('parties.id')
+            : $profile->parties()->visibleTo($viewer)->select('parties.id');
         $partyContactIds = PartyContact::query()->whereIn('party_id', clone $partyIds)->select('id');
         $destinationIds = PaymentDestination::query()->whereIn('party_id', clone $partyIds)->select('id');
         $relationshipIds = PartyRelationship::query()->whereIn('from_party_id', clone $partyIds)->whereIn('to_party_id', clone $partyIds)->select('id');
@@ -697,8 +716,10 @@ final readonly class ProfileExport
 
         return ActivityEntry::query()->where('activity_entries.profile_id', $profile->getKey())
             ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
-                $query->whereNotIn('subject_type', $privateSubjectTypes)
-                    ->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
+                if (! $this->departedCreator) {
+                    $query->whereNotIn('subject_type', $privateSubjectTypes);
+                }
+                $query->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
                         $visible->where(function (Builder $subjects) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
                             $subjects->where(function (Builder $subject) use ($recordIds): void {
                                 $subject->where('subject_type', (new Record)->getMorphClass())
@@ -741,5 +762,58 @@ final readonly class ProfileExport
                         });
                     });
             });
+    }
+
+    /** @param list<string> $recordIds
+     * @return array{to_pay: array<string, int>, to_receive: array<string, int>}
+     */
+    private function totals(FinancialProfile $profile, User $viewer, array $recordIds): array
+    {
+        return $this->profileTotals->forRecords($profile, $this->visibleRecordIds($profile, $viewer, $recordIds));
+    }
+
+    /** @return Builder<Party> */
+    private function privateParties(FinancialProfile $profile, User $viewer): Builder
+    {
+        return Party::query()->where('profile_id', $profile->getKey())
+            ->where('private_owner_id', $viewer->getKey())
+            ->whereIn('profile_id', (new DepartedWorkspaceQuery)->forUser($viewer)->select('profile_id'));
+    }
+
+    /** @return array<string, mixed> */
+    private function privateDirectory(FinancialProfile $profile, User $viewer): array
+    {
+        $parties = $this->privateParties($profile, $viewer)->with(['contacts', 'paymentDestinations'])->orderBy('id')->get();
+        $ids = $parties->modelKeys();
+
+        return [
+            'parties' => $parties->map(static fn (Party $party): array => [
+                'id' => $party->getKey(),
+                'name' => $party->display_name,
+                'kind' => $party->kind->value,
+                'status' => $party->status->value,
+                'contacts' => $party->contacts->map(static fn (PartyContact $contact): array => [
+                    'label' => $contact->label,
+                    'value' => $contact->value,
+                    'is_primary' => $contact->is_primary,
+                ])->values()->all(),
+                'payment_destinations' => $party->paymentDestinations->map(static fn (PaymentDestination $destination): array => [
+                    'kind' => $destination->kind->value,
+                    'label' => $destination->label,
+                    'details' => $destination->details_encrypted,
+                ])->values()->all(),
+            ])->values()->all(),
+            'relationships' => PartyRelationship::query()
+                ->where('profile_id', $profile->getKey())
+                ->whereIn('from_party_id', $ids)
+                ->whereIn('to_party_id', $ids)
+                ->orderBy('id')
+                ->get()
+                ->map(static fn (PartyRelationship $relationship): array => [
+                    'from_party_id' => $relationship->from_party_id,
+                    'to_party_id' => $relationship->to_party_id,
+                    'kind' => $relationship->kind->value,
+                ])->values()->all(),
+        ];
     }
 }

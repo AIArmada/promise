@@ -19,6 +19,16 @@ final class RecordVisibilityQuery
         return $this->forUser(Record::query()->where('records.profile_id', $profile->getKey()), $user);
     }
 
+    /** @return Builder<Record> */
+    public function forDepartedCreator(FinancialProfile $profile, User $user): Builder
+    {
+        return Record::query()->where('records.profile_id', $profile->getKey())
+            ->where('visibility', RecordVisibility::Private->value)
+            ->where('created_by', $user->getKey())
+            ->whereHas('profile', fn (Builder $profiles): Builder => $profiles
+                ->whereIn('id', (new DepartedWorkspaceQuery)->forUser($user)->select('profile_id')));
+    }
+
     /**
      * @param  Builder<Record>  $records
      * @return Builder<Record>
