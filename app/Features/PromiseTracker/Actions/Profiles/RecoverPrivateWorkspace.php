@@ -49,9 +49,9 @@ final readonly class RecoverPrivateWorkspace
             $source = FinancialProfile::query()->whereKey($membership->profile_id)->lockForUpdate()->firstOrFail();
             $this->departed->forUser($user)->whereKey($membershipId)->lockForUpdate()->firstOrFail();
 
-            $recordIds = $this->visibility->forDepartedCreator($source, $user)->orderBy('records.id')->lockForUpdate()->pluck('records.id')->all();
+            $recordIds = $this->visibility->forDepartedCreator($source, $user)->orderBy('records.id')->lockForUpdate()->pluck('records.id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
             $partyIds = Party::query()->where('profile_id', $source->getKey())->where('private_owner_id', $user->getKey())
-                ->orderBy('id')->lockForUpdate()->pluck('id')->all();
+                ->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
             if ($recordIds === [] && $partyIds === []) {
                 throw ValidationException::withMessages(['recovery' => __('app.private_recovery_no_data')]);
             }
@@ -59,9 +59,9 @@ final readonly class RecoverPrivateWorkspace
                 throw ValidationException::withMessages(['recovery' => __('app.private_recovery_large')]);
             }
 
-            $obligationIds = Obligation::query()->whereIn('record_id', $recordIds)->orderBy('id')->lockForUpdate()->pluck('id')->all();
-            $movementIds = MoneyMovement::query()->whereIn('obligation_id', $obligationIds)->orderBy('id')->lockForUpdate()->pluck('id')->all();
-            $instalmentIds = Instalment::query()->whereIn('obligation_id', $obligationIds)->orderBy('id')->lockForUpdate()->pluck('id')->all();
+            $obligationIds = Obligation::query()->whereIn('record_id', $recordIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            $movementIds = MoneyMovement::query()->whereIn('obligation_id', $obligationIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            $instalmentIds = Instalment::query()->whereIn('obligation_id', $obligationIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
             Reminder::query()->whereIn('obligation_id', $obligationIds)->orderBy('id')->lockForUpdate()->get();
             RecordShare::query()->whereIn('record_id', $recordIds)->orderBy('id')->lockForUpdate()->get();
 
@@ -69,7 +69,7 @@ final readonly class RecoverPrivateWorkspace
 
             $activityIds = $this->export->forDepartedCreator()->activityIds($source, $user, $recordIds);
             $recordQuery = $this->visibility->withinIds($this->visibility->forDepartedCreator($source, $user), $recordIds)->select('records.id');
-            $attachmentIds = $this->attachments->forRecords($source, $recordQuery, false)->withTrashed()->orderBy('attachments.id')->lockForUpdate()->pluck('attachments.id')->all();
+            $attachmentIds = $this->attachments->forRecords($source, $recordQuery, false)->withTrashed()->orderBy('attachments.id')->lockForUpdate()->pluck('attachments.id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
 
             $destination = $user->financialProfiles()->create([
                 'name' => __('app.private_recovery_workspace'),
