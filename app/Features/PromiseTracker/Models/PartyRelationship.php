@@ -11,7 +11,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** @property PartyRelationshipKind $kind */
+/** @property PartyRelationshipKind $kind * @property-read FinancialProfile $profile
+ * @property-read Party $fromParty
+ * @property-read Party $toParty
+ */
 final class PartyRelationship extends Model
 {
     #[\Override]

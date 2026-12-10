@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property-read Obligation $obligation
+ * @property-read Party $party
+ */
 final class ObligationShare extends Model
 {
     #[\Override]

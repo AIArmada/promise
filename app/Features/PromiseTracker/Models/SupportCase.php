@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** @property SupportCaseStatus $status */
+/** @property SupportCaseStatus $status * @property-read FinancialProfile $profile
+ */
 final class SupportCase extends Model
 {
     #[\Override]

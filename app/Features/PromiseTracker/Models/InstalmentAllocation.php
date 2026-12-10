@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property-read MoneyMovement $moneyMovement
+ * @property-read Instalment $instalment
+ */
 final class InstalmentAllocation extends Model
 {
     #[\Override]

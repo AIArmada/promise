@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $starts_at
  * @property CarbonInterface|null $expires_at
  * @property CarbonInterface|null $revoked_at
+ * @property-read SupportCase $supportCase
  */
 final class SupportAccessGrant extends Model
 {

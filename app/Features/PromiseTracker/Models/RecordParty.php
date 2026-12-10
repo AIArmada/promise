@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property PartyRole $role
  * @property-read Party|null $party
+ * @property-read Record $record
  */
 final class RecordParty extends Model
 {

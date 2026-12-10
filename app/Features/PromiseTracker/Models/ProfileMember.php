@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property MemberRole $role
  * @property CarbonInterface|null $accepted_at
  * @property-read User|null $user
+ * @property-read FinancialProfile $profile
  */
 final class ProfileMember extends Model
 {

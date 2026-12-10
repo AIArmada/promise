@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property int $amount_minor
  * @property int $paid_minor
  * @property string $currency
+ * @property-read Obligation $obligation
  */
 final class Instalment extends Model
 {

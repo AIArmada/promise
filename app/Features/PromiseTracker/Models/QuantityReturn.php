@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property MovementStatus $status
  * @property Carbon $occurred_on
  * @property-read Collection<int, Attachment> $attachments
+ * @property-read Obligation $obligation
  */
 final class QuantityReturn extends Model
 {

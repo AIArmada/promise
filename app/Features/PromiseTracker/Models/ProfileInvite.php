@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $expires_at
  * @property Carbon|null $accepted_at
  * @property Carbon|null $revoked_at
+ * @property-read FinancialProfile $profile
  */
 final class ProfileInvite extends Model
 {

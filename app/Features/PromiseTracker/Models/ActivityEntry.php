@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $after
  * @property Carbon $occurred_at
  * @property-read User|null $actor
+ * @property-read FinancialProfile $profile
  */
 final class ActivityEntry extends Model
 {
