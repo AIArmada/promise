@@ -748,47 +748,47 @@ final readonly class ProfileExport
                     $query->whereNotIn('subject_type', $privateSubjectTypes);
                 }
                 $query->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
-                        $visible->where(function (Builder $subjects) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
-                            $subjects->where(function (Builder $subject) use ($recordIds): void {
-                                $subject->where('subject_type', (new Record)->getMorphClass())
-                                    ->whereIn('subject_id', clone $recordIds);
-                            })->orWhere(function (Builder $subject) use ($obligationIds): void {
-                                $subject->whereIn('subject_type', [
-                                    (new Obligation)->getMorphClass(),
-                                    (new CommitmentSubject)->getMorphClass(),
-                                ])->whereIn('subject_id', clone $obligationIds);
-                            })->orWhere(function (Builder $subject) use ($chargeTermIds): void {
-                                $subject->where('subject_type', (new ObligationChargeTerm)->getMorphClass())
-                                    ->whereIn('subject_id', clone $chargeTermIds);
-                            })->orWhere(function (Builder $subject) use ($recordPartyIds): void {
-                                $subject->where('subject_type', (new RecordParty)->getMorphClass())
-                                    ->whereIn('subject_id', clone $recordPartyIds);
-                            })->orWhere(function (Builder $subject) use ($movementIds): void {
-                                $subject->where('subject_type', (new MoneyMovement)->getMorphClass())
-                                    ->whereIn('subject_id', clone $movementIds);
-                            })->orWhere(function (Builder $subject) use ($returnIds): void {
-                                $subject->where('subject_type', (new QuantityReturn)->getMorphClass())
-                                    ->whereIn('subject_id', clone $returnIds);
-                            })->orWhere(function (Builder $subject) use ($reminderIds): void {
-                                $subject->where('subject_type', (new Reminder)->getMorphClass())
-                                    ->whereIn('subject_id', clone $reminderIds);
-                            })->orWhere(function (Builder $subject) use ($shareIds): void {
-                                $subject->where('subject_type', (new RecordShare)->getMorphClass())
-                                    ->whereIn('subject_id', clone $shareIds);
-                            })->orWhere(function (Builder $subject) use ($attachmentIds): void {
-                                $subject->where('subject_type', (new Attachment)->getMorphClass())
-                                    ->whereIn('subject_id', clone $attachmentIds);
-                            })->orWhere(function (Builder $subject) use ($partyIds): void {
-                                $subject->where('subject_type', (new Party)->getMorphClass())->whereIn('subject_id', clone $partyIds);
-                            })->orWhere(function (Builder $subject) use ($partyContactIds): void {
-                                $subject->where('subject_type', (new PartyContact)->getMorphClass())->whereIn('subject_id', clone $partyContactIds);
-                            })->orWhere(function (Builder $subject) use ($destinationIds): void {
-                                $subject->where('subject_type', (new PaymentDestination)->getMorphClass())->whereIn('subject_id', clone $destinationIds);
-                            })->orWhere(function (Builder $subject) use ($relationshipIds): void {
-                                $subject->where('subject_type', (new PartyRelationship)->getMorphClass())->whereIn('subject_id', clone $relationshipIds);
-                            });
+                    $visible->where(function (Builder $subjects) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
+                        $subjects->where(function (Builder $subject) use ($recordIds): void {
+                            $subject->where('subject_type', (new Record)->getMorphClass())
+                                ->whereIn('subject_id', clone $recordIds);
+                        })->orWhere(function (Builder $subject) use ($obligationIds): void {
+                            $subject->whereIn('subject_type', [
+                                (new Obligation)->getMorphClass(),
+                                (new CommitmentSubject)->getMorphClass(),
+                            ])->whereIn('subject_id', clone $obligationIds);
+                        })->orWhere(function (Builder $subject) use ($chargeTermIds): void {
+                            $subject->where('subject_type', (new ObligationChargeTerm)->getMorphClass())
+                                ->whereIn('subject_id', clone $chargeTermIds);
+                        })->orWhere(function (Builder $subject) use ($recordPartyIds): void {
+                            $subject->where('subject_type', (new RecordParty)->getMorphClass())
+                                ->whereIn('subject_id', clone $recordPartyIds);
+                        })->orWhere(function (Builder $subject) use ($movementIds): void {
+                            $subject->where('subject_type', (new MoneyMovement)->getMorphClass())
+                                ->whereIn('subject_id', clone $movementIds);
+                        })->orWhere(function (Builder $subject) use ($returnIds): void {
+                            $subject->where('subject_type', (new QuantityReturn)->getMorphClass())
+                                ->whereIn('subject_id', clone $returnIds);
+                        })->orWhere(function (Builder $subject) use ($reminderIds): void {
+                            $subject->where('subject_type', (new Reminder)->getMorphClass())
+                                ->whereIn('subject_id', clone $reminderIds);
+                        })->orWhere(function (Builder $subject) use ($shareIds): void {
+                            $subject->where('subject_type', (new RecordShare)->getMorphClass())
+                                ->whereIn('subject_id', clone $shareIds);
+                        })->orWhere(function (Builder $subject) use ($attachmentIds): void {
+                            $subject->where('subject_type', (new Attachment)->getMorphClass())
+                                ->whereIn('subject_id', clone $attachmentIds);
+                        })->orWhere(function (Builder $subject) use ($partyIds): void {
+                            $subject->where('subject_type', (new Party)->getMorphClass())->whereIn('subject_id', clone $partyIds);
+                        })->orWhere(function (Builder $subject) use ($partyContactIds): void {
+                            $subject->where('subject_type', (new PartyContact)->getMorphClass())->whereIn('subject_id', clone $partyContactIds);
+                        })->orWhere(function (Builder $subject) use ($destinationIds): void {
+                            $subject->where('subject_type', (new PaymentDestination)->getMorphClass())->whereIn('subject_id', clone $destinationIds);
+                        })->orWhere(function (Builder $subject) use ($relationshipIds): void {
+                            $subject->where('subject_type', (new PartyRelationship)->getMorphClass())->whereIn('subject_id', clone $relationshipIds);
                         });
                     });
+                });
             });
     }
 
