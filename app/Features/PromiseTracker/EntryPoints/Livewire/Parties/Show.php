@@ -17,6 +17,7 @@ use App\Features\PromiseTracker\Actions\Parties\RemovePartyContact;
 use App\Features\PromiseTracker\Actions\Parties\RemovePartyRelationship;
 use App\Features\PromiseTracker\Actions\Parties\RemovePaymentDestination;
 use App\Features\PromiseTracker\Actions\Parties\RestoreParty;
+use App\Features\PromiseTracker\Actions\Parties\SavePartyPrivateNote;
 use App\Features\PromiseTracker\Actions\Parties\RevealPaymentDestination;
 use App\Features\PromiseTracker\Actions\Parties\SetPrimaryContact;
 use App\Features\PromiseTracker\Actions\Parties\VerifyPaymentDestination;
@@ -33,6 +34,7 @@ use App\Features\PromiseTracker\Domain\Queries\PartySearch;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\PartyPrivateNote;
 use App\Features\PromiseTracker\Models\PartyRelationship;
 use App\Features\PromiseTracker\Models\PaymentDestination;
 use App\Features\PromiseTracker\Models\User;
@@ -43,6 +45,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -53,6 +56,13 @@ final class Show extends Component
     public FinancialProfile $profile;
 
     public Party $party;
+
+    #[Locked]
+    public string $noteOwnerId;
+
+    public string $privateNote = '';
+
+    public bool $privateNoteSaved = false;
 
     public string $recordSearch = '';
 
@@ -96,7 +106,22 @@ final class Show extends Component
     {
         $this->profile = $profile;
         $this->party = $party;
+        $this->noteOwnerId = (string) $this->user()->getKey();
         $this->authorizeRead();
+        $this->privateNote = PartyPrivateNote::query()->where('party_id', $party->getKey())->where('user_id', $this->noteOwnerId)->first()?->note ?? '';
+    }
+
+    public function updatedPrivateNote(): void
+    {
+        $this->privateNoteSaved = false;
+    }
+
+    public function savePrivateNote(SavePartyPrivateNote $save): void
+    {
+        $this->authorizeRead();
+        $save->handle($this->user(), $this->party, $this->privateNote);
+        $this->privateNote = trim($this->privateNote);
+        $this->privateNoteSaved = true;
     }
 
     public function updatedRecordSearch(): void
@@ -348,6 +373,7 @@ final class Show extends Component
 
     private function authorizeRead(): void
     {
+        abort_unless($this->noteOwnerId === (string) $this->user()->getKey(), 403);
         abort_unless($this->party->profile_id === $this->profile->getKey(), 404);
         Gate::authorize('view', $this->party);
     }

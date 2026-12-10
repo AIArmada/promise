@@ -22,6 +22,20 @@
         <div class="app-card rounded-2xl p-5"><flux:text>{{ __('promises.statuses.disputed') }}</flux:text><div class="mt-2 text-2xl font-semibold">{{ $exposure['disputed_count'] }}</div></div>
     </div>
 
+    <section class="app-card rounded-2xl p-5 sm:p-7">
+        <flux:heading size="lg">{{ __('app.party_private_note') }}</flux:heading>
+        <flux:text class="mt-1">{{ __('app.party_private_note_intro') }}</flux:text>
+        <form wire:submit="savePrivateNote" class="mt-4 space-y-3">
+            <flux:textarea wire:model="privateNote" :label="__('app.party_private_note')" rows="3" maxlength="4000" />
+            <div class="flex flex-wrap items-center gap-3">
+                <flux:button type="submit" wire:loading.attr="disabled">{{ __('app.save_private_note') }}</flux:button>
+                @if ($privateNoteSaved)
+                    <span role="status" class="text-sm text-emerald-700">{{ __('app.private_note_saved') }}</span>
+                @endif
+            </div>
+        </form>
+    </section>
+
     @if ($offsetSuggestions !== [])
         <section class="app-card space-y-4 rounded-2xl p-5 sm:p-7">
             <div>

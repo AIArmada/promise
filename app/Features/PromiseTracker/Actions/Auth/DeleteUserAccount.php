@@ -13,6 +13,7 @@ use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\PartyContact;
+use App\Features\PromiseTracker\Models\PartyPrivateNote;
 use App\Features\PromiseTracker\Models\PartyRelationship;
 use App\Features\PromiseTracker\Models\PaymentDestination;
 use App\Features\PromiseTracker\Models\ProfileInvite;
@@ -77,6 +78,8 @@ final readonly class DeleteUserAccount
             ->whereNotNull('private_owner_id')
             ->where('private_owner_id', '!=', $userId)
             ->exists();
+        $ownedOtherPrivateNotes = PartyPrivateNote::query()->where('user_id', '!=', $userId)
+            ->whereHas('party', fn (Builder $parties): Builder => $parties->whereIn('profile_id', $ownedProfiles))->exists();
         $otherMembers = FinancialProfile::query()->whereIn('id', $ownedProfiles)
             ->whereHas('members', fn (Builder $members): Builder => $members
                 ->where('user_id', '!=', $userId)
@@ -119,7 +122,7 @@ final readonly class DeleteUserAccount
         }
 
         if ($ownedWorkspaceRecords || $otherRecords || $otherPrivatePeople
-            || $ownedOtherPrivatePeople || $otherMembers || $issuedShares) {
+            || $ownedOtherPrivatePeople || $ownedOtherPrivateNotes || $otherMembers || $issuedShares) {
             throw ValidationException::withMessages(['account' => __('app.account_deletion_workspace_review')]);
         }
     }
