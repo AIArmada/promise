@@ -75,6 +75,16 @@
     </div>
 
     <section class="app-card rounded-2xl p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <flux:heading size="lg">{{ __('app.party_statement') }}</flux:heading>
+                <flux:text class="mt-1">{{ __('app.party_statement_intro') }}</flux:text>
+            </div>
+            <flux:button :href="route('people.statement', [$profile, $party])">{{ __('app.download_statement') }}</flux:button>
+        </div>
+    </section>
+
+    <section class="app-card rounded-2xl p-5">
         <flux:heading size="lg">{{ __('app.net_difference') }}</flux:heading>
         <flux:text class="mt-1">{{ __('app.net_difference_intro') }}</flux:text>
         <div class="mt-3 space-y-2">

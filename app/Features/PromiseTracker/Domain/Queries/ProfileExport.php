@@ -170,11 +170,11 @@ final readonly class ProfileExport
         $ids = $this->visibleRecords($profile, $viewer)->oldest('created_at')->oldest('id')->pluck('records.id');
         $snapshotIds = array_values($ids->all());
 
-        $this->writeCsvRow($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
+        CsvRowWriter::write($handle, ['type', 'id', 'record_id', 'obligation_id', 'title', 'direction', 'status', 'currency', 'amount_minor', 'occurred_on', 'quantity', 'attachment_url', 'actor', 'before', 'after']);
         $totals = $this->totals($profile, $viewer, $snapshotIds);
         foreach (['to_pay', 'to_receive'] as $bucket) {
             foreach ($totals[$bucket] as $currency => $amount) {
-                $this->writeCsvRow($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
+                CsvRowWriter::write($handle, ['total', $bucket, '', '', '', '', '', $currency, $amount, '', '', '']);
             }
         }
 
@@ -197,14 +197,14 @@ final readonly class ProfileExport
 
             foreach ($records as $record) {
                 $recordIds[] = (string) $record->getKey();
-                $this->writeCsvRow($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
+                CsvRowWriter::write($handle, ['record', $record->getKey(), '', '', $record->title, '', $record->is_archived ? 'archived' : 'active', '', '', '', '', '']);
                 foreach ($record->obligations as $obligation) {
-                    $this->writeCsvRow($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject->total ?? '', '']);
+                    CsvRowWriter::write($handle, ['obligation', $obligation->getKey(), $record->getKey(), '', $obligation->title, $obligation->direction->value, $obligation->status->value, $obligation->moneySubject->currency ?? '', '', $obligation->due_on?->toDateString() ?? '', $obligation->quantitySubject->total ?? '', '']);
                     foreach ($obligation->moneyMovements as $movement) {
-                        $this->writeCsvRow($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
+                        CsvRowWriter::write($handle, ['movement', $movement->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $movement->status->value, $movement->currency, $movement->amount_minor, $movement->occurred_on->toDateString(), '', '']);
                     }
                     foreach ($obligation->quantityReturns as $return) {
-                        $this->writeCsvRow($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
+                        CsvRowWriter::write($handle, ['return', $return->getKey(), $record->getKey(), $obligation->getKey(), '', $obligation->direction->value, $return->status->value, '', '', $return->occurred_on->toDateString(), $return->quantity, '']);
                     }
                 }
             }
@@ -215,10 +215,10 @@ final readonly class ProfileExport
         }
 
         foreach ($this->attachmentManifest($profile, $viewer, $recordIds) as $attachment) {
-            $this->writeCsvRow($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
+            CsvRowWriter::write($handle, ['attachment', $attachment['id'], '', '', $attachment['original_name'], '', '', '', '', $attachment['created_at'], '', $attachment['url']]);
         }
         foreach ($this->activities($profile, $viewer, $recordIds) as $activity) {
-            $this->writeCsvRow($handle, [
+            CsvRowWriter::write($handle, [
                 'activity',
                 $activity['id'],
                 '',
@@ -293,25 +293,6 @@ final readonly class ProfileExport
         foreach ($rows as $row) {
             $this->writeBytes($handle, ($first ? '' : ',').json_encode($row, JSON_THROW_ON_ERROR));
             $first = false;
-        }
-    }
-
-    /**
-     * @param  resource  $handle
-     * @param  list<mixed>  $row
-     */
-    private function writeCsvRow($handle, array $row): void
-    {
-        $safeRow = array_map(static function (mixed $value): mixed {
-            if (is_string($value) && preg_match('/^(?:[\x00-\x20]*[=+\-@＝＋－＠]|[\t\r\n])/u', $value) === 1) {
-                return "'".$value;
-            }
-
-            return $value;
-        }, $row);
-
-        if (fputcsv($handle, $safeRow, escape: '') === false) {
-            throw new RuntimeException('The CSV row could not be written.');
         }
     }
 

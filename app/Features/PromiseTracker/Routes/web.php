@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\AcceptInvitationController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\AttachmentController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\LocaleController;
+use App\Features\PromiseTracker\EntryPoints\Http\Controllers\PartyStatementController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\PrivateNotesExportController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\ProfileExportController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\RecordShareController;
@@ -95,6 +96,7 @@ Route::middleware('web')->prefix('/')->group(function (): void {
         Route::prefix('p/{profile}/people')->name('people.')->group(function (): void {
             Route::get('/', PeopleIndex::class)->name('index');
             Route::get('{party}', PartyShow::class)->scopeBindings()->name('show');
+            Route::get('{party}/statement', PartyStatementController::class)->scopeBindings()->middleware('throttle:10,1')->name('statement');
         });
         Route::name('members.')->group(function (): void {
             Route::get('p/{profile}/settings/members', MembersIndex::class)->name('index');
