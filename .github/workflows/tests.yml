@@ -108,6 +108,32 @@ jobs:
       - name: Verify Dune architecture
         run: vendor/bin/dune architecture
 
+      - name: Inspect native User model ownership proof
+        run: |
+          php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $r = new ReflectionClass(App\Features\PromiseTracker\Models\User::class);
+          echo "USER_FINAL ".($r->isFinal() ? 'yes' : 'no').PHP_EOL;
+          foreach (['getTable','setTable','getTouchedRelations','setTouchedRelations','touches','touchOwners'] as $method) {
+              echo $method.' '.$r->getMethod($method)->getDeclaringClass()->getName().PHP_EOL;
+          }
+          $visit = function (ReflectionClass $class) use (&$visit): void {
+              foreach ($class->getTraits() as $trait) {
+                  if (str_starts_with($trait->getName(),'Illuminate\\')) continue;
+                  echo "TRAIT ".$trait->getName()." ".$trait->getFileName().PHP_EOL;
+                  foreach ($trait->getProperties() as $property) {
+                      if (in_array($property->getName(), ['table','touches'])) echo "TRAIT_PROPERTY ".$property->getName().PHP_EOL;
+                  }
+                  foreach (file($trait->getFileName()) as $i => $line) {
+                      if (preg_match('/\$this\s*->\s*(table|touches)\b|function\s+(getTable|setTable|touches|touchOwners)\s*\(/',$line)) echo 'TABLE_REF '.($i+1).' '.trim($line).PHP_EOL;
+                  }
+                  $visit($trait);
+              }
+          };
+          $visit($r);
+          PHP
+
       - name: Run level-8 ownership analysis
         run: vendor/bin/dune analyse
 

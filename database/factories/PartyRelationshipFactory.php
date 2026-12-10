@@ -22,12 +22,12 @@ class PartyRelationshipFactory extends Factory
     {
         return [
             'profile_id' => FinancialProfile::factory(),
-            'from_party_id' => fn (array $attributes): string => Party::factory()->create([
+            'from_party_id' => fn (array $attributes): Factory => Party::factory()->state([
                 'profile_id' => $attributes['profile_id'],
-            ])->getKey(),
-            'to_party_id' => fn (array $attributes): string => Party::factory()->create([
+            ]),
+            'to_party_id' => fn (array $attributes): Factory => Party::factory()->state([
                 'profile_id' => $attributes['profile_id'],
-            ])->getKey(),
+            ]),
             'kind' => PartyRelationshipKind::AssistantOf,
             'created_by' => User::factory(),
         ];
