@@ -17,8 +17,8 @@ use App\Features\PromiseTracker\Actions\Parties\RemovePartyContact;
 use App\Features\PromiseTracker\Actions\Parties\RemovePartyRelationship;
 use App\Features\PromiseTracker\Actions\Parties\RemovePaymentDestination;
 use App\Features\PromiseTracker\Actions\Parties\RestoreParty;
-use App\Features\PromiseTracker\Actions\Parties\SavePartyPrivateNote;
 use App\Features\PromiseTracker\Actions\Parties\RevealPaymentDestination;
+use App\Features\PromiseTracker\Actions\Parties\SavePartyPrivateNote;
 use App\Features\PromiseTracker\Actions\Parties\SetPrimaryContact;
 use App\Features\PromiseTracker\Actions\Parties\VerifyPaymentDestination;
 use App\Features\PromiseTracker\Domain\Enums\PartyRelationshipKind;
@@ -108,7 +108,7 @@ final class Show extends Component
         $this->party = $party;
         $this->noteOwnerId = (string) $this->user()->getKey();
         $this->authorizeRead();
-        $this->privateNote = PartyPrivateNote::query()->where('party_id', $party->getKey())->where('user_id', $this->noteOwnerId)->first()?->note ?? '';
+        $this->privateNote = PartyPrivateNote::query()->where('party_id', $party->getKey())->where('user_id', $this->noteOwnerId)->first()->note ?? '';
     }
 
     public function updatedPrivateNote(): void
