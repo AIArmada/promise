@@ -7,7 +7,11 @@ use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\PaymentDestination;
 use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\SupportAccessGrant;
+use App\Features\PromiseTracker\Models\SupportCase;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -225,3 +229,47 @@ test('account deletion preserves fixed-total attestation in another workspace', 
         ->and($terms->fresh()->fixed_total_agreed_upfront_at)->not->toBeNull()
         ->and(auth()->check())->toBeTrue();
 });
+
+test('account deletion preserves external payment destination verification attribution', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $party = Party::factory()->create(['profile_id' => $owner->financialProfiles()->firstOrFail()->getKey()]);
+    $destination = PaymentDestination::factory()->for($party)->create([
+        'created_by' => $owner->getKey(),
+        'is_verified' => true,
+        'verified_by' => $user->getKey(),
+        'verified_at' => now(),
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_history_review'));
+
+    expect($destination->fresh()->verified_by)->toBe($user->getKey())
+        ->and($user->fresh())->not->toBeNull();
+});
+
+test('account deletion preserves support history attribution', function (string $field) {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $case = SupportCase::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'opened_by' => $owner->getKey(),
+    ]);
+    $subject = $field === 'closed_by'
+        ? tap($case, fn (SupportCase $case) => $case->update(['closed_by' => $user->getKey(), 'closed_at' => now()]))
+        : SupportAccessGrant::factory()->create(['case_id' => $case->getKey(), 'requested_by' => $owner->getKey(), $field => $user->getKey()]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_support_review'));
+
+    expect($subject->fresh()->getAttribute($field))->toBe($user->getKey())
+        ->and($user->fresh())->not->toBeNull();
+})->with(['closed_by', 'approved_by', 'revoked_by']);

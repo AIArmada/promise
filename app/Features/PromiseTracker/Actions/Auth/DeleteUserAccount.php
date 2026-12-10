@@ -97,11 +97,11 @@ final readonly class DeleteUserAccount
         $externalInvites = ProfileInvite::query()->where('invited_by', $userId)->whereNotIn('profile_id', $ownedProfiles)->exists();
         $externalContacts = PartyContact::query()->where('created_by', $userId)
             ->whereHas('party', fn (Builder $parties): Builder => $parties->whereNotIn('profile_id', $ownedProfiles))->exists();
-        $externalDestinations = PaymentDestination::query()->where('created_by', $userId)
+        $externalDestinations = PaymentDestination::query()->where(fn (Builder $destinations): Builder => $destinations->where('created_by', $userId)->orWhere('verified_by', $userId))
             ->whereHas('party', fn (Builder $parties): Builder => $parties->whereNotIn('profile_id', $ownedProfiles))->exists();
         $externalRelationships = PartyRelationship::query()->where('created_by', $userId)->whereNotIn('profile_id', $ownedProfiles)->exists();
-        $retainedSupportHistory = SupportCase::query()->where('opened_by', $userId)->orWhereIn('profile_id', $ownedProfiles)->exists()
-            || SupportAccessGrant::query()->where('requested_by', $userId)->exists()
+        $retainedSupportHistory = SupportCase::query()->where('opened_by', $userId)->orWhere('closed_by', $userId)->orWhereIn('profile_id', $ownedProfiles)->exists()
+            || SupportAccessGrant::query()->where('requested_by', $userId)->orWhere('approved_by', $userId)->orWhere('revoked_by', $userId)->exists()
             || SupportAuditEntry::query()->where('actor_id', $userId)->orWhereIn('profile_id', $ownedProfiles)->exists();
         $ownedStoredFiles = Attachment::query()->whereIn('profile_id', $ownedProfiles)->whereNotNull('disk_path')->exists();
 
