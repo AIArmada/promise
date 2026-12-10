@@ -83,7 +83,7 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
-use App\Features\PromiseTracker\Persistence\GenerateCharges;
+use App\Features\PromiseTracker\Actions\Money\GenerateCharges;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;

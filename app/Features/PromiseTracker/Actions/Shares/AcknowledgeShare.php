@@ -13,7 +13,7 @@ use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Notifications\ShareAccepted as ShareAcceptedNotification;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
-use App\Features\PromiseTracker\Persistence\GenerateCharges;
+use App\Features\PromiseTracker\Actions\Money\GenerateCharges;
 use App\Features\PromiseTracker\Services\RecordShareNotificationRecipients;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;

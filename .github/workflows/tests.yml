@@ -108,30 +108,31 @@ jobs:
       - name: Verify Dune architecture
         run: vendor/bin/dune architecture
 
-      - name: Inspect native User model ownership proof
+      - name: Inspect PHPStan User model ownership proof
         run: |
           php <<'PHP'
           <?php
           require 'vendor/autoload.php';
-          $r = new ReflectionClass(App\Features\PromiseTracker\Models\User::class);
-          echo "USER_FINAL ".($r->isFinal() ? 'yes' : 'no').PHP_EOL;
-          foreach (['getTable','setTable','getTouchedRelations','setTouchedRelations','touches','touchOwners'] as $method) {
-              echo $method.' '.$r->getMethod($method)->getDeclaringClass()->getName().PHP_EOL;
-          }
-          $visit = function (ReflectionClass $class) use (&$visit): void {
-              foreach ($class->getTraits() as $trait) {
-                  if (str_starts_with($trait->getName(),'Illuminate\\')) continue;
-                  echo "TRAIT ".$trait->getName()." ".$trait->getFileName().PHP_EOL;
-                  foreach ($trait->getProperties() as $property) {
-                      if (in_array($property->getName(), ['table','touches'])) echo "TRAIT_PROPERTY ".$property->getName().PHP_EOL;
-                  }
-                  foreach (file($trait->getFileName()) as $i => $line) {
-                      if (preg_match('/\$this\s*->\s*(table|touches)\b|function\s+(getTable|setTable|touches|touchOwners)\s*\(/',$line)) echo 'TABLE_REF '.($i+1).' '.trim($line).PHP_EOL;
-                  }
-                  $visit($trait);
+          $root = getcwd();
+          $temp = sys_get_temp_dir().'/promise-stan-probe-'.bin2hex(random_bytes(8));
+          mkdir($temp, 0700);
+          $container = (new PHPStan\DependencyInjection\ContainerFactory($root))->create($temp, [$root.'/.dune/phpstan.neon'], [$root.'/app'], [$root], [], '8');
+          $provider = $container->getByType(PHPStan\Reflection\ReflectionProvider::class);
+          $rule = $container->getByType(AIArmada\Dune\OwnershipRule::class);
+          $tables = new ReflectionMethod($rule, 'modelTables');
+          $mutable = new ReflectionMethod($rule, 'hasMutableModelTableOrTouches');
+          foreach ([App\Features\PromiseTracker\Models\User::class, App\Features\PromiseTracker\Models\Record::class] as $model) {
+              $r = $provider->getClass($model);
+              echo 'PROBE_MODEL '.$model.' final='.(int)$r->isFinal().' file='.$r->getFileName().PHP_EOL;
+              foreach (['getTable','setTable','getTouchedRelations','setTouchedRelations','touches','touchOwners'] as $method) {
+                  echo 'PROBE_METHOD '.$method.' '.$r->getNativeMethod($method)->getDeclaringClass()->getName().PHP_EOL;
               }
-          };
-          $visit($r);
+              foreach ($r->getTraits(true) as $trait) {
+                  if (!str_starts_with($trait->getName(),'Illuminate\\')) echo 'PROBE_TRAIT '.$trait->getName().' '.($trait->getFileName() ?? '<missing>').PHP_EOL;
+              }
+              echo 'PROBE_MUTABLE '.(int)$mutable->invoke($rule,$r).PHP_EOL;
+              echo 'PROBE_TABLES '.json_encode($tables->invoke($rule,$model), JSON_THROW_ON_ERROR).PHP_EOL;
+          }
           PHP
 
       - name: Run level-8 ownership analysis
