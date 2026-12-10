@@ -70,6 +70,7 @@ test('profile exports include promises, confirmed movements, returns, attachment
     $this->actingAs($user);
     $jsonResponse = $this->get(route('profile.exports.json', $profile));
     $jsonResponse->assertOk()->assertHeader('Content-Type', 'application/json; charset=UTF-8');
+    expect($jsonResponse->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
     $payload = $jsonResponse->json();
 
     expect($payload['profile']['id'])->toBe($profile->getKey())
@@ -93,6 +94,7 @@ test('profile exports include promises, confirmed movements, returns, attachment
         ->assertSee('5000')
         ->assertSee('receipt.pdf')
         ->assertSee('promise_created');
+    expect($csvResponse->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
 });
 
 test('an empty profile has a clean export', function () {
@@ -202,11 +204,13 @@ test('large exports are queued above the synchronous row cap', function () {
     $response = $this->actingAs($user)->get(route('profile.exports.json', $profile));
 
     $response->assertStatus(202)->assertJsonPath('status', 'queued');
+    expect($response->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
     $downloadUrl = (string) $response->json('download_url');
     $exportId = basename((string) parse_url($downloadUrl, PHP_URL_PATH));
     Storage::disk('private')->put(GenerateProfileExport::path($profile->getKey(), $exportId, 'json'), 'private export');
     Storage::disk('private')->put(GenerateProfileExport::recordIdsPath($profile->getKey(), $exportId), '[]');
-    $this->actingAs($user)->get($downloadUrl)->assertOk();
+    $download = $this->actingAs($user)->get($downloadUrl)->assertOk();
+    expect($download->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
     $this->actingAs($user)->get(str_replace('signature=', 'signature=invalid', $downloadUrl))->assertNotFound();
     $this->actingAs($member)->get($downloadUrl)->assertNotFound();
     Queue::assertPushed(GenerateProfileExport::class, fn (GenerateProfileExport $job): bool => $job->profileId === $profile->getKey() && $job->userId === $user->getKey() && $job->format === 'json');

@@ -40,6 +40,7 @@ class ProfileExportController extends Controller
         return response($export->toCsv($profile, $user), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="promises.csv"',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
@@ -56,6 +57,7 @@ class ProfileExportController extends Controller
         return response($export->toJson($profile, $user), 200, [
             'Content-Type' => 'application/json; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="promises.json"',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
@@ -195,7 +197,7 @@ class ProfileExportController extends Controller
         $visible = $recordVisibilityQuery->forProfile($profile, $user);
         abort_unless($recordVisibilityQuery->withinIds($visible, $recordIds)->count() === count($recordIds), 404);
 
-        return Storage::disk('private')->download($path, "promises.{$format}");
+        return Storage::disk('private')->download($path, "promises.{$format}", ['Cache-Control' => 'private, no-store']);
     }
 
     private function queue(FinancialProfile $profile, User $user, string $format): Response
@@ -212,6 +214,6 @@ class ProfileExportController extends Controller
                 'export' => $exportId,
                 'user_id' => $user->getKey(),
             ]),
-        ], 202);
+        ], 202, ['Cache-Control' => 'private, no-store']);
     }
 }
