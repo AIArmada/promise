@@ -22,9 +22,13 @@ use App\Features\PromiseTracker\Domain\Enums\PartyKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyRelationshipKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\PaymentDestinationKind;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Index;
+use App\Features\PromiseTracker\EntryPoints\Livewire\Parties\Show;
 use App\Features\PromiseTracker\Models\PartyContact;
 use App\Features\PromiseTracker\Models\ProfileMember;
+use App\Features\PromiseTracker\Models\Record;
+use App\Features\PromiseTracker\Models\RecordParty;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -260,4 +264,59 @@ test('people workspace supports read-only members and reauthorizes writes', func
     $component = Livewire::test(Index::class, ['profile' => $profile]);
     $member->forceFill(['revoked_at' => now()])->save();
     $component->set('search', 'Ali')->assertForbidden();
+});
+
+test('people record search and archive filters preserve party and record visibility', function () {
+    $owner = User::factory()->create();
+    $viewer = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $membership = ProfileMember::query()->forceCreate([
+        'profile_id' => $profile->getKey(),
+        'user_id' => $viewer->getKey(),
+        'role' => MemberRole::Viewer,
+        'accepted_at' => now(),
+    ]);
+    $party = $profile->parties()->create(['kind' => PartyKind::Individual, 'display_name' => 'Statement contact', 'status' => PartyStatus::Active]);
+    $makeRecord = function (string $title, bool $archived, RecordVisibility $visibility) use ($profile, $owner, $party): void {
+        $record = Record::factory()->create([
+            'profile_id' => $profile->getKey(),
+            'created_by' => $owner->getKey(),
+            'title' => $title,
+            'is_archived' => $archived,
+            'visibility' => $visibility,
+        ]);
+        RecordParty::factory()->create(['record_id' => $record->getKey(), 'party_id' => $party->getKey()]);
+    };
+    $makeRecord('Repair invoice alpha', false, RecordVisibility::Shared);
+    $makeRecord('Purchase invoice beta', false, RecordVisibility::Shared);
+    $makeRecord('Archived invoice gamma', true, RecordVisibility::Shared);
+    $makeRecord('Private invoice delta', true, RecordVisibility::Private);
+    Record::factory()->create(['profile_id' => $profile->getKey(), 'created_by' => $owner->getKey(), 'title' => 'Unlinked invoice epsilon']);
+
+    $this->actingAs($viewer);
+    $component = Livewire::test(Show::class, ['profile' => $profile, 'party' => $party])
+        ->assertSee('Repair invoice alpha')
+        ->assertSee('Purchase invoice beta')
+        ->assertDontSee('Archived invoice gamma')
+        ->set('recordSearch', 'REPAIR')
+        ->assertSee('Repair invoice alpha')
+        ->assertDontSee('Purchase invoice beta')
+        ->set('recordSearch', '%')
+        ->assertSee(__('app.no_matching_records'))
+        ->set('recordSearch', 'invoice')
+        ->set('recordFilter', 'archived')
+        ->assertSee('Archived invoice gamma')
+        ->assertDontSee('Repair invoice alpha')
+        ->assertDontSee('Private invoice delta')
+        ->set('recordFilter', 'all')
+        ->assertSee('Repair invoice alpha')
+        ->assertSee('Archived invoice gamma')
+        ->assertDontSee('Private invoice delta')
+        ->assertDontSee('Unlinked invoice epsilon')
+        ->set('recordFilter', 'invalid')
+        ->assertSee('Repair invoice alpha')
+        ->assertDontSee('Archived invoice gamma');
+
+    $membership->forceFill(['revoked_at' => now()])->save();
+    $component->set('recordSearch', 'alpha')->assertForbidden();
 });

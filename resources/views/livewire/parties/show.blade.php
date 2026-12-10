@@ -211,16 +211,31 @@
     @endif
 
     <section class="app-card overflow-hidden rounded-2xl">
-        <div class="border-b border-zinc-200/80 px-5 py-5 dark:border-zinc-700/80"><flux:heading size="lg">{{ __('app.promise_records') }}</flux:heading></div>
+        <div class="space-y-3 border-b border-zinc-200/80 px-5 py-5 dark:border-zinc-700/80">
+            <flux:heading size="lg">{{ __('app.promise_records') }}</flux:heading>
+            <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <flux:input wire:model.live.debounce.250ms="recordSearch" :label="__('promises.search_label')" />
+                <flux:select wire:model.live="recordFilter" :label="__('app.record_filter')">
+                    <flux:select.option value="active">{{ __('promises.filters.active') }}</flux:select.option>
+                    <flux:select.option value="archived">{{ __('promises.filters.archived') }}</flux:select.option>
+                    <flux:select.option value="all">{{ __('promises.filters.all') }}</flux:select.option>
+                </flux:select>
+            </div>
+        </div>
         <div class="divide-y divide-zinc-200/80 dark:divide-zinc-700/80">
             @forelse ($records as $record)
-                <a href="{{ route('promises.show', [$profile, $record]) }}" wire:navigate class="block px-5 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/60">
+                <a href="{{ route('promises.show', [$profile, $record]) }}" wire:key="party-record-{{ $record->id }}" wire:navigate class="block px-5 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/60">
                     <div class="font-medium">{{ $record->title }}</div>
-                    <div class="mt-1 text-sm text-zinc-500">{{ $record->obligations->count() }} {{ $record->obligations->count() === 1 ? __('promises.part') : __('promises.parts') }}</div>
+                    <div class="mt-1 text-sm text-zinc-500">{{ $record->obligations_count }} {{ $record->obligations_count === 1 ? __('promises.part') : __('promises.parts') }}@if ($record->is_archived) · {{ __('promises.filters.archived') }}@endif</div>
                 </a>
             @empty
-                <div class="px-5 py-10 text-sm text-zinc-500">{{ __('app.no_active_records') }}</div>
+                <div class="px-5 py-10 text-sm text-zinc-500">{{ $recordFilter === 'active' && trim($recordSearch) === '' ? __('app.no_active_records') : __('app.no_matching_records') }}</div>
             @endforelse
         </div>
+        @if ($records->hasPages())
+            <div class="border-t border-zinc-200/80 px-5 py-4 dark:border-zinc-700/80">
+                {{ $records->links() }}
+            </div>
+        @endif
     </section>
 </div>

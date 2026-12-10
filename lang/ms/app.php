@@ -104,6 +104,8 @@ return [
     'no_incoming_links' => 'Tiada pautan masuk.',
     'remove_relationship_confirm' => 'Buang hubungan ini?',
     'promise_records' => 'Rekod janji',
+    'record_filter' => 'Status rekod',
+    'no_matching_records' => 'Tiada rekod janji yang sepadan.',
     'no_active_records' => 'Tiada rekod janji aktif.',
     'notifications_eyebrow' => 'Peti masuk anda',
     'share_acknowledged_notice' => ':name mengakui janji (identiti belum disahkan)',

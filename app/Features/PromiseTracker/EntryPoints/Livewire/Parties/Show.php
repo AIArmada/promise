@@ -23,6 +23,7 @@ use App\Features\PromiseTracker\Actions\Parties\VerifyPaymentDestination;
 use App\Features\PromiseTracker\Domain\Enums\PartyRelationshipKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Enums\PaymentDestinationKind;
+use App\Features\PromiseTracker\Domain\Enums\RecordArchiveFilter;
 use App\Features\PromiseTracker\Domain\Money\Money;
 use App\Features\PromiseTracker\Domain\Presenters\PaymentDestinationPresenter;
 use App\Features\PromiseTracker\Domain\Queries\OffsetSuggestions;
@@ -33,7 +34,6 @@ use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\PartyRelationship;
 use App\Features\PromiseTracker\Models\PaymentDestination;
-use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,12 +43,19 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 final class Show extends Component
 {
+    use WithPagination;
+
     public FinancialProfile $profile;
 
     public Party $party;
+
+    public string $recordSearch = '';
+
+    public string $recordFilter = RecordArchiveFilter::Active->value;
 
     public bool $showContactForm = false;
 
@@ -89,6 +96,16 @@ final class Show extends Component
         $this->profile = $profile;
         $this->party = $party;
         $this->authorizeRead();
+    }
+
+    public function updatedRecordSearch(): void
+    {
+        $this->resetPage('recordsPage');
+    }
+
+    public function updatedRecordFilter(): void
+    {
+        $this->resetPage('recordsPage');
     }
 
     public function archive(ArchiveParty $archiveParty): void
@@ -254,13 +271,19 @@ final class Show extends Component
             'relationshipsTo.fromParty',
         ]);
 
-        $partyRecords = Record::query()
-            ->whereHas('partyLinks', fn (Builder $query): Builder => $query->where('party_id', $this->party->getKey()));
-        $records = $recordVisibilityQuery->forUser($partyRecords, $this->user())
-            ->where('is_archived', false)
-            ->with('obligations')
-            ->latest()
-            ->get();
+        $search = trim($this->recordSearch);
+        $records = $recordVisibilityQuery->forProfile($this->profile, $this->user())
+            ->whereHas('partyLinks', fn (Builder $query): Builder => $query->where('party_id', $this->party->getKey()))
+            ->when($search !== '', fn (Builder $query): Builder => $query->whereRaw('strpos(lower(records.title), lower(?)) > 0', [$search]));
+        $records = match ($this->recordFilter) {
+            RecordArchiveFilter::Archived->value => $records->where('is_archived', true),
+            RecordArchiveFilter::All->value => $records,
+            default => $records->where('is_archived', false),
+        };
+        $records = $records->withCount('obligations')
+            ->latest('records.created_at')
+            ->latest('records.id')
+            ->paginate(30, pageName: 'recordsPage');
 
         $destinations = $this->party->paymentDestinations->map(fn (PaymentDestination $destination): array => [
             'id' => $destination->getKey(),

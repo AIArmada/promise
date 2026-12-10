@@ -104,6 +104,8 @@ return [
     'no_incoming_links' => 'No incoming links.',
     'remove_relationship_confirm' => 'Remove this relationship?',
     'promise_records' => 'Promise records',
+    'record_filter' => 'Record status',
+    'no_matching_records' => 'No matching promise records.',
     'no_active_records' => 'No active promise records.',
     'notifications_eyebrow' => 'Your inbox',
     'share_acknowledged_notice' => ':name acknowledged a promise (identity unverified)',
