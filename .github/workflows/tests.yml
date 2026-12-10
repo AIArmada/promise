@@ -113,6 +113,7 @@ jobs:
           php <<'PHP'
           <?php
           require 'vendor/autoload.php';
+          require 'vendor/larastan/larastan/bootstrap.php';
           $root = getcwd();
           $temp = sys_get_temp_dir().'/promise-stan-probe-'.bin2hex(random_bytes(8));
           mkdir($temp, 0700);
@@ -137,6 +138,14 @@ jobs:
 
       - name: Run level-8 ownership analysis
         run: vendor/bin/dune analyse
+
+      - name: Run strict Pest independently during adoption
+        if: ${{ !cancelled() }}
+        run: vendor/bin/dune tests
+
+      - name: Verify cache parity independently during adoption
+        if: ${{ !cancelled() }}
+        run: vendor/bin/dune cache:check
 
       - name: Run canonical Dune CI
         run: composer ci
