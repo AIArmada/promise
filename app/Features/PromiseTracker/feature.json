@@ -205,6 +205,7 @@
       "App\\Features\\PromiseTracker\\Actions\\Auth\\ResetUserPassword",
       "App\\Features\\PromiseTracker\\Actions\\Auth\\SeedDemoAccount",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\UpdateUserLocale",
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\UpdateUserProfile",
       "App\\Features\\PromiseTracker\\Persistence\\SaveAppAuthenticationSecret"
     ]
   },

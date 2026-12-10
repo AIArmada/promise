@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationChannel;
 use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Enums\ReminderChannel;
 use App\Features\PromiseTracker\Domain\Enums\ReminderStatus;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
@@ -56,6 +57,16 @@ final readonly class SendDueReminders
                         $obligation = $locked->obligation;
                         $record = $obligation->record;
                         $profile = $record->profile;
+                        // A departed or read-only private creator must not silently lose a pending reminder.
+                        if ($record->visibility === RecordVisibility::Private
+                            && $record->created_by !== $profile->owner_user_id
+                            && ! $profile->members->contains(fn (ProfileMember $member): bool => $member->user_id === $record->created_by
+                                && $member->accepted_at !== null
+                                && $member->revoked_at === null
+                                && in_array($member->role, [MemberRole::Owner, MemberRole::Editor], true))) {
+                            return;
+                        }
+
                         $recipients = $this->recipients($locked, $profile, $record);
 
                         if ($recipients->isNotEmpty()) {

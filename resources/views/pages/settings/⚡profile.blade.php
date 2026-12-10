@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\PromiseTracker\Concerns\ProfileValidationRules;
+use App\Features\PromiseTracker\Actions\Profiles\UpdateUserProfile;
 use App\Features\PromiseTracker\Actions\Data\UpdateUserLocaleData;
 use App\Features\PromiseTracker\Actions\Profiles\UpdateUserLocale;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
@@ -15,8 +15,6 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Profile settings')] class extends Component {
-    use ProfileValidationRules;
-
     public string $name = '';
     public string $email = '';
     public string $locale = 'en';
@@ -43,19 +41,14 @@ new #[Title('Profile settings')] class extends Component {
     /**
      * Update the profile information for the currently authenticated user.
      */
-    public function updateProfileInformation(): void
+    public function updateProfileInformation(UpdateUserProfile $updateUserProfile): void
     {
         $user = Auth::user();
+        abort_unless($user instanceof User, 401);
 
-        $validated = $this->validate($this->profileRules($user->id));
-
-        $user->fill($validated);
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
+        $updated = $updateUserProfile->handle($user, ['name' => $this->name, 'email' => $this->email]);
+        $this->name = $updated->name;
+        $this->email = $updated->email;
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
