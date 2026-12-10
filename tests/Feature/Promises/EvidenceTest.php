@@ -211,3 +211,24 @@ test('a viewer cannot attach evidence', function () {
         AttachEvidenceData::fromInput(['category' => AttachmentCategory::Other->value], UploadedFile::fake()->create('read-only.txt', 1, 'text/plain')),
     ))->toThrow(AuthorizationException::class);
 });
+
+test('promise detail cannot detach evidence belonging to another promise in the same profile', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $make = fn (string $name) => app(CreatePromise::class)->handle($user, $profile, CreatePromiseData::fromInput([
+        'partyName' => $name,
+        'direction' => Direction::Payable->value,
+        'amount' => '10.00',
+    ], 'MYR'));
+    $record = $make('First evidence record');
+    $other = $make('Second evidence record');
+    $attachment = app(AttachEvidence::class)->handle($user, $other, AttachEvidenceData::fromInput([
+        'category' => AttachmentCategory::Receipt->value,
+        'linkUrl' => 'https://example.test/receipt',
+    ]));
+
+    Livewire::actingAs($user)->test(PromiseShow::class, ['profile' => $profile, 'record' => $record])
+        ->call('detachEvidence', $attachment->getKey())->assertNotFound();
+
+    expect($attachment->fresh()->deleted_at)->toBeNull();
+});
