@@ -57,7 +57,7 @@ test('relationship statement distinguishes active balances from complete visible
     $otherProfile = $viewer->financialProfiles()->firstOrFail();
     $this->get(route('people.statement', [$otherProfile, $party]))->assertNotFound();
     $membership->forceFill(['revoked_at' => now()])->save();
-    $this->get($url)->assertForbidden();
+    $this->get($url)->assertNotFound();
 });
 
 test('relationship statement denies another account private party', function () {

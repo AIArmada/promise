@@ -121,6 +121,7 @@ final class Show extends Component
         $this->authorizeRead();
         $save->handle($this->user(), $this->party, $this->privateNote);
         $this->privateNote = trim($this->privateNote);
+        $this->resetValidation('privateNote');
         $this->privateNoteSaved = true;
     }
 

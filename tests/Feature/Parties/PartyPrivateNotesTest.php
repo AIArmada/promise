@@ -44,8 +44,9 @@ test('private relationship notes are isolated even from workspace owners and exp
         ->assertOk()->assertJsonCount(1, 'notes')->assertJsonPath('notes.0.note', 'Owner personal note');
 
     $this->actingAs($viewer);
+    $component->set('privateNote', 'Changed after revocation');
     $member->forceFill(['revoked_at' => now()])->save();
-    $component->set('privateNote', 'Changed after revocation')->call('savePrivateNote')->assertForbidden();
+    $component->call('savePrivateNote')->assertNotFound();
     $this->get(route('private-notes.export'))->assertOk()->assertJsonCount(1, 'notes')
         ->assertJsonPath('notes.0.party_label', 'Shared person')
         ->assertJsonPath('notes.0.note', 'Only the viewer knows this');
