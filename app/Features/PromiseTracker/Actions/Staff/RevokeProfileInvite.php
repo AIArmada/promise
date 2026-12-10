@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class RevokeProfileInvite
+final readonly class RevokeProfileInvite
 {
     public function handle(User $actor, ProfileInvite $invite, SupportCase $case): ProfileInvite
     {

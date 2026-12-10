@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Money;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
@@ -62,9 +64,6 @@ final readonly class Money
         return new self($this->amountMinor + $other->amountMinor, $this->currency);
     }
 
-    /**
-     * Format minor units for display without validating them as a Money value.
-     */
     public static function display(int $amountMinor, string $currency): string
     {
         return MoneyFormatter::formatMinor($amountMinor, StringNormalizer::uppercase($currency));

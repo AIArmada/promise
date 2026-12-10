@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
@@ -271,7 +273,6 @@ final class PromiseFreeProjection
         return bcmul($rate, $multiplier, 12);
     }
 
-    /** Each obligation's remaining grace starts from that obligation's first confirmed opening movement. */
     private function graceMonthsRemaining(?CarbonImmutable $openingDate, int $graceDays): int
     {
         if ($graceDays <= 0 || $openingDate === null) {

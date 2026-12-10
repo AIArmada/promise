@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Resources\StaffUsers\Pages;
 
 use App\Features\PromiseTracker\EntryPoints\Filament\Resources\StaffUsers\StaffUserResource;

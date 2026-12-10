@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Platform\Http\Middleware;
 
 use Closure;
@@ -22,7 +24,6 @@ class UseStandardAlpineForAdmin
         return $next($request);
     }
 
-    /** Restore the setting after Livewire injects its scripts on RequestHandled. */
     public function terminate(Request $request, Response $response): void
     {
         config([

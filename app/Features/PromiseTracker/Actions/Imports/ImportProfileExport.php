@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Imports;
 
 use App\Features\PromiseTracker\Actions\Data\ImportProfileExportData;
@@ -34,7 +36,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 use ZipArchive;
 
-class ImportProfileExport
+final readonly class ImportProfileExport
 {
     public function __construct(
         private readonly ActivityLogger $activityLogger,

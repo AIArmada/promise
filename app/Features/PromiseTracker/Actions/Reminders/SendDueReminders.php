@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Reminders;
 
 use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationChannel;
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 
-final class SendDueReminders
+final readonly class SendDueReminders
 {
     public function __construct(private readonly OutstandingBalance $outstandingBalance) {}
 

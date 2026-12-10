@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\HttpApi\V1\PeopleController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\HttpApi\V1\PromiseController;
 use App\Features\PromiseTracker\EntryPoints\Http\Middleware\HandleApiToken;

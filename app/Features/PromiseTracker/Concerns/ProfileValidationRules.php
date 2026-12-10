@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Concerns;
 
 use App\Features\PromiseTracker\Models\User;

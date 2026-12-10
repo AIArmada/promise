@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class ApproveSupportAccess
+final readonly class ApproveSupportAccess
 {
     public function handle(User $approver, SupportAccessGrant $grant, int $durationMinutes = 60): SupportAccessGrant
     {

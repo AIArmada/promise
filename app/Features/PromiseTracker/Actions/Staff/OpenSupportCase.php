@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use App\Features\PromiseTracker\Domain\Enums\SupportCaseStatus;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class OpenSupportCase
+final readonly class OpenSupportCase
 {
     public function handle(User $actor, FinancialProfile $profile, string $subject, string $reason): SupportCase
     {

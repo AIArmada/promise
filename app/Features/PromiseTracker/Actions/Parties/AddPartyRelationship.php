@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Parties;
 
 use App\Features\PromiseTracker\Actions\Parties\Data\PartyRelationshipData;
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class AddPartyRelationship
+final readonly class AddPartyRelationship
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Auth;
 
 use AIArmada\CommerceSupport\Features\UserPreferences\Actions\DeleteNotificationPreference;

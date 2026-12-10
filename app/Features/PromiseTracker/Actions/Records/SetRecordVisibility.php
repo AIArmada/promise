@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Records;
 
 use App\Features\PromiseTracker\Actions\Data\SetRecordVisibilityData;
@@ -9,7 +11,7 @@ use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class SetRecordVisibility
+final readonly class SetRecordVisibility
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

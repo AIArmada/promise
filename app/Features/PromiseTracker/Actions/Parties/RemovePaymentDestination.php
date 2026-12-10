@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Parties;
 
 use App\Features\PromiseTracker\Models\PaymentDestination;
@@ -8,7 +10,7 @@ use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class RemovePaymentDestination
+final readonly class RemovePaymentDestination
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Reminders;
 
 use App\Features\PromiseTracker\Actions\Data\SnoozeReminderData;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class SnoozeReminder
+final readonly class SnoozeReminder
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

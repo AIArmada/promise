@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\AcceptInvitationController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\AttachmentController;
 use App\Features\PromiseTracker\EntryPoints\Http\Controllers\LocaleController;

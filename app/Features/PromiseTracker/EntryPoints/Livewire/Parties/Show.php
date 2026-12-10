@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Livewire\Parties;
 
 use App\Features\PromiseTracker\Actions\Data\OffsetObligationsData;

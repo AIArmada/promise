@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Evidence;
 
 use App\Features\PromiseTracker\Actions\Data\AttachEvidenceData;
@@ -15,7 +17,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
-final class AttachEvidence
+final readonly class AttachEvidence
 {
     public function __construct(
         private readonly AttachmentParent $attachmentParent,

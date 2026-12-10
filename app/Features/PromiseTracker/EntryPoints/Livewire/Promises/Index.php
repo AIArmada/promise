@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Livewire\Promises;
 
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;

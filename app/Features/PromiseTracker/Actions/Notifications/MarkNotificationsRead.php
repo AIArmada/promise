@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Notifications;
 
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
 
-final class MarkNotificationsRead
+final readonly class MarkNotificationsRead
 {
     public function one(DatabaseNotification $notification): void
     {

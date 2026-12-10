@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Http\Controllers\HttpApi\V1;
 
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;

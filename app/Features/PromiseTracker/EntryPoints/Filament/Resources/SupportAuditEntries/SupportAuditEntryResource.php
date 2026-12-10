@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportAuditEntries;
 
 use App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportAuditEntries\Pages\ManageSupportAuditEntries;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Models;
 
 use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasNotificationPreferences;
@@ -105,9 +107,6 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasMany(FinancialProfile::class, 'owner_user_id');
     }
 
-    /**
-     * Get the user's initials
-     */
     public function initials(): string
     {
         $initials = Str::initials($this->name, true);

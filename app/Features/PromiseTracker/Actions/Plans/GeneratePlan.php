@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Plans;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
@@ -21,7 +23,7 @@ use Brick\Math\BigDecimal;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
-final class GeneratePlan
+final readonly class GeneratePlan
 {
     public function __construct(
         private readonly ProfileAccess $profileAccess,

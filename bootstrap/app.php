@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Platform\Http\Middleware\DisableAuthzImpersonationRoutes;
 use App\Platform\Http\Middleware\SecurityHeaders;
 use App\Platform\Http\Middleware\SetLocale;

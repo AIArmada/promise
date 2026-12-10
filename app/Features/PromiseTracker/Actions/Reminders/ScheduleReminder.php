@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Reminders;
 
 use App\Features\PromiseTracker\Actions\Data\ScheduleReminderData;
@@ -12,7 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class ScheduleReminder
+final readonly class ScheduleReminder
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

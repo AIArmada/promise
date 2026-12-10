@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportAccessGrants\Pages;
 
 use App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportAccessGrants\SupportAccessGrantResource;

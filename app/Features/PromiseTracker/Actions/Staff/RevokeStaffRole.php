@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class RevokeStaffRole
+final readonly class RevokeStaffRole
 {
     public function handle(User $actor, User $target, string $roleName): void
     {
