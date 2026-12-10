@@ -24,6 +24,7 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
 use App\Features\PromiseTracker\Domain\Queries\ProfileTotals;
 use App\Features\PromiseTracker\Jobs\GenerateProfileExport;
+use App\Features\PromiseTracker\Models\ActivityEntry;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Record;
@@ -461,4 +462,23 @@ test('CSV export neutralizes spreadsheet formulas without modifying JSON or ledg
         ->and(collect($rows)->firstWhere(0, 'movement')[8])->toBe('5000')
         ->and($export->payload($profile, $user)['records'][0]['title'])->toBe($title)
         ->and($export->payload($profile, $user)['attachments'][0]['original_name'])->toBe($filename);
+});
+
+test('export activity denies unknown subject types instead of treating them as workspace wide', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    ActivityEntry::query()->create([
+        'profile_id' => $profile->getKey(),
+        'actor_user_id' => $user->getKey(),
+        'subject_type' => 'unclassified-private-subject',
+        'subject_id' => $profile->getKey(),
+        'action' => 'unknown_private_activity',
+        'after' => ['note' => 'Confidential unclassified activity'],
+        'occurred_at' => now(),
+    ]);
+
+    $export = app(ProfileExport::class);
+    expect($export->payload($profile, $user)['activity'])->toBe([])
+        ->and($export->toJson($profile, $user))->not->toContain('Confidential unclassified activity')
+        ->and($export->toCsv($profile, $user))->not->toContain('Confidential unclassified activity');
 });

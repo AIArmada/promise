@@ -7,8 +7,10 @@ namespace App\Features\PromiseTracker\Domain\Queries;
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Models\ActivityEntry;
+use App\Features\PromiseTracker\Models\ApiToken;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\CommitmentSubject;
+use App\Features\PromiseTracker\Models\ExchangeRate;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\Instalment;
 use App\Features\PromiseTracker\Models\InstalmentAllocation;
@@ -20,11 +22,14 @@ use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\PartyContact;
 use App\Features\PromiseTracker\Models\PartyRelationship;
 use App\Features\PromiseTracker\Models\PaymentDestination;
+use App\Features\PromiseTracker\Models\ProfileInvite;
+use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\QuantityReturn;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordParty;
 use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Models\Reminder;
+use App\Features\PromiseTracker\Models\RepaymentPlan;
 use App\Features\PromiseTracker\Models\User;
 use Generator;
 use Illuminate\Database\Eloquent\Builder;
@@ -725,27 +730,19 @@ final readonly class ProfileExport
         $partyContactIds = PartyContact::query()->whereIn('party_id', clone $partyIds)->select('id');
         $destinationIds = PaymentDestination::query()->whereIn('party_id', clone $partyIds)->select('id');
         $relationshipIds = PartyRelationship::query()->whereIn('from_party_id', clone $partyIds)->whereIn('to_party_id', clone $partyIds)->select('id');
-        $privateSubjectTypes = [
-            (new Party)->getMorphClass(),
-            (new PartyContact)->getMorphClass(),
-            (new PaymentDestination)->getMorphClass(),
-            (new PartyRelationship)->getMorphClass(),
-            (new Record)->getMorphClass(),
-            (new Obligation)->getMorphClass(),
-            (new ObligationChargeTerm)->getMorphClass(),
-            (new RecordParty)->getMorphClass(),
-            (new MoneyMovement)->getMorphClass(),
-            (new QuantityReturn)->getMorphClass(),
-            (new CommitmentSubject)->getMorphClass(),
-            (new Reminder)->getMorphClass(),
-            (new RecordShare)->getMorphClass(),
-            (new Attachment)->getMorphClass(),
+        $workspaceSubjectTypes = [
+            (new ApiToken)->getMorphClass(),
+            (new ExchangeRate)->getMorphClass(),
+            (new FinancialProfile)->getMorphClass(),
+            (new ProfileInvite)->getMorphClass(),
+            (new ProfileMember)->getMorphClass(),
+            (new RepaymentPlan)->getMorphClass(),
         ];
 
         return ActivityEntry::query()->where('activity_entries.profile_id', $profile->getKey())
-            ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
+            ->where(function (Builder $query) use ($workspaceSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
                 if (! $this->departedCreator) {
-                    $query->whereNotIn('subject_type', $privateSubjectTypes);
+                    $query->whereIn('subject_type', $workspaceSubjectTypes);
                 }
                 $query->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
                     $visible->where(function (Builder $subjects) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds, $partyIds, $partyContactIds, $destinationIds, $relationshipIds): void {
