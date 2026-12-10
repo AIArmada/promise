@@ -133,6 +133,28 @@ jobs:
               }
               echo 'PROBE_MUTABLE '.(int)$mutable->invoke($rule,$r).PHP_EOL;
               echo 'PROBE_TABLES '.json_encode($tables->invoke($rule,$model), JSON_THROW_ON_ERROR).PHP_EOL;
+              if ($mutable->invoke($rule,$r)) {
+                  $parser = (new ReflectionProperty($rule, 'parser'))->getValue($rule);
+                  $check = new ReflectionMethod($rule, 'stmtListMutatesOrAliasesThisTable');
+                  $finder = new PhpParser\NodeFinder;
+                  $printer = new PhpParser\PrettyPrinter\Standard;
+                  $targets = [$r, ...array_filter($r->getTraits(true), static fn ($trait): bool => !str_starts_with($trait->getName(),'Illuminate\\'))];
+                  foreach ($targets as $target) {
+                      $ast = $parser->parse(file_get_contents($target->getFileName())) ?? [];
+                      $ast = (new PhpParser\NodeTraverser(new PhpParser\NodeVisitor\NameResolver))->traverse($ast);
+                      foreach ($finder->findInstanceOf($ast, PhpParser\Node\Stmt\ClassLike::class) as $class) {
+                          if (!isset($class->namespacedName) || $class->namespacedName->toString() !== $target->getName()) continue;
+                          foreach ($class->stmts as $stmt) {
+                              if (!$check->invoke($rule,$stmt,$r,[],false)) continue;
+                              echo 'PROBE_CAUSE '.$target->getName().' line '.$stmt->getStartLine().' '.($stmt instanceof PhpParser\Node\Stmt\ClassMethod ? $stmt->name->toString() : $stmt->getType()).PHP_EOL;
+                              foreach ($finder->find($stmt, static fn ($n): bool => $n instanceof PhpParser\Node\Expr) as $expr) {
+                                  if (!$check->invoke($rule,$expr,$r,[],false)) continue;
+                                  echo 'PROBE_EXPR '.$expr->getStartLine().' '.substr($printer->prettyPrintExpr($expr),0,250).PHP_EOL;
+                              }
+                          }
+                      }
+                  }
+              }
           }
           PHP
 

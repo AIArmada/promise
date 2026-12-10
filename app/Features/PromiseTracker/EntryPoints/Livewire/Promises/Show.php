@@ -231,7 +231,7 @@ final class Show extends Component
         $this->recordNote = (string) ($record->note ?? '');
         $this->visibility = $record->visibility;
         $this->promiseTitle = $record->title;
-        $this->promiseDueOn = $record->obligations()->oldest('created_at')->oldest('id')->value('due_on');
+        $this->promiseDueOn = $record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
         $this->quantityReturnedOn = today()->toDateString();
         $this->reminderDate = today()->addDay()->toDateString();
         $this->instalmentFirstDueOn = today()->addMonthNoOverflow()->toDateString();
@@ -400,7 +400,7 @@ final class Show extends Component
     {
         Gate::authorize('update', $this->record);
         $this->promiseTitle = $this->record->title;
-        $this->promiseDueOn = $this->record->obligations()->oldest('created_at')->oldest('id')->value('due_on');
+        $this->promiseDueOn = $this->record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
         $this->editingDetails = true;
     }
 
