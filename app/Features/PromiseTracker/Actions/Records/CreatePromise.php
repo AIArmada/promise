@@ -31,6 +31,9 @@ final readonly class CreatePromise
         Gate::forUser($user)->authorize('createObligation', $profile);
 
         return DB::transaction(function () use ($user, $profile, $data): Record {
+            $profile = FinancialProfile::query()->whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
+            Gate::forUser($user)->authorize('createObligation', $profile);
+
             $party = $this->resolveCounterparty->handle($profile, ResolveCounterpartyData::fromInput([
                 'name' => $data->partyName,
                 'partyId' => $data->partyId,

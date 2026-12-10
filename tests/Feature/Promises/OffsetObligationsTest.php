@@ -190,6 +190,34 @@ class OffsetObligationsTest extends TestCase
         self::assertSame(10000, app(OutstandingBalance::class)->forObligation($payable->fresh())['MYR']);
     }
 
+    public function test_void_refuses_a_nonreciprocal_offset_without_altering_either_ledger(): void
+    {
+        $user = User::factory()->create();
+        $profile = $user->financialProfiles()->firstOrFail();
+        $party = $profile->parties()->create([
+            'kind' => PartyKind::Individual,
+            'display_name' => 'Counterparty',
+            'status' => PartyStatus::Active,
+        ]);
+        [, $payable] = $this->moneyPromise($user, $profile, $party, Direction::Payable, '100.00', 'Payable');
+        [, $receivable] = $this->moneyPromise($user, $profile, $party, Direction::Receivable, '60.00', 'Receivable');
+        $pair = app(OffsetObligations::class)->handle($user, OffsetObligationsData::fromInput([
+            'payableObligationId' => $payable->getKey(),
+            'receivableObligationId' => $receivable->getKey(),
+            'amount' => '25.00',
+            'currency' => 'MYR',
+            'occurredOn' => today()->toDateString(),
+            'agreementAttested' => true,
+        ]));
+        $pair['receivable']->forceFill(['linked_movement_id' => null])->save();
+
+        expect(fn () => app(VoidMovement::class)->handle($user, $pair['payable'], VoidMovementData::fromInput(['reason' => 'Invalid pair'])))->toThrow(ValidationException::class);
+        expect($pair['payable']->fresh()->status)->toBe(MovementStatus::Confirmed)
+            ->and($pair['receivable']->fresh()->status)->toBe(MovementStatus::Confirmed)
+            ->and(app(OutstandingBalance::class)->forObligation($payable->fresh())['MYR'])->toBe(7500)
+            ->and(app(OutstandingBalance::class)->forObligation($receivable->fresh())['MYR'])->toBe(3500);
+    }
+
     /** @return array{Record, Obligation} */
     private function moneyPromise(User $user, FinancialProfile $profile, Party $party, Direction $direction, string $amount, string $title): array
     {
