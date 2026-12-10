@@ -27,7 +27,7 @@ final class PromiseController
     {
         $profile = $this->profile($request);
         $user = $this->user($request);
-        $records = $recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
+        $records = $recordVisibilityQuery->forProfile($profile, $user)
             ->where('is_archived', false)
             ->with(['partyLinks' => function (Relation $query): void {
                 $query->where('role', PartyRole::Counterparty->value)->with('party');

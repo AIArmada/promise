@@ -91,7 +91,7 @@ final readonly class MoneyBalanceQuery
     private function profileBalances(FinancialProfile $profile, User $viewer, ?array $recordIds = null): Builder
     {
         $visibleRecordIds = $this->recordVisibilityQuery
-            ->forUser($profile->records()->getQuery(), $viewer)
+            ->forProfile($profile, $viewer)
             ->select('records.id');
         if ($recordIds !== null) {
             $this->recordVisibilityQuery->withinIds($visibleRecordIds, $recordIds);

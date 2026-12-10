@@ -118,7 +118,7 @@ final class Index extends Component
             $record->getKey() => $recordStatus->fromStatuses($record->obligations->pluck('status')),
         ]);
 
-        $dueSoon = $dueDateQuery->dueSoon($recordVisibilityQuery->forUser($this->profile->records()->getQuery(), $user))
+        $dueSoon = $dueDateQuery->dueSoon($recordVisibilityQuery->forProfile($this->profile, $user))
             ->with(['obligations' => function (Relation $query): void {
                 $query->where('status', ObligationStatus::Open->value)->with(['reminders', 'instalments']);
             }])
@@ -149,7 +149,7 @@ final class Index extends Component
         $search = StringNormalizer::trimmed($this->search);
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
-        $records = app(RecordVisibilityQuery::class)->forUser($this->profile->records()->getQuery(), $user)
+        $records = app(RecordVisibilityQuery::class)->forProfile($this->profile, $user)
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $recordQuery) use ($search): void {
                     $recordQuery->where('title', 'like', "%{$search}%")

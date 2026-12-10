@@ -567,7 +567,7 @@ final readonly class ImportProfileExport
                 $filename = Str::uuid().($extension === '' ? '' : '.'.$extension);
                 $diskPath = $directory.'/'.$filename;
                 $storedPaths[] = $diskPath;
-                if (! $disk->put($diskPath, $stream)) {
+                if (! Storage::disk('private')->put($diskPath, $stream)) {
                     fclose($stream);
                     throw ValidationException::withMessages(['file' => __('promises.restore_file_store_failed')]);
                 }

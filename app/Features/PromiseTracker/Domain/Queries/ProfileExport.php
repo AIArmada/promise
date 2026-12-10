@@ -568,7 +568,7 @@ final readonly class ProfileExport
     /** @return Builder<Record> */
     private function visibleRecords(FinancialProfile $profile, User $viewer): Builder
     {
-        return $this->recordVisibilityQuery->forUser($profile->records()->getQuery(), $viewer);
+        return $this->recordVisibilityQuery->forProfile($profile, $viewer);
     }
 
     /**
@@ -604,7 +604,7 @@ final readonly class ProfileExport
         $movementIds = MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->select('money_movements.id');
         $returnIds = QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('quantity_returns.id');
 
-        return $profile->attachments()->getQuery()
+        return Attachment::query()->where('attachments.profile_id', $profile->getKey())
             ->where(function (Builder $query) use ($profile, $recordIds, $obligationIds, $movementIds, $returnIds): void {
                 $query->where(function (Builder $parent) use ($profile): void {
                     $parent->where('attachable_type', (new FinancialProfile)->getMorphClass())
@@ -653,7 +653,7 @@ final readonly class ProfileExport
             (new Attachment)->getMorphClass(),
         ];
 
-        return $profile->activityEntries()->getQuery()
+        return ActivityEntry::query()->where('activity_entries.profile_id', $profile->getKey())
             ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
                 $query->whereNotIn('subject_type', $privateSubjectTypes)
                     ->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {

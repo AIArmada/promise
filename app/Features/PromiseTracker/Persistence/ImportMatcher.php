@@ -32,7 +32,7 @@ final readonly class ImportMatcher
             return;
         }
 
-        $visibleRecords = $this->recordVisibilityQuery->forUser($batch->profile->records()->getQuery(), $user)
+        $visibleRecords = $this->recordVisibilityQuery->forProfile($batch->profile, $user)
             ->where('is_archived', false)
             ->select('records.id');
         $obligations = Obligation::query()

@@ -42,7 +42,7 @@ final readonly class PromiseFreeProjection
     public function forPeriod(User $user, BudgetPeriod $period, PlanStrategy $strategy): array
     {
         $records = $this->recordVisibilityQuery
-            ->forUser($period->profile->records()->getQuery(), $user)
+            ->forProfile($period->profile, $user)
             ->where('is_archived', false)
             ->with(['partyLinks.party', 'obligations.chargeTerms'])
             ->get();

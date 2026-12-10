@@ -44,7 +44,7 @@ final class NotificationCenter extends Component
         abort_if($profileId === null || $recordId === null, 404);
         $user = $this->user();
         $profile = $profileAccess->accessibleProfiles($user)->whereKey($profileId)->firstOrFail();
-        $record = $recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
+        $record = $recordVisibilityQuery->forProfile($profile, $user)
             ->whereKey($recordId)
             ->firstOrFail();
         $markNotificationsRead->one($notification);
