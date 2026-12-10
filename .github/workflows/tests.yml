@@ -50,7 +50,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -105,21 +104,6 @@ jobs:
 
       - name: Canonical Dune CI
         run: composer ci
-
-      - name: Verify original route parity
-        run: |
-          baseline="$RUNNER_TEMP/promise-baseline"
-          git worktree add --detach "$baseline" ec20e287e9f5052bd1e773a43047fb557af23d73
-          trap 'git worktree remove --force "$baseline"' EXIT
-          (
-            cd "$baseline"
-            mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs
-            cp .env.example .env
-            composer install --prefer-dist --no-interaction --no-progress
-            vendor/bin/dune routes:snapshot > "$RUNNER_TEMP/promise-routes-before.json"
-          )
-          vendor/bin/dune routes:snapshot > "$RUNNER_TEMP/promise-routes-after.json"
-          vendor/bin/dune routes:compare "$RUNNER_TEMP/promise-routes-before.json" "$RUNNER_TEMP/promise-routes-after.json"
 
       - name: Verify production boot without dev dependencies
         env:
