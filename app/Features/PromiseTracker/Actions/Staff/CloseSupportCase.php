@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use App\Features\PromiseTracker\Domain\Enums\SupportCaseStatus;
@@ -10,8 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-class CloseSupportCase
+final readonly class CloseSupportCase
 {
+    public function __construct(private SupportAuditLogger $auditLogger) {}
+
     public function handle(User $actor, SupportCase $case): SupportCase
     {
         return DB::transaction(function () use ($actor, $case): SupportCase {
@@ -23,7 +27,7 @@ class CloseSupportCase
             }
 
             $lockedCase->forceFill(['status' => SupportCaseStatus::Closed, 'closed_at' => now(), 'closed_by' => $actor->getKey()])->save();
-            app(SupportAuditLogger::class)->record($actor, 'support_case.closed', $lockedCase, $lockedCase->profile, $lockedCase);
+            $this->auditLogger->record($actor, 'support_case.closed', $lockedCase, $lockedCase->profile, $lockedCase);
 
             return $lockedCase->refresh();
         });

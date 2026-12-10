@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Money;
 
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class RecordMoneyMovement
+final readonly class RecordMoneyMovement
 {
     public function __construct(
         private readonly OutstandingBalance $outstandingBalance,

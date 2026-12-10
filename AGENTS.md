@@ -173,3 +173,13 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+
+<!-- dune:guidelines:start -->
+
+# Dune
+
+Agent-first: minimize architectural ambiguity. One canonical path per responsibility.
+Composer require alone does not publish agent context. Read `bootstrap-and-conversion.md`; classify, normalize, `vendor/bin/dune install --dry-run && vendor/bin/dune install`. Use `dune-development`; sync after Boost.
+Run `vendor/bin/dune rules`, inventory, doctor. Dev-only; fail closed; no suppressions or legacy. `composer ci`, not `composer test`.
+
+<!-- dune:guidelines:end -->

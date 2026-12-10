@@ -6,61 +6,122 @@ namespace App\Platform;
 
 use RuntimeException;
 
-/** Source-controlled ownership metadata; no database, container or parser dependency. */
 final class FeatureCatalog
 {
-    /** @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>} */
-    public static function load(string $root): array
-    {
-        $features = $owners = $writes = [];
-        $paths = glob($root.'/app/Features/*', GLOB_ONLYDIR) ?: [];
-        sort($paths, SORT_STRING);
+    /** @var array<string, array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<class-string>>}> */
+    private static array $memory = [];
 
-        foreach ($paths as $folder) {
-            $name = basename($folder);
-            $path = $folder.'/feature.json';
-            if (! is_file($path)) {
-                throw new RuntimeException("Missing {$path}");
+    public static function flushMemory(): void
+    {
+        self::$memory = [];
+    }
+
+    public static function cachePath(string $root): string
+    {
+        $override = $_SERVER['APP_PLATFORM_CACHE'] ?? $_ENV['APP_PLATFORM_CACHE'] ?? getenv('APP_PLATFORM_CACHE');
+        if (is_string($override) && $override !== '') {
+            $segments = explode('/', DIRECTORY_SEPARATOR === '\\' ? str_replace('\\', '/', $override) : $override);
+            if (str_contains($override, "\0") || in_array('..', $segments, true)) {
+                throw new RuntimeException('Invalid platform cache path.');
             }
-            $contents = file_get_contents($path);
-            if ($contents === false) {
-                throw new RuntimeException("Unable to read {$path}");
+            $isAbsolute = str_starts_with($override, '/')
+                || (DIRECTORY_SEPARATOR === '\\' && (str_starts_with($override, '\\') || preg_match('/^[A-Za-z]:[\/\\\\]/', $override) === 1));
+            if ($isAbsolute) {
+                return $override;
             }
-            $data = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-            if (! preg_match('/^[A-Z][A-Za-z0-9]*$/D', $name) || ($data['schema'] ?? null) !== 2
-                || ($data['name'] ?? null) !== $name || ! is_array($data['owns'] ?? null)
-                || ! is_file($folder.'/FeatureServiceProvider.php')) {
-                throw new RuntimeException("Invalid feature/provider manifest: {$path}");
-            }
-            $features[$name] = $folder;
-            foreach ($data['owns'] as $resource => $actions) {
-                if (! is_string($resource) || ! preg_match('/^(table|store):[A-Za-z0-9_.:-]+$/D', $resource)
-                    || ! is_array($actions) || ! array_is_list($actions) || $actions === []
-                    || count($actions) !== count(array_unique($actions, SORT_REGULAR))) {
-                    throw new RuntimeException("{$path}: each resource requires a nonempty list of named local write classes.");
-                }
-                if (isset($owners[$resource])) {
-                    throw new RuntimeException("Duplicate owner: {$resource} belongs to {$owners[$resource]}, also claimed by {$name}");
-                }
-                $owners[$resource] = $name;
-                foreach ($actions as $class) {
-                    $prefix = "App\\Features\\{$name}\\";
-                    if (! is_string($class) || ! str_starts_with($class, $prefix)
-                        || ! preg_match('/^(Actions|Persistence)\\\\[A-Za-z_][A-Za-z0-9_\\\\]*$/D', substr($class, strlen($prefix)))) {
-                        throw new RuntimeException("{$resource}: write classes must be under {$prefix}Actions or Persistence.");
-                    }
-                    $file = $root.'/app/'.str_replace('\\', '/', substr($class, 4)).'.php';
-                    $realFile = realpath($file);
-                    $realFolder = realpath($folder);
-                    if (! is_file($file) || $realFile === false || $realFolder === false
-                        || ! str_starts_with($realFile, $realFolder.DIRECTORY_SEPARATOR)) {
-                        throw new RuntimeException("Missing/escaped write class: {$class}");
-                    }
-                    $writes[$class][] = $resource;
-                }
-            }
+
+            return DIRECTORY_SEPARATOR === '\\'
+                ? rtrim($root, '/\\').'/'.ltrim($override, '/\\')
+                : rtrim($root, '/').'/'.ltrim($override, '/');
         }
 
-        return compact('features', 'owners', 'writes');
+        return rtrim($root, '/').'/bootstrap/cache/platform.php';
+    }
+
+    public static function assertNoSymlink(string $path, string $root): void
+    {
+        self::assertPathHasNoSymlink($root);
+        self::assertPathHasNoSymlink($path);
+    }
+
+    private static function assertPathHasNoSymlink(string $path): void
+    {
+        $cleanPath = DIRECTORY_SEPARATOR === '\\' ? str_replace('\\', '/', $path) : $path;
+        $current = '';
+        if (DIRECTORY_SEPARATOR === '\\' && preg_match('/^([A-Za-z]:)\/(.*)$/D', $cleanPath, $match) === 1) {
+            $current = $match[1];
+            $remainder = $match[2];
+        } elseif (str_starts_with($cleanPath, '/')) {
+            $remainder = ltrim($cleanPath, '/');
+        } else {
+            $remainder = '';
+        }
+
+        if ($remainder === '') {
+            $current = '';
+            foreach (explode('/', $cleanPath) as $segment) {
+                if ($segment === '' || $segment === '.') {
+                    continue;
+                }
+                $current = $current === '' ? $segment : $current.'/'.$segment;
+                if (is_link($current)) {
+                    throw new RuntimeException('Symlinked platform cache.');
+                }
+            }
+
+            return;
+        }
+
+        foreach (explode('/', $remainder) as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+            $current .= '/'.$segment;
+            if (is_link($current) && ! self::isDarwinSystemAlias($current)) {
+                throw new RuntimeException('Symlinked platform cache.');
+            }
+        }
+    }
+
+    private static function isDarwinSystemAlias(string $path): bool
+    {
+        return PHP_OS_FAMILY === 'Darwin' && match ($path) {
+            '/tmp' => realpath($path) === '/private/tmp',
+            '/var' => realpath($path) === '/private/var',
+            default => false,
+        };
+    }
+
+    /** @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<class-string>>} */
+    public static function load(string $root, bool $useCache = true): array
+    {
+        $root = rtrim($root, '/');
+        if (! $useCache) {
+            return self::scan($root);
+        }
+        $file = self::cachePath($root);
+        $cacheKey = $root.'|'.$file;
+        self::assertNoSymlink($file, $root);
+        if (isset(self::$memory[$cacheKey])) {
+            return self::$memory[$cacheKey];
+        }
+        if (is_file($file)) {
+            /** @var mixed $cached */
+            $cached = require $file;
+            if (! is_array($cached) || ! is_array($cached['features'] ?? null) || ! is_array($cached['owners'] ?? null) || ! is_array($cached['writes'] ?? null) || ! is_array($cached['extensions'] ?? null)) {
+                throw new RuntimeException('Invalid platform cache; clear and regenerate it.');
+            }
+
+            /** @var array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<class-string>>} $cached */
+            return self::$memory[$cacheKey] = $cached;
+        }
+
+        return self::$memory[$cacheKey] = self::scan($root);
+    }
+
+    /** @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<class-string>>} */
+    public static function scan(string $root): array
+    {
+        return CatalogScanner::scan(rtrim($root, '/').'/app', 'App', 'FeatureServiceProvider');
     }
 }

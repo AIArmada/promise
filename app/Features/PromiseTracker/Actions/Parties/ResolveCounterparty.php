@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Parties;
 
 use App\Features\PromiseTracker\Actions\Data\ResolveCounterpartyData;
@@ -10,7 +12,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-final class ResolveCounterparty
+final readonly class ResolveCounterparty
 {
     public function handle(FinancialProfile $profile, ResolveCounterpartyData $data): Party
     {

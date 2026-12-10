@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Features\PromiseTracker\Persistence;
+declare(strict_types=1);
+
+namespace App\Features\PromiseTracker\Actions\Money;
 
 use App\Features\PromiseTracker\Domain\Charges\ChargeAnniversary;
 use App\Features\PromiseTracker\Domain\Charges\ChargeCalculator;
@@ -16,6 +18,8 @@ use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Persistence\ActivityLogger;
+use App\Features\PromiseTracker\Persistence\MovementConfirmation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,16 +27,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
-final class GenerateCharges
+final readonly class GenerateCharges
 {
     public function __construct(
-        private readonly ChargeCalculator $calculator,
-        private readonly ChargeGuard $chargeGuard,
-        private readonly BalanceBreakdown $balanceBreakdown,
-        private readonly ChargeTermsHash $chargeTermsHash,
-        private readonly MovementConfirmation $movementConfirmation,
-        private readonly OutstandingBalance $outstandingBalance,
-        private readonly ActivityLogger $activityLogger,
+        private ChargeCalculator $calculator,
+        private ChargeGuard $chargeGuard,
+        private BalanceBreakdown $balanceBreakdown,
+        private ChargeTermsHash $chargeTermsHash,
+        private MovementConfirmation $movementConfirmation,
+        private OutstandingBalance $outstandingBalance,
+        private ActivityLogger $activityLogger,
     ) {}
 
     /**
@@ -96,7 +100,7 @@ final class GenerateCharges
                 $terms->fixed_total_agreed_upfront_at !== null,
             );
 
-            $currency = (string) $lockedObligation->moneySubject->currency;
+            $currency = (string) $lockedObligation->requireMoneySubject()->currency;
             $termsHash = $this->chargeTermsHash->forObligation($lockedObligation);
             $termsAccepted = $terms->accepted_terms_hash !== null
                 && hash_equals((string) $terms->accepted_terms_hash, $termsHash);

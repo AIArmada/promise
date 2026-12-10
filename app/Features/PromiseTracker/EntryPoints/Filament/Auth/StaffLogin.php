@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Auth;
 
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;

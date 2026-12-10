@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Jobs;
 
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;

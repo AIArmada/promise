@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Http\Controllers;
 
 use App\Features\PromiseTracker\Domain\Queries\ProfileExport;
@@ -149,7 +151,7 @@ class ProfileExportController extends Controller
             abort_unless(is_string($recordId) && Str::isUuid($recordId), 404);
         }
         abort_unless(count(array_unique($recordIds)) === count($recordIds), 404);
-        $visible = $recordVisibilityQuery->forUser($profile->records()->getQuery(), $user);
+        $visible = $recordVisibilityQuery->forProfile($profile, $user);
         abort_unless($recordVisibilityQuery->withinIds($visible, $recordIds)->count() === count($recordIds), 404);
 
         return Storage::disk('private')->download($path, "promises.{$format}");

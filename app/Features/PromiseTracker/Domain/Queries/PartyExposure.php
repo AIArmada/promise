@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
@@ -16,12 +18,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /** @phpstan-type Exposure array{to_pay: array<string, int>, to_receive: array<string, int>, open_count: int, paused_count: int, disputed_count: int, settled_count: int} */
-final class PartyExposure
+final readonly class PartyExposure
 {
     public function __construct(
-        private readonly MoneyBalanceQuery $moneyBalanceQuery,
-        private readonly RecordVisibilityQuery $recordVisibilityQuery,
-        private readonly LargestRemainderAllocator $shareAllocator,
+        private MoneyBalanceQuery $moneyBalanceQuery,
+        private RecordVisibilityQuery $recordVisibilityQuery,
+        private LargestRemainderAllocator $shareAllocator,
     ) {}
 
     /** @return Exposure */

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Actions\Data\CreateApiTokenData;
@@ -13,7 +15,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-final class CreateApiToken
+final readonly class CreateApiToken
 {
     public function __construct(
         private readonly ProfileAccess $profileAccess,

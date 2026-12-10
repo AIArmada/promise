@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Communication;
 
 use App\Features\PromiseTracker\Domain\Enums\PartyRole;
@@ -9,10 +11,10 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\Record;
 use Illuminate\Support\Carbon;
 
-final class MessageTemplates
+final readonly class MessageTemplates
 {
     /** @var list<string> */
-    public const KEYS = [
+    public const array KEYS = [
         'gentle_reminder',
         'firm_reminder',
         'receipt_thanks',
@@ -21,7 +23,7 @@ final class MessageTemplates
         'share_invite',
     ];
 
-    public function __construct(private readonly OutstandingBalance $outstandingBalance) {}
+    public function __construct(private OutstandingBalance $outstandingBalance) {}
 
     public function renderFor(
         string $locale,

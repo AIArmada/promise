@@ -9,7 +9,7 @@ use Livewire\Livewire;
 pest()->use(RefreshDatabase::class);
 
 beforeEach(function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
+    $this->requireFortifyFeature(Features::twoFactorAuthentication());
 
     Features::twoFactorAuthentication([
         'confirm' => true,

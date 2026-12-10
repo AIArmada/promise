@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Parties;
 
 use App\Features\PromiseTracker\Models\Party;
@@ -9,7 +11,7 @@ use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class SetPrimaryContact
+final readonly class SetPrimaryContact
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

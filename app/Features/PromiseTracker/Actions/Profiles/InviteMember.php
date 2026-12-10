@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Actions\Data\InviteMemberData;
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-final class InviteMember
+final readonly class InviteMember
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

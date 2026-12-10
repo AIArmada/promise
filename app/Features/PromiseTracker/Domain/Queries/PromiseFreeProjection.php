@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
@@ -18,12 +20,12 @@ use App\Features\PromiseTracker\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
-final class PromiseFreeProjection
+final readonly class PromiseFreeProjection
 {
     public function __construct(
-        private readonly OutstandingBalance $outstandingBalance,
-        private readonly BalanceBreakdown $balanceBreakdown,
-        private readonly RecordVisibilityQuery $recordVisibilityQuery,
+        private OutstandingBalance $outstandingBalance,
+        private BalanceBreakdown $balanceBreakdown,
+        private RecordVisibilityQuery $recordVisibilityQuery,
     ) {}
 
     /**
@@ -40,7 +42,7 @@ final class PromiseFreeProjection
     public function forPeriod(User $user, BudgetPeriod $period, PlanStrategy $strategy): array
     {
         $records = $this->recordVisibilityQuery
-            ->forUser($period->profile->records()->getQuery(), $user)
+            ->forProfile($period->profile, $user)
             ->where('is_archived', false)
             ->with(['partyLinks.party', 'obligations.chargeTerms'])
             ->get();
@@ -271,7 +273,6 @@ final class PromiseFreeProjection
         return bcmul($rate, $multiplier, 12);
     }
 
-    /** Each obligation's remaining grace starts from that obligation's first confirmed opening movement. */
     private function graceMonthsRemaining(?CarbonImmutable $openingDate, int $graceDays): int
     {
         if ($graceDays <= 0 || $openingDate === null) {

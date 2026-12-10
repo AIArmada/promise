@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Plans;
 
 use App\Features\PromiseTracker\Domain\Enums\Direction;
@@ -11,7 +13,6 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\BudgetPeriod;
-use App\Features\PromiseTracker\Models\Instalment;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\RepaymentPlan;
 use App\Features\PromiseTracker\Models\User;
@@ -21,7 +22,7 @@ use Brick\Math\BigDecimal;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
-final class GeneratePlan
+final readonly class GeneratePlan
 {
     public function __construct(
         private readonly ProfileAccess $profileAccess,
@@ -51,7 +52,7 @@ final class GeneratePlan
                 'generated_at' => now(),
             ]);
             $capacity = $period->capacity();
-            $visibleRecords = $this->recordVisibilityQuery->forUser($period->profile->records()->getQuery(), $user)
+            $visibleRecords = $this->recordVisibilityQuery->forProfile($period->profile, $user)
                 ->where('is_archived', false)
                 ->select('records.id');
             $candidates = Obligation::query()
@@ -123,14 +124,13 @@ final class GeneratePlan
         $today = today()->toDateString();
 
         foreach (array_chunk($obligationIds, 1000) as $ids) {
-            $rows = Instalment::query()
+            $rows = DB::table('instalments')
                 ->whereIn('obligation_id', $ids)
                 ->where('currency', $period->currency)
                 ->selectRaw('obligation_id, SUM(CASE WHEN paid_minor < amount_minor AND (due_on < ? OR (due_on BETWEEN ? AND ? AND due_on >= ?)) THEN amount_minor - paid_minor ELSE 0 END) AS period_cap', [
                     $today, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $today,
                 ])
                 ->groupBy('obligation_id')
-                ->toBase()
                 ->get();
 
             foreach ($rows as $row) {

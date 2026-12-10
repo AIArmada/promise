@@ -254,7 +254,7 @@ test('queued CSV and JSON use a manifest from the exact exported records', funct
 
     foreach (['csv', 'json'] as $format) {
         $job = new GenerateProfileExport($profile->getKey(), $user->getKey(), $format, 'manifest-'.$format);
-        app()->call([$job, 'handle']);
+        app()->call($job->handle(...));
         $manifest = Storage::disk('private')->get(GenerateProfileExport::recordIdsPath($profile->getKey(), 'manifest-'.$format));
 
         expect(json_decode($manifest, true, flags: JSON_THROW_ON_ERROR))->toBe([$record->getKey()]);

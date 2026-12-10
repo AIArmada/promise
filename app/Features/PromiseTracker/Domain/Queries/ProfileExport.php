@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
@@ -27,13 +29,13 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
 
-final class ProfileExport
+final readonly class ProfileExport
 {
     public const int ROW_CAP = 2000;
 
     public function __construct(
-        private readonly ProfileTotals $profileTotals,
-        private readonly RecordVisibilityQuery $recordVisibilityQuery,
+        private ProfileTotals $profileTotals,
+        private RecordVisibilityQuery $recordVisibilityQuery,
     ) {}
 
     public function rowCount(FinancialProfile $profile, User $viewer): int
@@ -365,14 +367,12 @@ final class ProfileExport
             }
             foreach ($record->obligations as $obligation) {
                 foreach ($obligation->shares as $share) {
-                    if ($share->party instanceof Party) {
-                        $parties[(string) $share->party->getKey()] = [
-                            'id' => (string) $share->party->getKey(),
-                            'name' => $share->party->display_name,
-                            'kind' => $share->party->kind->value,
-                            'status' => $share->party->status->value,
-                        ];
-                    }
+                    $parties[(string) $share->party->getKey()] = [
+                        'id' => (string) $share->party->getKey(),
+                        'name' => $share->party->display_name,
+                        'kind' => $share->party->kind->value,
+                        'status' => $share->party->status->value,
+                    ];
                 }
             }
         }
@@ -469,8 +469,8 @@ final class ProfileExport
             ],
             'obligation_shares' => $obligation->shares->map(fn (ObligationShare $share): array => [
                 'party_id' => $share->party_id,
-                'party_name' => $share->party?->display_name,
-                'party_kind' => $share->party?->kind->value,
+                'party_name' => $share->party->display_name,
+                'party_kind' => $share->party->kind->value,
                 'share_bps' => $share->share_bps,
             ])->values()->all(),
             'instalments' => $obligation->instalments->map(fn (Instalment $instalment): array => [
@@ -566,7 +566,7 @@ final class ProfileExport
     /** @return Builder<Record> */
     private function visibleRecords(FinancialProfile $profile, User $viewer): Builder
     {
-        return $this->recordVisibilityQuery->forUser($profile->records()->getQuery(), $viewer);
+        return $this->recordVisibilityQuery->forProfile($profile, $viewer);
     }
 
     /**
@@ -602,7 +602,7 @@ final class ProfileExport
         $movementIds = MoneyMovement::query()->whereIn('obligation_id', clone $obligationIds)->select('money_movements.id');
         $returnIds = QuantityReturn::query()->whereIn('obligation_id', clone $obligationIds)->select('quantity_returns.id');
 
-        return $profile->attachments()->getQuery()
+        return Attachment::query()->where('attachments.profile_id', $profile->getKey())
             ->where(function (Builder $query) use ($profile, $recordIds, $obligationIds, $movementIds, $returnIds): void {
                 $query->where(function (Builder $parent) use ($profile): void {
                     $parent->where('attachable_type', (new FinancialProfile)->getMorphClass())
@@ -651,7 +651,7 @@ final class ProfileExport
             (new Attachment)->getMorphClass(),
         ];
 
-        return $profile->activityEntries()->getQuery()
+        return ActivityEntry::query()->where('activity_entries.profile_id', $profile->getKey())
             ->where(function (Builder $query) use ($privateSubjectTypes, $recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {
                 $query->whereNotIn('subject_type', $privateSubjectTypes)
                     ->orWhere(function (Builder $visible) use ($recordIds, $obligationIds, $chargeTermIds, $recordPartyIds, $movementIds, $returnIds, $reminderIds, $shareIds, $attachmentIds): void {

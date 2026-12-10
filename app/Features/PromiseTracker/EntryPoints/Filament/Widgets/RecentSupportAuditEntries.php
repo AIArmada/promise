@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Widgets;
 
 use App\Features\PromiseTracker\Models\SupportAuditEntry;
@@ -11,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class RecentSupportAuditEntries extends TableWidget
 {
+    #[\Override]
     protected int|string|array $columnSpan = 'full';
 
     public static function canView(): bool

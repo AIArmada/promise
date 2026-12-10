@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Livewire\Parties;
 
 use App\Features\PromiseTracker\Actions\Data\ResolveCounterpartyData;
@@ -8,6 +10,7 @@ use App\Features\PromiseTracker\Domain\Enums\PartyKind;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Queries\NettingSuggestion;
 use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -52,6 +55,8 @@ final class Index extends Component
 
     public function render(NettingSuggestion $nettingSuggestion): View
     {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 401);
         $parties = $this->profile->parties()
             ->when($this->statusFilter === PartyStatus::Archived->value, fn (Builder $query): Builder => $query->where('status', PartyStatus::Archived->value))
             ->when($this->statusFilter === PartyStatus::Active->value, fn (Builder $query): Builder => $query->where('status', PartyStatus::Active->value))
@@ -61,7 +66,7 @@ final class Index extends Component
 
         return view('livewire.parties.index', [
             'parties' => $parties,
-            'nettingSuggestions' => $nettingSuggestion->forProfile($this->profile, auth()->user()),
+            'nettingSuggestions' => $nettingSuggestion->forProfile($this->profile, $user),
         ])->layout('layouts.app', ['title' => __('app.people_title')]);
     }
 }

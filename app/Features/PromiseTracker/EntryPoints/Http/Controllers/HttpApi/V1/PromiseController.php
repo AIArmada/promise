@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Http\Controllers\HttpApi\V1;
 
 use App\Features\PromiseTracker\Actions\Data\CreatePromiseData;
@@ -25,7 +27,7 @@ final class PromiseController
     {
         $profile = $this->profile($request);
         $user = $this->user($request);
-        $records = $recordVisibilityQuery->forUser($profile->records()->getQuery(), $user)
+        $records = $recordVisibilityQuery->forProfile($profile, $user)
             ->where('is_archived', false)
             ->with(['partyLinks' => function (Relation $query): void {
                 $query->where('role', PartyRole::Counterparty->value)->with('party');
@@ -61,7 +63,7 @@ final class PromiseController
         $data = RecordMovementData::settlementFromInput($request->all(), $currency, today()->toDateString());
         $movement = $recordMoneyMovement->handle($this->user($request), $obligation, $data);
 
-        return response()->json(['data' => ['id' => $movement->getKey(), 'balance' => $outstandingBalance->forObligation($obligation->fresh())]], 201);
+        return response()->json(['data' => ['id' => $movement->getKey(), 'balance' => $outstandingBalance->forObligation($obligation->refresh())]], 201);
     }
 
     private function profile(Request $request): FinancialProfile

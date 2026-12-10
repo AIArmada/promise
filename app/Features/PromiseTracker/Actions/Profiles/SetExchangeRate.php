@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Profiles;
 
 use App\Features\PromiseTracker\Actions\Data\SetExchangeRateData;
@@ -10,7 +12,7 @@ use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-final class SetExchangeRate
+final readonly class SetExchangeRate
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 

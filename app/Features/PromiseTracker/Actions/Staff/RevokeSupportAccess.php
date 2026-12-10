@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Staff;
 
 use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
@@ -10,8 +12,10 @@ use App\Features\PromiseTracker\Persistence\SupportAuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-class RevokeSupportAccess
+final readonly class RevokeSupportAccess
 {
+    public function __construct(private SupportAuditLogger $auditLogger) {}
+
     public function handle(User $actor, SupportAccessGrant $grant): SupportAccessGrant
     {
         return DB::transaction(function () use ($actor, $grant): SupportAccessGrant {
@@ -25,7 +29,7 @@ class RevokeSupportAccess
                 'revoked_at' => now(),
                 'revoked_by' => $actor->getKey(),
             ])->save();
-            app(SupportAuditLogger::class)->record($actor, 'support_access.revoked', $case, $case->profile, $lockedGrant, ['status' => 'revoked']);
+            $this->auditLogger->record($actor, 'support_access.revoked', $case, $case->profile, $lockedGrant, ['status' => 'revoked']);
 
             return $lockedGrant->refresh();
         });

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportAuditEntries;
 
 use App\Features\PromiseTracker\EntryPoints\Filament\Resources\SupportAuditEntries\Pages\ManageSupportAuditEntries;
@@ -14,10 +16,13 @@ use UnitEnum;
 
 class SupportAuditEntryResource extends Resource
 {
+    #[\Override]
     protected static ?string $model = SupportAuditEntry::class;
 
+    #[\Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
+    #[\Override]
     protected static string|UnitEnum|null $navigationGroup = 'Support';
 
     public static function form(Schema $schema): Schema

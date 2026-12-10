@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Livewire\Parties;
 
 use App\Features\PromiseTracker\Actions\Data\OffsetObligationsData;
@@ -253,16 +255,14 @@ final class Show extends Component
             ->latest()
             ->get();
 
-        $destinations = $this->party->paymentDestinations->map(function (PaymentDestination $destination) use ($paymentDestinationPresenter): array {
-            return [
-                'id' => $destination->getKey(),
-                'kind' => __('app.destination_kinds.'.$destination->kind->value),
-                'label' => $destination->label,
-                'masked' => $paymentDestinationPresenter->masked($destination),
-                'is_verified' => $destination->is_verified,
-                'verified_by' => $destination->verifier?->name,
-            ];
-        });
+        $destinations = $this->party->paymentDestinations->map(fn (PaymentDestination $destination): array => [
+            'id' => $destination->getKey(),
+            'kind' => __('app.destination_kinds.'.$destination->kind->value),
+            'label' => $destination->label,
+            'masked' => $paymentDestinationPresenter->masked($destination),
+            'is_verified' => $destination->is_verified,
+            'verified_by' => $destination->verifier?->name,
+        ]);
 
         $assists = $this->party->relationshipsFrom->map(fn (PartyRelationship $relationship): array => [
             'id' => $relationship->getKey(),

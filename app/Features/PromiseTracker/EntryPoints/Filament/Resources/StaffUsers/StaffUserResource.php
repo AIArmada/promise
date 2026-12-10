@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\EntryPoints\Filament\Resources\StaffUsers;
 
 use App\Features\PromiseTracker\Actions\Staff\AssignStaffRole;
@@ -20,12 +22,16 @@ use UnitEnum;
 
 class StaffUserResource extends Resource
 {
+    #[\Override]
     protected static ?string $model = User::class;
 
+    #[\Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
+    #[\Override]
     protected static string|UnitEnum|null $navigationGroup = 'Administration';
 
+    #[\Override]
     protected static ?string $navigationLabel = 'Staff users';
 
     public static function form(Schema $schema): Schema

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
@@ -10,7 +12,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-final class MoneyBalanceQuery
+final readonly class MoneyBalanceQuery
 {
     private const string BALANCE_EXPRESSION = <<<'SQL'
         SUM(CASE
@@ -32,7 +34,7 @@ final class MoneyBalanceQuery
         END)
         SQL;
 
-    public function __construct(private readonly RecordVisibilityQuery $recordVisibilityQuery) {}
+    public function __construct(private RecordVisibilityQuery $recordVisibilityQuery) {}
 
     /** @return array<string, int> */
     public function forObligation(Obligation $obligation): array
@@ -89,7 +91,7 @@ final class MoneyBalanceQuery
     private function profileBalances(FinancialProfile $profile, User $viewer, ?array $recordIds = null): Builder
     {
         $visibleRecordIds = $this->recordVisibilityQuery
-            ->forUser($profile->records()->getQuery(), $viewer)
+            ->forProfile($profile, $viewer)
             ->select('records.id');
         if ($recordIds !== null) {
             $this->recordVisibilityQuery->withinIds($visibleRecordIds, $recordIds);

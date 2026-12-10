@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 1,
   "name": "PromiseTracker",
   "owns": {
     "table:activity_entries": [
@@ -28,8 +28,9 @@
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\SetExchangeRate"
     ],
     "table:financial_profiles": [
-      "App\\Features\\PromiseTracker\\Actions\\Profiles\\CreatePersonalProfile",
+      "App\\Features\\PromiseTracker\\Actions\\Auth\\SeedDemoAccount",
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\CreatePersonalProfile",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\UpdateFinancialProfile"
     ],
     "table:import_batches": [
@@ -56,7 +57,7 @@
       "App\\Features\\PromiseTracker\\Actions\\Money\\OffsetObligations",
       "App\\Features\\PromiseTracker\\Actions\\Money\\RecordMoneyMovement",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",
-      "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
+      "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
       "App\\Features\\PromiseTracker\\Actions\\Money\\DismissProposedMovement",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\SaveChargeTerms"
@@ -72,7 +73,7 @@
     "table:obligation_charge_terms": [
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\SaveChargeTerms",
-      "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
+      "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
       "App\\Features\\PromiseTracker\\Actions\\Shares\\AcknowledgeShare",
       "App\\Features\\PromiseTracker\\Actions\\Money\\RecordMoneyMovement"
@@ -93,7 +94,7 @@
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\ReopenCommitment",
       "App\\Features\\PromiseTracker\\Actions\\Records\\UpdatePromiseDetails",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",
-      "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
+      "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
       "App\\Features\\PromiseTracker\\Actions\\Quantities\\CorrectQuantityReturn",
       "App\\Features\\PromiseTracker\\Actions\\Quantities\\ReturnQuantity"
@@ -128,11 +129,12 @@
       "App\\Features\\PromiseTracker\\Actions\\Staff\\RevokeProfileInvite"
     ],
     "table:profile_members": [
-      "App\\Features\\PromiseTracker\\Actions\\Profiles\\CreatePersonalProfile",
+      "App\\Features\\PromiseTracker\\Actions\\Auth\\SeedDemoAccount",
+      "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\AcceptInvitation",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\ChangeMemberRole",
-      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RemoveMember",
-      "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport"
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\CreatePersonalProfile",
+      "App\\Features\\PromiseTracker\\Actions\\Profiles\\RemoveMember"
     ],
     "table:quantity_returns": [
       "App\\Features\\PromiseTracker\\Actions\\Quantities\\CorrectQuantityReturn",
@@ -190,10 +192,11 @@
     ],
     "table:users": [
       "App\\Features\\PromiseTracker\\Actions\\Auth\\CreateNewUser",
+      "App\\Features\\PromiseTracker\\Actions\\Auth\\DeleteUserAccount",
       "App\\Features\\PromiseTracker\\Actions\\Auth\\ResetUserPassword",
+      "App\\Features\\PromiseTracker\\Actions\\Auth\\SeedDemoAccount",
       "App\\Features\\PromiseTracker\\Actions\\Profiles\\UpdateUserLocale",
-      "App\\Features\\PromiseTracker\\Persistence\\SaveAppAuthenticationSecret",
-      "App\\Features\\PromiseTracker\\Actions\\Auth\\DeleteUserAccount"
+      "App\\Features\\PromiseTracker\\Persistence\\SaveAppAuthenticationSecret"
     ],
     "store:private": [
       "App\\Features\\PromiseTracker\\Actions\\Evidence\\AttachEvidence",
@@ -201,5 +204,6 @@
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Persistence\\ProfileExportStorage"
     ]
-  }
+  },
+  "extensions": {}
 }

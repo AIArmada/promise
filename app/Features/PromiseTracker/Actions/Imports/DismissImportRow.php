@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Imports;
 
 use App\Features\PromiseTracker\Domain\Enums\ImportRowStatus;
@@ -11,7 +13,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class DismissImportRow
+final readonly class DismissImportRow
 {
     public function __construct(private readonly ProfileAccess $profileAccess) {}
 

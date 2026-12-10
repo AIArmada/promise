@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Obligations;
 
 use App\Features\PromiseTracker\Actions\Data\RecordMovementData;
@@ -12,7 +14,7 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Support\Collection;
 
-final class SettleObligation
+final readonly class SettleObligation
 {
     public function __construct(
         private readonly OutstandingBalance $outstandingBalance,

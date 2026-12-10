@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Models;
 
 use App\Features\PromiseTracker\Domain\Enums\PlanStatus;
@@ -13,14 +15,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property PlanStrategy $strategy
+ * @property-read BudgetPeriod $budgetPeriod
  */
-class RepaymentPlan extends Model
+final class RepaymentPlan extends Model
 {
+    #[\Override]
     protected $table = 'repayment_plans';
 
     /** @use HasFactory<RepaymentPlanFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['budget_period_id', 'status', 'strategy', 'generated_at'];
 
     protected function casts(): array

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\PromiseTracker\Actions\Evidence;
 
 use App\Features\PromiseTracker\Models\Attachment;
@@ -9,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
-final class DetachEvidence
+final readonly class DetachEvidence
 {
     public function __construct(private readonly ActivityLogger $activityLogger) {}
 
