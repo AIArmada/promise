@@ -85,7 +85,6 @@ final readonly class VoidMovement
             }
             $this->assertValidLinkage($lockedMovement, $lockedMovements);
 
-
             if ($lockedMovements->contains(fn (MoneyMovement $candidate): bool => $candidate->status === MovementStatus::Proposed)) {
                 throw ValidationException::withMessages(['movement' => 'Proposed movements must be dismissed, not voided.']);
             }
