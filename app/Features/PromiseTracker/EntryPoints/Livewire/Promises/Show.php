@@ -88,6 +88,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -99,6 +100,9 @@ final class Show extends Component
     public FinancialProfile $profile;
 
     public Record $record;
+
+    #[Locked]
+    public string $selectedObligationId;
 
     public bool $editingDetails = false;
 
@@ -229,15 +233,16 @@ final class Show extends Component
         abort_unless($record->profile_id === $profile->getKey() && Gate::allows('view', $record), 404);
         $this->profile = $profile;
         $this->record = $record;
+        $this->selectedObligationId = (string) $record->obligations()->firstOrFail()->getKey();
         $this->recordNote = (string) ($record->note ?? '');
         $this->visibility = $record->visibility;
         $this->promiseTitle = $record->title;
-        $this->promiseDueOn = $record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
+        $this->promiseDueOn = $this->primaryObligation()->due_on?->toDateString();
         $this->paymentOccurredOn = today($profile->timezone)->toDateString();
-        $this->quantityReturnedOn = today()->toDateString();
-        $this->reminderDate = today()->addDay()->toDateString();
-        $this->instalmentFirstDueOn = today()->addMonthNoOverflow()->toDateString();
-        $this->manualChargeOccurredOn = today()->toDateString();
+        $this->quantityReturnedOn = today($this->profile->timezone)->toDateString();
+        $this->reminderDate = today($this->profile->timezone)->addDay()->toDateString();
+        $this->instalmentFirstDueOn = today($this->profile->timezone)->addMonthNoOverflow()->toDateString();
+        $this->manualChargeOccurredOn = today($this->profile->timezone)->toDateString();
         $this->loadChargeForm();
         foreach ($record->obligations()->with('shares')->get() as $obligation) {
             $this->shareRows[$obligation->getKey()] = array_values($obligation->shares
@@ -249,6 +254,33 @@ final class Show extends Component
                 ->values()
                 ->all());
         }
+    }
+
+    public function selectObligation(string $obligationId): void
+    {
+        abort_unless(Gate::allows('view', $this->record), 404);
+        $obligation = $this->obligationForRecord($obligationId);
+        if ($this->selectedObligationId === $obligationId) {
+            return;
+        }
+
+        $this->selectedObligationId = $obligationId;
+        $this->reset([
+            'editingDetails', 'partialAmount', 'movementNote', 'forgiveAmount', 'writeOffAmount',
+            'quantityReturn', 'completionNote', 'reopenReason', 'manualChargeEntry', 'manualChargeAmount',
+            'manualChargeNote', 'instalmentCount', 'instalmentFrequency', 'instalmentPayDayOfMonth',
+            'reminderChannel', 'messageTemplate', 'voidReason', 'evidenceFile', 'evidenceLinkUrl',
+            'evidenceCategory', 'evidenceMovementId', 'evidenceReturnId', 'showEvidenceForm',
+        ]);
+        $this->promiseTitle = $this->record->title;
+        $this->promiseDueOn = $obligation->due_on?->toDateString();
+        $this->paymentOccurredOn = today($this->profile->timezone)->toDateString();
+        $this->quantityReturnedOn = $this->paymentOccurredOn;
+        $this->manualChargeOccurredOn = $this->paymentOccurredOn;
+        $this->reminderDate = today($this->profile->timezone)->addDay()->toDateString();
+        $this->instalmentFirstDueOn = today($this->profile->timezone)->addMonthNoOverflow()->toDateString();
+        $this->resetValidation();
+        $this->loadChargeForm();
     }
 
     public function updatedChargeTotalPayable(string $value): void
@@ -401,7 +433,7 @@ final class Show extends Component
     {
         Gate::authorize('update', $this->record);
         $this->promiseTitle = $this->record->title;
-        $this->promiseDueOn = $this->record->obligations()->oldest('created_at')->oldest('id')->first()?->due_on?->toDateString();
+        $this->promiseDueOn = $this->primaryObligation()->due_on?->toDateString();
         $this->editingDetails = true;
     }
 
@@ -411,7 +443,7 @@ final class Show extends Component
         abort_unless($user instanceof User, 401);
         $this->record = $updatePromiseDetails->handle($user, $this->record, UpdatePromiseDetailsData::fromInput([
             'recordId' => $this->record->getKey(),
-            'obligationId' => $this->record->obligations()->oldest('created_at')->oldest('id')->value('id'),
+            'obligationId' => $this->primaryObligation()->getKey(),
             'title' => $this->promiseTitle,
             'dueOn' => $this->promiseDueOn,
         ]));
@@ -761,7 +793,8 @@ final class Show extends Component
 
         $obligations = $promiseShowData->obligations($this->record);
         $this->record->loadMissing('attachments', 'partyLinks.party');
-        $obligation = $obligations->firstOrFail();
+        $obligation = $obligations->first(fn (Obligation $part): bool => $part->getKey() === $this->selectedObligationId);
+        abort_unless($obligation instanceof Obligation, 404);
         $hijriDueDates = [];
         if ($this->profile->show_hijri) {
             foreach ($obligations as $part) {
@@ -770,7 +803,7 @@ final class Show extends Component
                 }
             }
         }
-        $chargeObligation = $obligations->first(fn (Obligation $part): bool => $part->subject_type === SubjectType::Money);
+        $chargeObligation = $obligation->subject_type === SubjectType::Money ? $obligation : null;
         $moneyBalances = $outstandingBalance->forObligations(
             $obligations->filter(static fn (Obligation $part): bool => $part->subject_type === SubjectType::Money)->values(),
         );
@@ -957,6 +990,7 @@ final class Show extends Component
     private function moneyObligation(): Obligation
     {
         return $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Money->value)
             ->with('moneySubject')
             ->firstOrFail();
@@ -964,7 +998,13 @@ final class Show extends Component
 
     private function loadChargeForm(): void
     {
+        $this->reset([
+            'chargeCurrency', 'chargeMode', 'chargeKind', 'chargeRate', 'chargeBasis', 'chargePeriod',
+            'chargeGraceDays', 'chargeCap', 'chargeTotalPayable', 'chargePenaltyKind', 'chargePenaltyValue',
+            'chargeAllocationOrder', 'chargeIsFormal', 'fixedTotalAgreedUpfront',
+        ]);
         $obligation = $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Money->value)
             ->with(['moneySubject', 'chargeTerms'])
             ->first();
@@ -1033,7 +1073,7 @@ final class Show extends Component
 
     private function primaryObligation(): Obligation
     {
-        return $this->record->obligations()->firstOrFail();
+        return $this->obligationForRecord($this->selectedObligationId);
     }
 
     private function obligationForRecord(string $obligationId): Obligation
@@ -1044,6 +1084,7 @@ final class Show extends Component
     private function quantityObligation(): Obligation
     {
         return $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Quantity->value)
             ->with('quantitySubject')
             ->firstOrFail();
@@ -1052,6 +1093,7 @@ final class Show extends Component
     private function commitmentObligation(): Obligation
     {
         return $this->record->obligations()
+            ->whereKey($this->selectedObligationId)
             ->where('subject_type', SubjectType::Commitment->value)
             ->with('commitmentSubject')
             ->firstOrFail();

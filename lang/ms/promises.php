@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'select_part' => 'Pilih bahagian janji untuk diuruskan',
     'title' => 'Janji',
     'intro' => 'Senarai jelas tentang jumlah yang anda perlu bayar dan jumlah yang orang lain perlu bayar kepada anda.',
     'new' => 'Janji baharu',
