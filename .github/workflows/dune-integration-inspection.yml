@@ -30,4 +30,7 @@ jobs:
           echo MERGE_STAGED_BEGIN
           git diff --cached --name-status
           echo MERGE_STAGED_END
+          echo MERGE_HUNKS_BEGIN
+          git diff --cc -- app/
+          echo MERGE_HUNKS_END
           git merge --abort
