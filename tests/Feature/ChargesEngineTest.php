@@ -12,9 +12,11 @@ use App\Features\PromiseTracker\Actions\Money\VoidMovement;
 use App\Features\PromiseTracker\Actions\Obligations\SaveChargeTerms;
 use App\Features\PromiseTracker\Actions\Records\CreatePromise;
 use App\Features\PromiseTracker\Domain\Enums\Direction;
+use App\Features\PromiseTracker\Domain\Enums\MemberRole;
 use App\Features\PromiseTracker\Domain\Enums\MoneyEntry;
 use App\Features\PromiseTracker\Domain\Enums\MovementStatus;
 use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
+use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Domain\Queries\BalanceBreakdown;
 use App\Features\PromiseTracker\Domain\Queries\ChargeSchedulePreview;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
@@ -22,6 +24,7 @@ use App\Features\PromiseTracker\Domain\Queries\OutstandingBalance;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as PromiseShow;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Models\ProfileMember;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Carbon\CarbonImmutable;
@@ -787,4 +790,25 @@ test('schedule preview shows six projected periods and promise UI records fixed 
 
     expect($obligation->moneyMovements()->where('entry', MoneyEntry::Fee->value)->firstOrFail()->amount_minor)->toBe(2500)
         ->and(app(OutstandingBalance::class)->forObligation($obligation->fresh())['MYR'])->toBe(102500);
+});
+
+test('interactive charge generation denies read-only members at the action boundary', function () {
+    $owner = User::factory()->create();
+    $viewer = User::factory()->create();
+    $profile = $owner->financialProfiles()->firstOrFail();
+    $record = app(CreatePromise::class)->handle($owner, $profile, CreatePromiseData::fromInput([
+        'partyName' => 'Shared charge record',
+        'visibility' => RecordVisibility::Shared->value,
+        'direction' => Direction::Payable->value,
+        'amount' => '100.00',
+    ], 'MYR'));
+    $obligation = $record->obligations()->firstOrFail();
+    ProfileMember::query()->forceCreate(['profile_id' => $profile->getKey(), 'user_id' => $viewer->getKey(), 'role' => MemberRole::Viewer, 'accepted_at' => now()]);
+
+    Livewire::actingAs($viewer)
+        ->test(PromiseShow::class, ['profile' => $profile, 'record' => $record])
+        ->call('generateChargesNow')
+        ->assertForbidden();
+
+    expect($obligation->moneyMovements()->count())->toBe(1);
 });

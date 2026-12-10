@@ -18,12 +18,14 @@ use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use App\Features\PromiseTracker\Persistence\MovementConfirmation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -69,14 +71,18 @@ final readonly class GenerateCharges
         return ['generated' => $generated, 'skipped' => $skipped];
     }
 
-    public function forObligation(Obligation $obligation, CarbonInterface $today): int
+    public function forObligation(Obligation $obligation, CarbonInterface $today, ?User $actor = null): int
     {
-        return DB::transaction(function () use ($obligation, $today): int {
+        return DB::transaction(function () use ($obligation, $today, $actor): int {
             $lockedObligation = Obligation::query()
                 ->whereKey($obligation->getKey())
                 ->with(['record.profile', 'moneySubject'])
                 ->lockForUpdate()
                 ->firstOrFail();
+            if ($actor !== null) {
+                Gate::forUser($actor)->authorize('recordMovement', $lockedObligation);
+            }
+
             if ($lockedObligation->subject_type !== SubjectType::Money
                 || in_array($lockedObligation->status, [ObligationStatus::Paused, ObligationStatus::Disputed, ObligationStatus::Settled], true)) {
                 return 0;

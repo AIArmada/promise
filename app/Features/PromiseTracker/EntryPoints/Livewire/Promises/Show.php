@@ -226,6 +226,7 @@ final class Show extends Component
 
     public function mount(FinancialProfile $profile, Record $record): void
     {
+        abort_unless($record->profile_id === $profile->getKey() && Gate::allows('view', $record), 404);
         $this->profile = $profile;
         $this->record = $record;
         $this->recordNote = (string) ($record->note ?? '');
@@ -236,7 +237,6 @@ final class Show extends Component
         $this->quantityReturnedOn = today()->toDateString();
         $this->reminderDate = today()->addDay()->toDateString();
         $this->instalmentFirstDueOn = today()->addMonthNoOverflow()->toDateString();
-        abort_unless(Gate::allows('view', $record), 404);
         $this->manualChargeOccurredOn = today()->toDateString();
         $this->loadChargeForm();
         foreach ($record->obligations()->with('shares')->get() as $obligation) {
@@ -596,7 +596,7 @@ final class Show extends Component
     public function generateChargesNow(GenerateCharges $generateCharges): void
     {
         $obligation = $this->moneyObligation();
-        $generateCharges->forObligation($obligation, now($this->profile->timezone));
+        $generateCharges->forObligation($obligation, now($this->profile->timezone), $this->user());
         $this->record->refresh();
     }
 
@@ -757,7 +757,7 @@ final class Show extends Component
         LargestRemainderAllocator $shareAllocator,
         HijriDatePresenter $hijriDatePresenter,
     ): View {
-        abort_unless(Gate::allows('view', $this->record), 404);
+        abort_unless($this->record->profile_id === $this->profile->getKey() && Gate::allows('view', $this->record), 404);
 
         $obligations = $promiseShowData->obligations($this->record);
         $this->record->loadMissing('attachments', 'partyLinks.party');
