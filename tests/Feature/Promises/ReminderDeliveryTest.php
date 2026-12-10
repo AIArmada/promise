@@ -237,7 +237,7 @@ test('private reminders remain pending during departure and deliver only to thei
         ->and($owner->notifications()->count())->toBe(0)
         ->and($creator->notifications()->count())->toBe(0);
 
-    $member->forceFill(['revoked_at' => null])->save();
+    $member->refresh()->forceFill(['revoked_at' => null])->save();
     $this->artisan('reminders:send-due')->assertExitCode(0);
 
     expect($reminder->fresh()->status)->toBe(ReminderStatus::Sent)
