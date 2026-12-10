@@ -10,6 +10,7 @@ use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\MoneyMovement;
+use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\PartyContact;
 use App\Features\PromiseTracker\Models\PartyRelationship;
@@ -88,6 +89,8 @@ final readonly class DeleteUserAccount
             ->whereHas('obligation.record', fn (Builder $records): Builder => $records->whereNotIn('profile_id', $ownedProfiles))->exists();
         $externalReturns = QuantityReturn::query()->where('recorded_by', $userId)
             ->whereHas('obligation.record', fn (Builder $records): Builder => $records->whereNotIn('profile_id', $ownedProfiles))->exists();
+        $externalChargeAttestations = ObligationChargeTerm::query()->where('fixed_total_agreed_upfront_by', $userId)
+            ->whereHas('obligation.record', fn (Builder $records): Builder => $records->whereNotIn('profile_id', $ownedProfiles))->exists();
         $externalReminders = Reminder::query()->where('created_by', $userId)
             ->whereHas('obligation.record', fn (Builder $records): Builder => $records->whereNotIn('profile_id', $ownedProfiles))->exists();
         $externalEvidence = Attachment::withTrashed()->where('recorded_by', $userId)->whereNotIn('profile_id', $ownedProfiles)->exists();
@@ -110,7 +113,7 @@ final readonly class DeleteUserAccount
             throw ValidationException::withMessages(['account' => __('app.account_deletion_evidence_review')]);
         }
 
-        if ($externalMovements || $externalReturns || $externalReminders || $externalEvidence || $externalInvites
+        if ($externalMovements || $externalReturns || $externalChargeAttestations || $externalReminders || $externalEvidence || $externalInvites
             || $externalContacts || $externalDestinations || $externalRelationships) {
             throw ValidationException::withMessages(['account' => __('app.account_deletion_history_review')]);
         }

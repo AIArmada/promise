@@ -6,6 +6,7 @@ use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
+use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -192,4 +193,35 @@ test('account deletion blocks private stored evidence instead of orphaning its f
 
     expect($user->fresh())->not->toBeNull()
         ->and($attachment->fresh())->not->toBeNull();
+});
+
+test('account deletion preserves fixed-total attestation in another workspace', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $owner->getKey(),
+        'visibility' => RecordVisibility::Shared,
+    ]);
+    $obligation = Obligation::factory()->for($record)->create();
+    $terms = ObligationChargeTerm::factory()->create([
+        'obligation_id' => $obligation->getKey(),
+        'basis' => 'fixed_total',
+        'total_payable_minor' => 15000,
+        'fixed_total_agreed_upfront_at' => now(),
+        'fixed_total_agreed_upfront_by' => $user->getKey(),
+        'terms_hash' => str_repeat('a', 64),
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_history_review'));
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($terms->fresh()->fixed_total_agreed_upfront_by)->toBe($user->getKey())
+        ->and($terms->fresh()->fixed_total_agreed_upfront_at)->not->toBeNull()
+        ->and(auth()->check())->toBeTrue();
 });
