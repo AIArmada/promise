@@ -26,6 +26,7 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
+use App\Features\PromiseTracker\Persistence\ConfirmedMovementWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -163,6 +164,30 @@ class OffsetObligationsTest extends TestCase
         app(OffsetObligations::class)->handle($user, $data);
         self::assertSame(1500, app(OutstandingBalance::class)->forObligation($payable->fresh())['MYR']);
         self::assertSame(0, app(OutstandingBalance::class)->forObligation($reversed->fresh())['MYR'] ?? 0);
+    }
+
+    public function test_direct_writer_rejects_standalone_offset_even_with_forged_attestation(): void
+    {
+        $user = User::factory()->create();
+        $profile = $user->financialProfiles()->firstOrFail();
+        $party = $profile->parties()->create([
+            'kind' => PartyKind::Individual,
+            'display_name' => 'Counterparty',
+            'status' => PartyStatus::Active,
+        ]);
+        [, $payable] = $this->moneyPromise($user, $profile, $party, Direction::Payable, '100.00', 'Payable');
+        $data = RecordMovementData::confirmed(
+            2500,
+            'MYR',
+            MoneyEntry::Offset,
+            today()->toDateString(),
+            calculation: ['counterparty_agreement_attested' => true],
+            activityAction: 'offset_applied',
+        );
+
+        expect(fn () => app(ConfirmedMovementWriter::class)->handle($user, $payable, $data))->toThrow(ValidationException::class);
+        self::assertSame(0, $payable->moneyMovements()->where('entry', MoneyEntry::Offset->value)->count());
+        self::assertSame(10000, app(OutstandingBalance::class)->forObligation($payable->fresh())['MYR']);
     }
 
     /** @return array{Record, Obligation} */

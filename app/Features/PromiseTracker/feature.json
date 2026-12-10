@@ -63,7 +63,6 @@
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Money\\DismissProposedMovement",
       "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
-      "App\\Features\\PromiseTracker\\Actions\\Money\\OffsetObligations",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\SaveChargeTerms",
       "App\\Features\\PromiseTracker\\Persistence\\ConfirmedMovementWriter",
@@ -92,7 +91,6 @@
     "table:obligations": [
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
-      "App\\Features\\PromiseTracker\\Actions\\Money\\OffsetObligations",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\AddObligation",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\ChangeObligationStatus",
