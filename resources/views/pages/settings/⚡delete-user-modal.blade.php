@@ -43,6 +43,9 @@ new class extends Component {
         <flux:input wire:model="password" :label="__('Password')" type="password" viewable />
 
         <flux:error name="account" />
+        @error('account')
+            <flux:link :href="route('private-recovery.index')">{{ __('app.private_recovery_title') }}</flux:link>
+        @enderror
 
         <div class="flex justify-end space-x-2 rtl:space-x-reverse">
             <flux:modal.close>

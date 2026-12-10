@@ -3,6 +3,9 @@
 use App\Features\PromiseTracker\Actions\Profiles\SetNotificationPreference;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\MoneyMovement;
+use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -144,4 +147,49 @@ test('account deletion cannot cascade shared ledger history', function () {
 
     expect($user->fresh())->not->toBeNull()
         ->and($record->fresh())->not->toBeNull();
+});
+
+test('account deletion blocks retained external movement attribution before foreign key failure', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $record = Record::factory()->create([
+        'profile_id' => $owner->financialProfiles()->firstOrFail()->getKey(),
+        'created_by' => $owner->getKey(),
+        'visibility' => RecordVisibility::Shared,
+    ]);
+    $obligation = Obligation::factory()->for($record)->create();
+    $movement = MoneyMovement::factory()->for($obligation)->create(['recorded_by' => $user->getKey()]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_history_review'));
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($movement->fresh()->recorded_by)->toBe($user->getKey());
+});
+
+test('account deletion blocks private stored evidence instead of orphaning its file', function () {
+    $user = User::factory()->create();
+    $profile = $user->financialProfiles()->firstOrFail();
+    $record = Record::factory()->create(['profile_id' => $profile->getKey(), 'created_by' => $user->getKey(), 'visibility' => RecordVisibility::Private]);
+    $attachment = Attachment::factory()->create([
+        'profile_id' => $profile->getKey(),
+        'attachable_id' => $record->getKey(),
+        'recorded_by' => $user->getKey(),
+        'disk_path' => 'attachments/private-file.pdf',
+        'link_url' => null,
+    ]);
+
+    $this->actingAs($user);
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasErrors(['account'])
+        ->assertSee(__('app.account_deletion_evidence_review'));
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($attachment->fresh())->not->toBeNull();
 });

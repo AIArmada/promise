@@ -7,10 +7,21 @@ namespace App\Features\PromiseTracker\Actions\Auth;
 use AIArmada\CommerceSupport\Features\UserPreferences\Actions\DeleteNotificationPreference;
 use AIArmada\CommerceSupport\Features\UserPreferences\Models\NotificationPreference;
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
+use App\Features\PromiseTracker\Models\Attachment;
 use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Party;
+use App\Features\PromiseTracker\Models\PartyContact;
+use App\Features\PromiseTracker\Models\PartyRelationship;
+use App\Features\PromiseTracker\Models\PaymentDestination;
+use App\Features\PromiseTracker\Models\ProfileInvite;
+use App\Features\PromiseTracker\Models\QuantityReturn;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordShare;
+use App\Features\PromiseTracker\Models\Reminder;
+use App\Features\PromiseTracker\Models\SupportAccessGrant;
+use App\Features\PromiseTracker\Models\SupportAuditEntry;
+use App\Features\PromiseTracker\Models\SupportCase;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -55,8 +66,7 @@ final readonly class DeleteUserAccount
                 ->orWhereNull('created_by')
                 ->orWhere('created_by', '!=', $userId))
             ->exists();
-        $otherPrivateRecords = Record::query()->where('created_by', $userId)
-            ->where('visibility', RecordVisibility::Private->value)
+        $otherRecords = Record::query()->where('created_by', $userId)
             ->whereNotIn('profile_id', $ownedProfiles)
             ->exists();
         $otherPrivatePeople = Party::query()->where('private_owner_id', $userId)
@@ -74,7 +84,38 @@ final readonly class DeleteUserAccount
             ->exists();
         $issuedShares = RecordShare::query()->where('created_by', $userId)->exists();
 
-        if ($ownedWorkspaceRecords || $otherPrivateRecords || $otherPrivatePeople
+        $externalMovements = MoneyMovement::query()->where('recorded_by', $userId)
+            ->whereHas('obligation.record', fn (Builder $records): Builder => $records->whereNotIn('profile_id', $ownedProfiles))->exists();
+        $externalReturns = QuantityReturn::query()->where('recorded_by', $userId)
+            ->whereHas('obligation.record', fn (Builder $records): Builder => $records->whereNotIn('profile_id', $ownedProfiles))->exists();
+        $externalReminders = Reminder::query()->where('created_by', $userId)
+            ->whereHas('obligation.record', fn (Builder $records): Builder => $records->whereNotIn('profile_id', $ownedProfiles))->exists();
+        $externalEvidence = Attachment::withTrashed()->where('recorded_by', $userId)->whereNotIn('profile_id', $ownedProfiles)->exists();
+        $externalInvites = ProfileInvite::query()->where('invited_by', $userId)->whereNotIn('profile_id', $ownedProfiles)->exists();
+        $externalContacts = PartyContact::query()->where('created_by', $userId)
+            ->whereHas('party', fn (Builder $parties): Builder => $parties->whereNotIn('profile_id', $ownedProfiles))->exists();
+        $externalDestinations = PaymentDestination::query()->where('created_by', $userId)
+            ->whereHas('party', fn (Builder $parties): Builder => $parties->whereNotIn('profile_id', $ownedProfiles))->exists();
+        $externalRelationships = PartyRelationship::query()->where('created_by', $userId)->whereNotIn('profile_id', $ownedProfiles)->exists();
+        $retainedSupportHistory = SupportCase::query()->where('opened_by', $userId)->orWhereIn('profile_id', $ownedProfiles)->exists()
+            || SupportAccessGrant::query()->where('requested_by', $userId)->exists()
+            || SupportAuditEntry::query()->where('actor_id', $userId)->orWhereIn('profile_id', $ownedProfiles)->exists();
+        $ownedStoredFiles = Attachment::query()->whereIn('profile_id', $ownedProfiles)->whereNotNull('disk_path')->exists();
+
+        if ($retainedSupportHistory) {
+            throw ValidationException::withMessages(['account' => __('app.account_deletion_support_review')]);
+        }
+
+        if ($ownedStoredFiles) {
+            throw ValidationException::withMessages(['account' => __('app.account_deletion_evidence_review')]);
+        }
+
+        if ($externalMovements || $externalReturns || $externalReminders || $externalEvidence || $externalInvites
+            || $externalContacts || $externalDestinations || $externalRelationships) {
+            throw ValidationException::withMessages(['account' => __('app.account_deletion_history_review')]);
+        }
+
+        if ($ownedWorkspaceRecords || $otherRecords || $otherPrivatePeople
             || $ownedOtherPrivatePeople || $otherMembers || $issuedShares) {
             throw ValidationException::withMessages(['account' => __('app.account_deletion_workspace_review')]);
         }

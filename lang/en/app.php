@@ -136,4 +136,7 @@ return [
     'private_recovery_download' => 'Download private ZIP',
     'private_recovery_empty' => 'There are no departed workspaces to recover.',
     'private_recovery_back' => 'Back to account settings',
+    'account_deletion_support_review' => 'Your account or owned workspace has retained support history. Contact support for a reviewed deletion; immutable audit entries cannot be erased here.',
+    'account_deletion_evidence_review' => 'Your private evidence files must be resolved first. Export your data and remove the stored files you intend to delete before trying again.',
+    'account_deletion_history_review' => 'You have recorded financial, evidence or membership history in another workspace. Contact support for a reviewed deletion that preserves that history.',
 ];
