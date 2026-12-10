@@ -369,7 +369,7 @@ final class Show extends Component
         $forgiveObligation->handle($this->user(), $obligation, ReduceObligationData::fromInput([
             'amount' => $this->forgiveAmount,
             'note' => $this->movementNote,
-        ], (string) $obligation->moneySubject->currency));
+        ], (string) $obligation->requireMoneySubject()->currency));
         $this->forgiveAmount = '';
         $this->movementNote = '';
         $this->record->refresh();
@@ -381,7 +381,7 @@ final class Show extends Component
         $writeOffObligation->handle($this->user(), $obligation, ReduceObligationData::fromInput([
             'amount' => $this->writeOffAmount,
             'note' => $this->movementNote,
-        ], (string) $obligation->moneySubject->currency));
+        ], (string) $obligation->requireMoneySubject()->currency));
         $this->writeOffAmount = '';
         $this->movementNote = '';
         $this->record->refresh();
@@ -516,7 +516,7 @@ final class Show extends Component
     public function recordPartial(RecordMoneyMovement $recordMovement, OutstandingBalance $outstandingBalance): void
     {
         $obligation = $this->moneyObligation();
-        $currency = (string) $obligation->moneySubject->currency;
+        $currency = (string) $obligation->requireMoneySubject()->currency;
 
         $user = Auth::user();
         abort_unless($user instanceof User, 401);
@@ -542,7 +542,7 @@ final class Show extends Component
 
         $obligation = $this->moneyObligation();
         try {
-            $money = Money::parseMajor($this->manualChargeAmount, (string) $obligation->moneySubject->currency);
+            $money = Money::parseMajor($this->manualChargeAmount, (string) $obligation->requireMoneySubject()->currency);
         } catch (\InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['manualChargeAmount' => $exception->getMessage()]);
         }
@@ -965,7 +965,7 @@ final class Show extends Component
             return;
         }
 
-        $this->chargeCurrency = (string) $obligation->moneySubject->currency;
+        $this->chargeCurrency = (string) $obligation->requireMoneySubject()->currency;
         $terms = $obligation->chargeTerms;
         if (! $terms instanceof ObligationChargeTerm) {
             return;

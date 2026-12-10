@@ -98,7 +98,7 @@ final readonly class GenerateCharges
                 $terms->fixed_total_agreed_upfront_at !== null,
             );
 
-            $currency = (string) $lockedObligation->moneySubject->currency;
+            $currency = (string) $lockedObligation->requireMoneySubject()->currency;
             $termsHash = $this->chargeTermsHash->forObligation($lockedObligation);
             $termsAccepted = $terms->accepted_terms_hash !== null
                 && hash_equals((string) $terms->accepted_terms_hash, $termsHash);

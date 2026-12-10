@@ -67,6 +67,16 @@ final class Obligation extends Model
         return $this->hasOne(MoneySubject::class);
     }
 
+    public function requireMoneySubject(): MoneySubject
+    {
+        $subject = $this->moneySubject;
+        if (! $subject instanceof MoneySubject) {
+            throw new \LogicException('The monetary obligation has no money subject.');
+        }
+
+        return $subject;
+    }
+
     /** @return HasOne<QuantitySubject, $this> */
     public function quantitySubject(): HasOne
     {
