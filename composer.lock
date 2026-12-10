@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3319c49510c02afd825012b545b0f542",
+    "content-hash": "248dd32c10cddf3dd4608cfbdd937d72",
     "packages": [
         {
             "name": "aiarmada/authz",
@@ -12549,6 +12549,126 @@
     ],
     "packages-dev": [
         {
+            "name": "aiarmada/dune",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/AIArmada/dune.git",
+                "reference": "986be075535f267e6a9d3021c7a497bf7c66aace156fa575336bf10f1a2ef56a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/986be075535f267e6a9d3021c7a497bf7c66aace156fa575336bf10f1a2ef56a",
+                "reference": "986be075535f267e6a9d3021c7a497bf7c66aace156fa575336bf10f1a2ef56a",
+                "shasum": ""
+            },
+            "require": {
+                "ext-dom": "*",
+                "ext-libxml": "*",
+                "ext-tokenizer": "*",
+                "larastan/larastan": "^3.16.0",
+                "laravel/pint": "^1.32.3",
+                "league/commonmark": "^2.10.11",
+                "nikic/php-parser": "^5.10.0",
+                "pestphp/pest": "^5.4.0",
+                "php": "^8.6",
+                "phpstan/phpstan": "^2.4.0",
+                "rector/rector": "^2.9.3",
+                "symfony/process": "^8.2.0"
+            },
+            "require-dev": {
+                "laravel/framework": "^13.45.0"
+            },
+            "suggest": {
+                "laravel/boost": "Optional Laravel ecosystem context and integration with Dune guidelines and skills",
+                "orchestra/testbench": "Boots a Laravel application for package integration tests"
+            },
+            "default-branch": true,
+            "bin": [
+                "bin/dune"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "AIArmada\\Dune\\": "src/"
+                }
+            },
+            "scripts": {
+                "dune:check": [
+                    "@php bin/dune check"
+                ],
+                "test": [
+                    "Composer\\Config::disableProcessTimeout",
+                    "@dune:check",
+                    "@dune:tests"
+                ],
+                "ci": [
+                    "Composer\\Config::disableProcessTimeout",
+                    "@dune:ci"
+                ],
+                "dune:ci": [
+                    "@php bin/dune ci"
+                ],
+                "dune:architecture": [
+                    "@php bin/dune architecture"
+                ],
+                "dune:analyse": [
+                    "@php bin/dune analyse"
+                ],
+                "dune:lint": [
+                    "@php bin/dune lint"
+                ],
+                "dune:format": [
+                    "@php bin/dune format"
+                ],
+                "dune:refactor": [
+                    "@php bin/dune refactor"
+                ],
+                "dune:doctor": [
+                    "@php bin/dune doctor"
+                ],
+                "dune:sync": [
+                    "@php bin/dune sync"
+                ],
+                "dune:inventory": [
+                    "@php bin/dune inventory"
+                ],
+                "dune:rules": [
+                    "@php bin/dune rules"
+                ],
+                "dune:cache:check": [
+                    "@php bin/dune cache:check"
+                ],
+                "dune:routes:snapshot": [
+                    "@php bin/dune routes:snapshot"
+                ],
+                "dune:routes:compare": [
+                    "@php bin/dune routes:compare"
+                ],
+                "dune:coverage": [
+                    "@php bin/dune coverage"
+                ],
+                "dune:verify:map": [
+                    "@php bin/dune verify:map"
+                ],
+                "dune:tests": [
+                    "@php bin/dune tests"
+                ],
+                "dune:ci:prepare": [
+                    "@php bin/dune ci:prepare"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Executable Laravel Dune architecture governance and native agent resources with optional Boost integration",
+            "support": {
+                "source": "https://github.com/AIArmada/dune/tree/main",
+                "issues": "https://github.com/AIArmada/dune/issues"
+            },
+            "time": "2026-12-09T18:14:16+00:00"
+        },
+        {
             "name": "brianium/paratest",
             "version": "v7.29.0",
             "source": {
@@ -16821,6 +16941,7 @@
     "stability-flags": {
         "aiarmada/authz": 20,
         "aiarmada/commerce-support": 20,
+        "aiarmada/dune": 20,
         "aiarmada/filament-authz": 20
     },
     "prefer-stable": true,
