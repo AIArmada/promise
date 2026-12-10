@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 1,
   "name": "PromiseTracker",
   "owns": {
     "table:activity_entries": [
@@ -201,5 +201,6 @@
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Persistence\\ProfileExportStorage"
     ]
-  }
+  },
+  "extensions": {}
 }

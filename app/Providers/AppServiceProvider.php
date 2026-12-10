@@ -2,11 +2,8 @@
 
 namespace App\Providers;
 
-use Carbon\CarbonImmutable;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Foundation\Application;
-use Illuminate\Support\Facades\Date;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use PragmaRX\Google2FAQRCode\Google2FA;
@@ -35,12 +32,6 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureDefaults(): void
     {
-        Date::use(CarbonImmutable::class);
-
-        DB::prohibitDestructiveCommands(
-            app()->isProduction(),
-        );
-
         Password::defaults(function (): Password {
             $rule = Password::min(8);
 
