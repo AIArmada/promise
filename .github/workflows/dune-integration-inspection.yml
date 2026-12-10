@@ -1,0 +1,33 @@
+name: Dune integration inspection
+
+on:
+  push:
+    branches: ['ipromise/00-01-brand-trust-experience']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  merge-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Inspect three-way integration
+        env:
+          ADOPTION_HEAD: '8a89073997355d8aca4fff97000d4a934dddc25a'
+        run: |
+          git config user.name 'Merge preview'
+          git config user.email 'merge-preview@example.invalid'
+          git merge --no-commit --no-ff "$ADOPTION_HEAD" || test -n "$(git ls-files -u)"
+          echo MERGE_CONFLICTS_BEGIN
+          git diff --name-only --diff-filter=U
+          echo MERGE_CONFLICTS_END
+          echo MERGE_STAGED_BEGIN
+          git diff --cached --name-status
+          echo MERGE_STAGED_END
+          git merge --abort
