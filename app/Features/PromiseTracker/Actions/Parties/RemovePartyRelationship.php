@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\PromiseTracker\Actions\Parties;
 
+use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\PartyRelationship;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
@@ -20,8 +21,11 @@ final readonly class RemovePartyRelationship
         Gate::forUser($user)->authorize('manageRelationships', $relationship->fromParty);
 
         DB::transaction(function () use ($user, $relationship): void {
-            $locked = PartyRelationship::query()->whereKey($relationship->getKey())->lockForUpdate()->firstOrFail();
-            $locked->loadMissing('fromParty.profile');
+            $party = Party::query()->whereKey($relationship->from_party_id)->lockForUpdate()->firstOrFail();
+            Gate::forUser($user)->authorize('manageRelationships', $party);
+            $locked = PartyRelationship::query()->whereKey($relationship->getKey())->where('from_party_id', $party->getKey())->lockForUpdate()->firstOrFail();
+            $party->loadMissing('profile');
+            $locked->setRelation('fromParty', $party);
             $this->activityLogger->record($locked->fromParty->profile, $user, $locked, 'party_relationship_removed');
             $locked->delete();
         });

@@ -22,6 +22,7 @@ final readonly class SetPrimaryContact
 
         return DB::transaction(function () use ($user, $contact): PartyContact {
             $party = Party::query()->whereKey($contact->party_id)->lockForUpdate()->firstOrFail();
+            Gate::forUser($user)->authorize('manageContacts', $party);
             $locked = PartyContact::query()
                 ->whereKey($contact->getKey())
                 ->where('party_id', $party->getKey())

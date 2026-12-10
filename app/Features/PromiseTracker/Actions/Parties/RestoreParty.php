@@ -23,6 +23,7 @@ final readonly class RestoreParty
         return DB::transaction(function () use ($user, $party): Party {
             $locked = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
             $locked->loadMissing('profile');
+            Gate::forUser($user)->authorize('update', $locked);
             $locked->forceFill(['status' => PartyStatus::Active])->save();
             $this->activityLogger->record($locked->profile, $user, $locked, 'party_restored', before: ['status' => PartyStatus::Archived->value], after: ['status' => PartyStatus::Active->value]);
 

@@ -39,6 +39,16 @@ final readonly class AddPartyRelationship
 
         try {
             return DB::transaction(function () use ($user, $fromParty, $data): PartyRelationship {
+                $parties = Party::query()->whereIn('id', [$fromParty->getKey(), $data->toPartyId])->orderBy('id')->lockForUpdate()->get();
+                $fromParty = $parties->firstWhere('id', $fromParty->getKey());
+                $toParty = $parties->firstWhere('id', $data->toPartyId);
+                if (! $fromParty instanceof Party || ! $toParty instanceof Party
+                    || $fromParty->profile_id !== $toParty->profile_id
+                    || $fromParty->private_owner_id !== $toParty->private_owner_id
+                    || $toParty->status !== PartyStatus::Active) {
+                    throw ValidationException::withMessages(['relationship' => 'Choose a person from this profile.']);
+                }
+                Gate::forUser($user)->authorize('manageRelationships', $fromParty);
                 $relationship = PartyRelationship::query()->create([
                     'profile_id' => $fromParty->profile_id,
                     'from_party_id' => $fromParty->getKey(),

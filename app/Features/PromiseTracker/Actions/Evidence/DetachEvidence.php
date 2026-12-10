@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\PromiseTracker\Actions\Evidence;
 
 use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,11 @@ final readonly class DetachEvidence
         Gate::forUser($user)->authorize('delete', $attachment);
 
         DB::transaction(function () use ($user, $attachment): void {
+            $profile = FinancialProfile::query()->whereKey($attachment->profile_id)->lockForUpdate()->firstOrFail();
+            $attachment = Attachment::query()->whereKey($attachment->getKey())->where('profile_id', $profile->getKey())->lockForUpdate()->firstOrFail();
+            $attachment->loadMissing('attachable');
+            Gate::forUser($user)->authorize('delete', $attachment);
+
             if ($attachment->disk_path !== null) {
                 Storage::disk('private')->delete($attachment->disk_path);
             }
