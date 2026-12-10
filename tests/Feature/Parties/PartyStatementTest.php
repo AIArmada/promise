@@ -45,7 +45,7 @@ test('relationship statement distinguishes active balances from complete visible
     $response = $this->actingAs($viewer)->get($url)->assertOk();
     expect($response->headers->get('Cache-Control'))->toContain('no-store');
     $csv = $response->streamedContent();
-    expect($csv)->toContain("current_balance,,,,to_pay,,,MYR,1234")
+    expect($csv)->toContain('current_balance,,,,to_pay,,,MYR,1234')
         ->toContain("'=1+1")
         ->toContain('Archived statement record')
         ->toContain($movement->getKey())
