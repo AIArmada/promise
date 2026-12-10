@@ -6,6 +6,7 @@ namespace App\Features\PromiseTracker\Domain\Queries;
 
 use App\Features\PromiseTracker\Domain\Enums\RecordVisibility;
 use App\Features\PromiseTracker\Models\FinancialProfile;
+use App\Features\PromiseTracker\Models\Party;
 use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +18,17 @@ final class RecordVisibilityQuery
     public function forProfile(FinancialProfile $profile, User $user): Builder
     {
         return $this->forUser(Record::query()->where('records.profile_id', $profile->getKey()), $user);
+    }
+
+    /** @return Builder<Record> */
+    public function forParty(Party $party, User $user): Builder
+    {
+        return $this->forUser(Record::query()
+            ->where('records.profile_id', $party->profile_id)
+            ->whereIn('records.profile_id', Party::query()->visibleTo($user)->whereKey($party->getKey())->select('profile_id'))
+            ->where(fn (Builder $records): Builder => $records
+                ->whereHas('partyLinks', fn (Builder $links): Builder => $links->where('party_id', $party->getKey()))
+                ->orWhereHas('obligations.shares', fn (Builder $shares): Builder => $shares->where('party_id', $party->getKey()))), $user);
     }
 
     /** @return Builder<Record> */

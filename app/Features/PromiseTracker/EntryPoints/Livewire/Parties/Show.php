@@ -28,6 +28,7 @@ use App\Features\PromiseTracker\Domain\Money\Money;
 use App\Features\PromiseTracker\Domain\Presenters\PaymentDestinationPresenter;
 use App\Features\PromiseTracker\Domain\Queries\OffsetSuggestions;
 use App\Features\PromiseTracker\Domain\Queries\PartyExposure;
+use App\Features\PromiseTracker\Domain\Queries\PartyRecordHistory;
 use App\Features\PromiseTracker\Domain\Queries\PartySearch;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\FinancialProfile;
@@ -257,7 +258,7 @@ final class Show extends Component
         $this->party->refresh();
     }
 
-    public function render(PartyExposure $partyExposure, PartySearch $partySearch, PaymentDestinationPresenter $paymentDestinationPresenter, RecordVisibilityQuery $recordVisibilityQuery, OffsetSuggestions $offsetSuggestions): View
+    public function render(PartyExposure $partyExposure, PartySearch $partySearch, PaymentDestinationPresenter $paymentDestinationPresenter, RecordVisibilityQuery $recordVisibilityQuery, OffsetSuggestions $offsetSuggestions, PartyRecordHistory $partyRecordHistory): View
     {
         $this->authorizeRead();
         $this->party->load([
@@ -272,8 +273,7 @@ final class Show extends Component
         ]);
 
         $search = trim($this->recordSearch);
-        $records = $recordVisibilityQuery->forProfile($this->profile, $this->user())
-            ->whereHas('partyLinks', fn (Builder $query): Builder => $query->where('party_id', $this->party->getKey()))
+        $records = $recordVisibilityQuery->forParty($this->party, $this->user())
             ->when($search !== '', fn (Builder $query): Builder => $query->whereRaw('strpos(lower(records.title), lower(?)) > 0', [$search]));
         $records = match ($this->recordFilter) {
             RecordArchiveFilter::Archived->value => $records->where('is_archived', true),
@@ -329,6 +329,7 @@ final class Show extends Component
 
         return view('livewire.parties.show', [
             'records' => $records,
+            'recordHistory' => $partyRecordHistory->forParty($this->party, $this->user()),
             'exposure' => $exposure,
             'net' => $net,
             'offsetSuggestions' => $partyOffsetSuggestions,

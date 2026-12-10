@@ -238,4 +238,31 @@
             </div>
         @endif
     </section>
+    <section class="app-card overflow-hidden rounded-2xl">
+        <div class="border-b border-zinc-200/80 px-5 py-5 dark:border-zinc-700/80">
+            <flux:heading size="lg">{{ __('app.party_record_history') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('app.party_record_history_intro') }}</flux:text>
+        </div>
+        <div class="divide-y divide-zinc-200/80 dark:divide-zinc-700/80">
+            @forelse ($recordHistory as $entry)
+                <div wire:key="party-history-{{ $entry->getMorphClass() }}-{{ $entry->id }}" class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <a href="{{ route('promises.show', [$profile, $entry->obligation->record]) }}" wire:navigate class="font-medium hover:underline">{{ $entry->obligation->record->title }}</a>
+                        <div class="mt-1 text-sm text-zinc-500">{{ $entry->obligation->title }} · {{ $entry->occurred_on->format('d M Y') }}</div>
+                        <div class="mt-1 text-xs text-zinc-500">{{ __('app.party_history_statuses.'.$entry->status->value) }}</div>
+                    </div>
+                    <div class="text-sm font-semibold sm:text-end">
+                        @if ($entry instanceof \App\Features\PromiseTracker\Models\MoneyMovement)
+                            <div>{{ __('promises.money_entries.'.$entry->entry->value) }}</div>
+                            <div>{{ \App\Features\PromiseTracker\Domain\Money\Money::display($entry->amount_minor, $entry->currency) }}</div>
+                        @else
+                            {{ __('promises.returned_quantity', ['quantity' => $entry->quantity, 'unit' => $entry->obligation->quantitySubject?->unit]) }}
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="px-5 py-8 text-sm text-zinc-500">{{ __('promises.no_activity') }}</div>
+            @endforelse
+        </div>
+    </section>
 </div>
