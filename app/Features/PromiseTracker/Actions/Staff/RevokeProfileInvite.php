@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class RevokeProfileInvite
 {
+    public function __construct(private SupportAuditLogger $auditLogger) {}
+
     public function handle(User $actor, ProfileInvite $invite, SupportCase $case): ProfileInvite
     {
         if ($invite->profile_id !== $case->profile_id) {
@@ -50,7 +52,7 @@ final readonly class RevokeProfileInvite
             }
 
             $lockedInvite->forceFill(['revoked_at' => now()])->save();
-            app(SupportAuditLogger::class)->record($actor, 'profile_invite.revoked', $lockedCase, $lockedInvite->profile, $lockedInvite, ['invite_id' => (string) $lockedInvite->getKey(), 'result' => 'revoked']);
+            $this->auditLogger->record($actor, 'profile_invite.revoked', $lockedCase, $lockedInvite->profile, $lockedInvite, ['invite_id' => (string) $lockedInvite->getKey(), 'result' => 'revoked']);
 
             return $lockedInvite->refresh();
         });

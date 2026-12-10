@@ -15,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class OpenSupportCase
 {
+    public function __construct(private SupportAuditLogger $auditLogger) {}
+
     public function handle(User $actor, FinancialProfile $profile, string $subject, string $reason): SupportCase
     {
         Gate::forUser($actor)->authorize('create', SupportCase::class);
@@ -35,7 +37,7 @@ final readonly class OpenSupportCase
                 'status' => SupportCaseStatus::Open,
             ]);
 
-            app(SupportAuditLogger::class)->record($actor, 'support_case.opened', $case, $profile, $case);
+            $this->auditLogger->record($actor, 'support_case.opened', $case, $profile, $case);
 
             return $case;
         });

@@ -15,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class ApproveSupportAccess
 {
+    public function __construct(private SupportAuditLogger $auditLogger) {}
+
     public function handle(User $approver, SupportAccessGrant $grant, int $durationMinutes = 60): SupportAccessGrant
     {
         if (! in_array($durationMinutes, range(1, 60), true)) {
@@ -38,7 +40,7 @@ final readonly class ApproveSupportAccess
                 'starts_at' => now(),
                 'expires_at' => now()->addMinutes($durationMinutes),
             ])->save();
-            app(SupportAuditLogger::class)->record($approver, 'support_access.approved', $case, $case->profile, $lockedGrant, ['status' => 'approved']);
+            $this->auditLogger->record($approver, 'support_access.approved', $case, $case->profile, $lockedGrant, ['status' => 'approved']);
 
             return $lockedGrant->refresh();
         });

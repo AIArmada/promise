@@ -14,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class AssignStaffRole
 {
+    public function __construct(private SupportAuditLogger $auditLogger, private RoleAdministrationApi $roles) {}
+
     public function handle(User $actor, User $target, string $roleName): void
     {
         Gate::forUser($actor)->authorize('staffAccess.assign');
@@ -24,7 +26,7 @@ final readonly class AssignStaffRole
 
         DB::transaction(function () use ($actor, $roleName, $target): void {
             $lockedTarget = User::query()->whereKey($target->getKey())->lockForUpdate()->firstOrFail();
-            $assigned = app(RoleAdministrationApi::class)->assignExistingRole(
+            $assigned = $this->roles->assignExistingRole(
                 new RecordReference($lockedTarget->getMorphClass(), (string) $lockedTarget->getKey()),
                 $roleName,
                 'web',
@@ -35,7 +37,7 @@ final readonly class AssignStaffRole
                 throw ValidationException::withMessages(['role' => 'The selected staff role could not be assigned.']);
             }
 
-            app(SupportAuditLogger::class)->record($actor, 'staff.role.assigned', subject: $lockedTarget, metadata: ['result' => $roleName]);
+            $this->auditLogger->record($actor, 'staff.role.assigned', subject: $lockedTarget, metadata: ['result' => $roleName]);
         });
     }
 }

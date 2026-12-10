@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class RequestSupportAccess
 {
+    public function __construct(private SupportAuditLogger $auditLogger) {}
+
     public function handle(User $requester, SupportCase $case): SupportAccessGrant
     {
         return DB::transaction(function () use ($requester, $case): SupportAccessGrant {
@@ -39,7 +41,7 @@ final readonly class RequestSupportAccess
                 'status' => SupportAccessGrantStatus::Pending,
             ]);
 
-            app(SupportAuditLogger::class)->record($requester, 'support_access.requested', $lockedCase, $lockedCase->profile, $grant, ['status' => 'pending']);
+            $this->auditLogger->record($requester, 'support_access.requested', $lockedCase, $lockedCase->profile, $grant, ['status' => 'pending']);
 
             return $grant;
         });

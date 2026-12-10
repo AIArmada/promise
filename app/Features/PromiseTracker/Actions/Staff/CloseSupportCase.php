@@ -14,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class CloseSupportCase
 {
+    public function __construct(private SupportAuditLogger $auditLogger) {}
+
     public function handle(User $actor, SupportCase $case): SupportCase
     {
         return DB::transaction(function () use ($actor, $case): SupportCase {
@@ -25,7 +27,7 @@ final readonly class CloseSupportCase
             }
 
             $lockedCase->forceFill(['status' => SupportCaseStatus::Closed, 'closed_at' => now(), 'closed_by' => $actor->getKey()])->save();
-            app(SupportAuditLogger::class)->record($actor, 'support_case.closed', $lockedCase, $lockedCase->profile, $lockedCase);
+            $this->auditLogger->record($actor, 'support_case.closed', $lockedCase, $lockedCase->profile, $lockedCase);
 
             return $lockedCase->refresh();
         });

@@ -15,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class RevokeStaffRole
 {
+    public function __construct(private SupportAuditLogger $auditLogger, private RoleAdministrationApi $roles) {}
+
     public function handle(User $actor, User $target, string $roleName): void
     {
         Gate::forUser($actor)->authorize('staffAccess.assign');
@@ -36,11 +38,11 @@ final readonly class RevokeStaffRole
                 throw ValidationException::withMessages(['role' => 'The user does not have the selected seeded staff role.']);
             }
 
-            app(RoleAdministrationApi::class)->revokeRole(
+            $this->roles->revokeRole(
                 new RecordReference($lockedTarget->getMorphClass(), (string) $lockedTarget->getKey()),
                 (string) $role->name,
             );
-            app(SupportAuditLogger::class)->record($actor, 'staff.role.revoked', subject: $lockedTarget, metadata: ['result' => $roleName]);
+            $this->auditLogger->record($actor, 'staff.role.revoked', subject: $lockedTarget, metadata: ['result' => $roleName]);
         });
     }
 }
