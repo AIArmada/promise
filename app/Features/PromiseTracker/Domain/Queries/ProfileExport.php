@@ -350,7 +350,7 @@ final readonly class ProfileExport
         $snapshotIds = array_values($ids->all());
 
         foreach ($ids->chunk(200) as $batch) {
-            yield $this->visibleRecords($profile, $viewer)
+            $records = $this->visibleRecords($profile, $viewer)
                 ->whereKey($batch->all())
                 ->with([
                     'partyLinks.party',
@@ -379,6 +379,34 @@ final readonly class ProfileExport
                 ->oldest('created_at')
                 ->oldest('id')
                 ->get();
+
+            if ($records->count() !== $batch->count()) {
+                throw new RuntimeException('The visible records changed while generating the export.');
+            }
+
+            if ($this->departedCreator) {
+                foreach ($records as $record) {
+                    $this->assertPrivateParticipants($record, $viewer);
+                }
+            }
+
+            yield $records;
+        }
+    }
+
+    private function assertPrivateParticipants(Record $record, User $viewer): void
+    {
+        foreach ($record->partyLinks as $link) {
+            if ($link->party === null || $link->party->private_owner_id !== $viewer->getKey() || $link->party->profile_id !== $record->profile_id) {
+                throw new RuntimeException('The private recovery archive contains an invalid participant.');
+            }
+        }
+        foreach ($record->obligations as $obligation) {
+            foreach ($obligation->shares as $share) {
+                if ($share->party->private_owner_id !== $viewer->getKey() || $share->party->profile_id !== $record->profile_id) {
+                    throw new RuntimeException('The private recovery archive contains an invalid participant.');
+                }
+            }
         }
     }
 
@@ -764,7 +792,8 @@ final readonly class ProfileExport
             });
     }
 
-    /** @param list<string> $recordIds
+    /**
+     * @param  list<string>  $recordIds
      * @return array{to_pay: array<string, int>, to_receive: array<string, int>}
      */
     private function totals(FinancialProfile $profile, User $viewer, array $recordIds): array

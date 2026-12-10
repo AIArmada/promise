@@ -129,4 +129,11 @@ return [
     'destination_kinds' => ['bank_account' => 'Bank account', 'ewallet' => 'E-wallet', 'cash_handover' => 'Cash handover', 'other' => 'Other'],
     'relationship_kinds' => ['household_member' => 'household member', 'assistant_of' => 'assistant of', 'representative_of' => 'representative of', 'relative_of' => 'relative of', 'colleague_of' => 'colleague of', 'other' => 'other'],
     'strategies' => ['snowball' => 'Snowball', 'avalanche' => 'Avalanche', 'balanced' => 'Balanced'],
+    'private_recovery_title' => 'Recover private data',
+    'private_recovery_intro' => 'Download your own private records and people from workspaces you have left. This does not restore workspace access.',
+    'private_recovery_warning' => 'The ZIP contains sensitive data, including private contact and payment details. Store it securely. This is a read-only recovery archive, not an importable profile backup.',
+    'private_recovery_departed' => 'Access ended :date',
+    'private_recovery_download' => 'Download private ZIP',
+    'private_recovery_empty' => 'There are no departed workspaces to recover.',
+    'private_recovery_back' => 'Back to account settings',
 ];

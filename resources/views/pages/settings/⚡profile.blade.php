@@ -198,6 +198,14 @@ new #[Title('Profile settings')] class extends Component {
         </div>
 
         @if ($this->showDeleteUser)
+            <div class="my-6 space-y-2 border-t border-zinc-200/80 pt-6 dark:border-zinc-700/80">
+                <flux:heading size="sm">{{ __('app.private_recovery_title') }}</flux:heading>
+                <flux:text>{{ __('app.private_recovery_intro') }}</flux:text>
+                <flux:button :href="route('private-recovery.index')">{{ __('app.private_recovery_title') }}</flux:button>
+            </div>
+        @endif
+
+        @if ($this->showDeleteUser)
             <livewire:pages::settings.delete-user-form />
         @endif
     </x-pages::settings.layout>

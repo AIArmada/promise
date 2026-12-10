@@ -42,13 +42,4 @@ package `RoleAdministrationApi`, so `model_has_roles` has no application writer.
 
 ## Verification
 
-Tests need the phpunit drivers from `phpunit.xml`; only export the DB/Redis values
-from `.env`, then override the test database and schema:
-
-```sh
-set -a; eval "$(grep -E '^(DB_|REDIS_)' .env)"; set +a
-DB_DATABASE=promise_staging DB_SEARCH_PATH=promise_test php artisan test --compact
-composer architecture:test
-composer types:check
-vendor/bin/pint --test --format agent
-```
+Run `vendor/bin/dune format && vendor/bin/dune refactor && vendor/bin/dune format && vendor/bin/dune sync && vendor/bin/dune doctor && composer ci` in a disposable PostgreSQL 19 environment. Use canonical Dune verification, not the removed local architecture or type-check commands.

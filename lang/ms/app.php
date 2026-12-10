@@ -129,4 +129,11 @@ return [
     'destination_kinds' => ['bank_account' => 'Akaun bank', 'ewallet' => 'E-dompet', 'cash_handover' => 'Serahan tunai', 'other' => 'Lain-lain'],
     'relationship_kinds' => ['household_member' => 'Ahli isi rumah', 'assistant_of' => 'Pembantu kepada', 'representative_of' => 'Wakil kepada', 'relative_of' => 'Saudara kepada', 'colleague_of' => 'Rakan sekerja kepada', 'other' => 'Lain-lain'],
     'strategies' => ['snowball' => 'Bola salji', 'avalanche' => 'Longsoran', 'balanced' => 'Seimbang'],
+    'private_recovery_title' => 'Dapatkan semula data peribadi',
+    'private_recovery_intro' => 'Muat turun rekod dan kenalan peribadi anda daripada ruang kerja yang telah anda tinggalkan. Ini tidak memulihkan akses ke ruang kerja.',
+    'private_recovery_warning' => 'Fail ZIP mengandungi data sensitif termasuk butiran hubungan dan pembayaran peribadi. Simpan dengan selamat. Ini ialah arkib pemulihan baca sahaja, bukan sandaran profil yang boleh diimport.',
+    'private_recovery_departed' => 'Akses tamat pada :date',
+    'private_recovery_download' => 'Muat turun ZIP peribadi',
+    'private_recovery_empty' => 'Tiada ruang kerja yang telah ditinggalkan untuk pemulihan.',
+    'private_recovery_back' => 'Kembali ke tetapan akaun',
 ];
