@@ -8,7 +8,6 @@ use App\Features\PromiseTracker\Domain\Enums\ObligationStatus;
 use App\Features\PromiseTracker\Domain\Enums\PartyStatus;
 use App\Features\PromiseTracker\Domain\Queries\RecordVisibilityQuery;
 use App\Features\PromiseTracker\Models\Party;
-use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,7 +30,8 @@ final readonly class ArchiveParty
         return DB::transaction(function () use ($user, $party): Party {
             $locked = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
             $locked->loadMissing('profile');
-            $hasOpenObligation = $this->recordVisibilityQuery->forProfile($locked, $user)
+            $hasOpenObligation = $this->recordVisibilityQuery->forProfile($locked->profile, $user)
+                ->whereHas('partyLinks', fn (Builder $query): Builder => $query->where('party_id', $locked->getKey()))
                 ->whereHas('obligations', fn (Builder $query): Builder => $query->where('status', '!=', ObligationStatus::Settled->value))
                 ->exists();
 

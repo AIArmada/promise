@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Features\PromiseTracker\Persistence;
+namespace App\Features\PromiseTracker\Actions\Money;
 
 use App\Features\PromiseTracker\Domain\Charges\ChargeAnniversary;
 use App\Features\PromiseTracker\Domain\Charges\ChargeCalculator;
@@ -18,6 +18,8 @@ use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\ObligationChargeTerm;
+use App\Features\PromiseTracker\Persistence\ActivityLogger;
+use App\Features\PromiseTracker\Persistence\MovementConfirmation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;

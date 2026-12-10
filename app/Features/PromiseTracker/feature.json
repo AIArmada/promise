@@ -56,7 +56,7 @@
       "App\\Features\\PromiseTracker\\Actions\\Money\\OffsetObligations",
       "App\\Features\\PromiseTracker\\Actions\\Money\\RecordMoneyMovement",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",
-      "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
+      "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
       "App\\Features\\PromiseTracker\\Actions\\Money\\DismissProposedMovement",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\SaveChargeTerms"
@@ -72,7 +72,7 @@
     "table:obligation_charge_terms": [
       "App\\Features\\PromiseTracker\\Actions\\Imports\\ImportProfileExport",
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\SaveChargeTerms",
-      "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
+      "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
       "App\\Features\\PromiseTracker\\Actions\\Shares\\AcknowledgeShare",
       "App\\Features\\PromiseTracker\\Actions\\Money\\RecordMoneyMovement"
@@ -93,7 +93,7 @@
       "App\\Features\\PromiseTracker\\Actions\\Obligations\\ReopenCommitment",
       "App\\Features\\PromiseTracker\\Actions\\Records\\UpdatePromiseDetails",
       "App\\Features\\PromiseTracker\\Actions\\Money\\VoidMovement",
-      "App\\Features\\PromiseTracker\\Persistence\\GenerateCharges",
+      "App\\Features\\PromiseTracker\\Actions\\Money\\GenerateCharges",
       "App\\Features\\PromiseTracker\\Persistence\\MovementConfirmation",
       "App\\Features\\PromiseTracker\\Actions\\Quantities\\CorrectQuantityReturn",
       "App\\Features\\PromiseTracker\\Actions\\Quantities\\ReturnQuantity"

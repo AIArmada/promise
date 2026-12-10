@@ -7,6 +7,7 @@ namespace App\Features\PromiseTracker\EntryPoints\Http\Controllers;
 use App\Features\PromiseTracker\Models\User;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Facades\Filament;
+use Filament\Panel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -19,7 +20,7 @@ class StaffMfaChallengeController extends Controller
     {
         $user = $request->user('web');
         $panel = Filament::getPanel('admin');
-        abort_unless($user instanceof User && $user->canAccessPanel($panel), 403);
+        abort_unless($user instanceof User && $panel instanceof Panel && $user->canAccessPanel($panel), 403);
 
         if (blank($user->getAppAuthenticationSecret())) {
             return redirect()->to('/admin/multi-factor-authentication/set-up');
@@ -32,7 +33,7 @@ class StaffMfaChallengeController extends Controller
     {
         $user = $request->user('web');
         $panel = Filament::getPanel('admin');
-        abort_unless($user instanceof User && $user->canAccessPanel($panel), 403);
+        abort_unless($user instanceof User && $panel instanceof Panel && $user->canAccessPanel($panel), 403);
 
         $validated = $request->validate([
             'code' => ['nullable', 'string', 'max:128'],

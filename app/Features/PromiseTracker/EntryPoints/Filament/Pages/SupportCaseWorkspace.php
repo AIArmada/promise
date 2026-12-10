@@ -9,6 +9,7 @@ use App\Features\PromiseTracker\Domain\Enums\SupportAccessGrantStatus;
 use App\Features\PromiseTracker\Domain\Enums\SupportCaseStatus;
 use App\Features\PromiseTracker\Domain\Presenters\PaymentDestinationPresenter;
 use App\Features\PromiseTracker\Models\Attachment;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\ImportBatch;
 use App\Features\PromiseTracker\Models\MoneyMovement;
 use App\Features\PromiseTracker\Models\Obligation;
@@ -60,6 +61,7 @@ class SupportCaseWorkspace extends Page
         $case = $this->supportCase();
         $supportCase = $case;
         $profile = $case->profile;
+        abort_unless($profile instanceof FinancialProfile, 404);
         $grant = $case->activeGrant();
         $actor = Filament::auth()->user();
 
@@ -188,6 +190,7 @@ class SupportCaseWorkspace extends Page
     {
         $case = $this->supportCase();
         $profile = $case->profile;
+        abort_unless($profile instanceof FinancialProfile, 404);
         $invite = $profile->invites()->whereKey($inviteId)->firstOrFail();
         $actor = Filament::auth()->user();
         abort_unless($actor instanceof User, 403);

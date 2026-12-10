@@ -63,7 +63,7 @@ final class PromiseController
         $data = RecordMovementData::settlementFromInput($request->all(), $currency, today()->toDateString());
         $movement = $recordMoneyMovement->handle($this->user($request), $obligation, $data);
 
-        return response()->json(['data' => ['id' => $movement->getKey(), 'balance' => $outstandingBalance->forObligation($obligation->fresh())]], 201);
+        return response()->json(['data' => ['id' => $movement->getKey(), 'balance' => $outstandingBalance->forObligation($obligation->refresh())]], 201);
     }
 
     private function profile(Request $request): FinancialProfile

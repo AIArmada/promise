@@ -100,6 +100,9 @@ final readonly class VoidMovement
 
             foreach ($lockedMovements as $candidate) {
                 $obligation = $lockedObligations->firstWhere('id', $candidate->obligation_id);
+                if (! $obligation instanceof Obligation) {
+                    throw new \LogicException('The locked movement has no locked obligation.');
+                }
                 $this->activityLogger->record(
                     $obligation->record->profile,
                     $user,

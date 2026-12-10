@@ -367,14 +367,12 @@ final readonly class ProfileExport
             }
             foreach ($record->obligations as $obligation) {
                 foreach ($obligation->shares as $share) {
-                    if ($share->party instanceof Party) {
-                        $parties[(string) $share->party->getKey()] = [
-                            'id' => (string) $share->party->getKey(),
-                            'name' => $share->party->display_name,
-                            'kind' => $share->party->kind->value,
-                            'status' => $share->party->status->value,
-                        ];
-                    }
+                    $parties[(string) $share->party->getKey()] = [
+                        'id' => (string) $share->party->getKey(),
+                        'name' => $share->party->display_name,
+                        'kind' => $share->party->kind->value,
+                        'status' => $share->party->status->value,
+                    ];
                 }
             }
         }
@@ -471,8 +469,8 @@ final readonly class ProfileExport
             ],
             'obligation_shares' => $obligation->shares->map(fn (ObligationShare $share): array => [
                 'party_id' => $share->party_id,
-                'party_name' => $share->party?->display_name,
-                'party_kind' => $share->party?->kind->value,
+                'party_name' => $share->party->display_name,
+                'party_kind' => $share->party->kind->value,
                 'share_bps' => $share->share_bps,
             ])->values()->all(),
             'instalments' => $obligation->instalments->map(fn (Instalment $instalment): array => [

@@ -56,7 +56,7 @@ final readonly class UpdatePromiseDetails
                 before: $before,
                 after: [
                     'title' => $lockedRecord->title,
-                    'due_on' => $obligation->fresh()->due_on?->toDateString(),
+                    'due_on' => $obligation->refresh()->due_on?->toDateString(),
                 ],
             );
 
