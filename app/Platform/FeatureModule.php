@@ -11,7 +11,7 @@ abstract class FeatureModule extends ServiceProvider
 {
     public function boot(): void
     {
-        $root = dirname((string) (new ReflectionClass($this))->getFileName());
+        $root = dirname((string) new ReflectionClass($this)->getFileName());
 
         foreach (['web', 'api'] as $transport) {
             $routeFile = $root.'/Routes/'.$transport.'.php';

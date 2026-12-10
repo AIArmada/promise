@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<BudgetPeriod> */
 class BudgetPeriodFactory extends Factory
 {
+    #[\Override]
     protected $model = BudgetPeriod::class;
 
     public function definition(): array

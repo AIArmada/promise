@@ -11,8 +11,10 @@ use Illuminate\Console\Command;
 
 final class GenerateDueCharges extends Command
 {
+    #[\Override]
     protected $signature = 'charges:generate-due';
 
+    #[\Override]
     protected $description = 'Generate due charge proposals and eligible automatic charges';
 
     public function handle(GenerateCharges $generateCharges): int

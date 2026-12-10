@@ -32,13 +32,15 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Instalment> $instalments
  * @property-read Collection<int, ObligationShare> $shares
  */
-class Obligation extends Model
+final class Obligation extends Model
 {
+    #[\Override]
     protected $table = 'obligations';
 
     /** @use HasFactory<ObligationFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['record_id', 'direction', 'title', 'status', 'closure_reason', 'due_on', 'subject_type'];
 
     protected function casts(): array

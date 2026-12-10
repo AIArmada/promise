@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<Reminder> */
 class ReminderFactory extends Factory
 {
+    #[\Override]
     protected $model = Reminder::class;
 
     public function definition(): array

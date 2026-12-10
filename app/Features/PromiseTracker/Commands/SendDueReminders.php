@@ -9,8 +9,10 @@ use Illuminate\Console\Command;
 
 final class SendDueReminders extends Command
 {
+    #[\Override]
     protected $signature = 'reminders:send-due';
 
+    #[\Override]
     protected $description = 'Send notifications for due promise reminders';
 
     public function handle(SendDueRemindersAction $sendDueReminders): int

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class RecordFactory extends Factory
 {
+    #[\Override]
     protected $model = Record::class;
 
     /**

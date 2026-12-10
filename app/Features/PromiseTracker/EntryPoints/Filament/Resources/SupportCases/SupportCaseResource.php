@@ -29,12 +29,16 @@ use UnitEnum;
 
 class SupportCaseResource extends Resource
 {
+    #[\Override]
     protected static ?string $model = SupportCase::class;
 
+    #[\Override]
     protected static ?string $recordTitleAttribute = 'subject';
 
+    #[\Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLifebuoy;
 
+    #[\Override]
     protected static string|UnitEnum|null $navigationGroup = 'Support';
 
     public static function form(Schema $schema): Schema

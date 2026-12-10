@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<InstalmentAllocation> */
 class InstalmentAllocationFactory extends Factory
 {
+    #[\Override]
     protected $model = InstalmentAllocation::class;
 
     /** @return array<string, mixed> */

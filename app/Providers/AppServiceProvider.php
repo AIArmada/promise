@@ -14,7 +14,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(AppAuthentication::class, static fn (Application $app): AppAuthentication => (new AppAuthentication($app->make(Google2FA::class)))
+        $this->app->singleton(AppAuthentication::class, static fn (Application $app): AppAuthentication => new AppAuthentication($app->make(Google2FA::class))
             ->codeWindow(1));
     }
 

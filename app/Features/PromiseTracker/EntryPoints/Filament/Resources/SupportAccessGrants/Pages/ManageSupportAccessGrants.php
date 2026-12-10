@@ -9,5 +9,6 @@ use Filament\Resources\Pages\ManageRecords;
 
 class ManageSupportAccessGrants extends ManageRecords
 {
+    #[\Override]
     protected static string $resource = SupportAccessGrantResource::class;
 }

@@ -138,11 +138,9 @@ Route::middleware('web')->prefix('/')->group(function (): void {
     });
 
     Route::name('well-known.')->group(function (): void {
-        Route::get('.well-known/passkey-endpoints', function () {
-            return response()->json([
-                'enroll' => route('security.edit'),
-                'manage' => route('security.edit'),
-            ]);
-        })->name('passkeys');
+        Route::get('.well-known/passkey-endpoints', fn () => response()->json([
+            'enroll' => route('security.edit'),
+            'manage' => route('security.edit'),
+        ]))->name('passkeys');
     });
 });

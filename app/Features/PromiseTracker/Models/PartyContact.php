@@ -10,13 +10,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class PartyContact extends Model
+final class PartyContact extends Model
 {
+    #[\Override]
     protected $table = 'party_contacts';
 
     /** @use HasFactory<PartyContactFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['party_id', 'label', 'value', 'is_primary', 'created_by'];
 
     protected function casts(): array

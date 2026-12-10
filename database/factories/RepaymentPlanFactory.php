@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<RepaymentPlan> */
 class RepaymentPlanFactory extends Factory
 {
+    #[\Override]
     protected $model = RepaymentPlan::class;
 
     public function definition(): array

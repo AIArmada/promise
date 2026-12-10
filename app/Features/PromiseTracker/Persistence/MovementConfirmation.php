@@ -15,14 +15,14 @@ use App\Features\PromiseTracker\Models\ObligationChargeTerm;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Validation\ValidationException;
 
-final class MovementConfirmation
+final readonly class MovementConfirmation
 {
     public function __construct(
-        private readonly OutstandingBalance $outstandingBalance,
-        private readonly ObligationStatusMachine $statusMachine,
-        private readonly ActivityLogger $activityLogger,
-        private readonly InstalmentAllocator $instalmentAllocator,
-        private readonly ChargeTermsHash $chargeTermsHash,
+        private OutstandingBalance $outstandingBalance,
+        private ObligationStatusMachine $statusMachine,
+        private ActivityLogger $activityLogger,
+        private InstalmentAllocator $instalmentAllocator,
+        private ChargeTermsHash $chargeTermsHash,
     ) {}
 
     public function confirm(

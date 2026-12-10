@@ -9,5 +9,6 @@ use Filament\Resources\Pages\ManageRecords;
 
 class ManageStaffUsers extends ManageRecords
 {
+    #[\Override]
     protected static string $resource = StaffUserResource::class;
 }

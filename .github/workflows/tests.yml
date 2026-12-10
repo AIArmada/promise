@@ -102,44 +102,14 @@ jobs:
       - name: Migrate test database
         run: php artisan migrate --force
 
-      - name: Synchronize and normalize Dune source
-        run: |
-          vendor/bin/dune sync --dry-run
-          vendor/bin/dune sync
-          php <<'PHP'
-          <?php
-          require 'vendor/autoload.php';
-          $parser = (new PhpParser\ParserFactory)->createForNewestSupportedVersion();
-          $finder = new PhpParser\NodeFinder;
-          foreach (glob('app/Features/PromiseTracker/Models/*.php') as $path) {
-              $old = file_get_contents($path);
-              $classes = $finder->findInstanceOf($parser->parse($old), PhpParser\Node\Stmt\Class_::class);
-              if (count($classes) !== 1 || $classes[0]->name === null || $classes[0]->isAbstract()) throw new RuntimeException('Unexpected model: '.$path);
-              if ($classes[0]->isFinal()) continue;
-              $name = preg_quote($classes[0]->name->toString(), '/');
-              $new = preg_replace('/^class '.$name.'\b/m', 'final class '.$classes[0]->name->toString(), $old, 1, $count);
-              if ($count !== 1) throw new RuntimeException('Unexpected model declaration: '.$path);
-              file_put_contents($path,$new);
-          }
-          PHP
-          vendor/bin/dune format
-          vendor/bin/dune refactor
-          vendor/bin/dune format
-          vendor/bin/dune sync
-          vendor/bin/dune doctor
-          python3 - <<'PY'
-          import base64, pathlib, subprocess, hashlib
-          paths=subprocess.check_output(['git','diff','--name-only','-z']).decode().split('\0')
-          for name in sorted(filter(None,paths)):
-              p=pathlib.Path(name)
-              if not p.is_file(): raise RuntimeError('Unexpected removal: '+name)
-              if name.endswith('.php'):
-                  subprocess.run(['php','-l',name],check=True,stdout=subprocess.DEVNULL)
-              raw=p.read_bytes()
-              data=base64.b64encode(raw).decode()
-              print(f'DUNE_GENERATED {name} {len(raw)} {hashlib.sha256(raw).hexdigest()}')
-              for i in range(0,len(data),3000):
-                  print(f'DUNE_FIX {name} {i//3000} {data[i:i+3000]}')
-          PY
-          vendor/bin/dune architecture
-          vendor/bin/dune analyse
+      - name: Verify canonical Dune configuration
+        run: vendor/bin/dune doctor
+
+      - name: Verify Dune architecture
+        run: vendor/bin/dune architecture
+
+      - name: Run level-8 ownership analysis
+        run: vendor/bin/dune analyse
+
+      - name: Run canonical Dune CI
+        run: composer ci

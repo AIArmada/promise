@@ -18,6 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class ManageSupportCases extends ManageRecords
 {
+    #[\Override]
     protected static string $resource = SupportCaseResource::class;
 
     protected function getHeaderActions(): array

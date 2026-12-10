@@ -10,8 +10,10 @@ use RuntimeException;
 
 final class CacheCommand extends Command
 {
+    #[\Override]
     protected $signature = 'platform:cache';
 
+    #[\Override]
     protected $description = 'Validate and cache platform feature manifests and extension slots';
 
     public function handle(): int

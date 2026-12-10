@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class UseStandardAlpineForAdmin
 {
-    private const PREVIOUS_CSP_SAFE_ATTRIBUTE = 'livewire.csp_safe.before_admin';
+    private const string PREVIOUS_CSP_SAFE_ATTRIBUTE = 'livewire.csp_safe.before_admin';
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response

@@ -42,13 +42,7 @@ final class ObligationStatusMachine
             return false;
         }
 
-        foreach ($balances as $balance) {
-            if ($balance !== 0) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($balances, fn ($balance) => ! ($balance !== 0));
     }
 
     /** @param numeric-string $remaining */

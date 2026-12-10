@@ -20,12 +20,12 @@ use App\Features\PromiseTracker\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
-final class PromiseFreeProjection
+final readonly class PromiseFreeProjection
 {
     public function __construct(
-        private readonly OutstandingBalance $outstandingBalance,
-        private readonly BalanceBreakdown $balanceBreakdown,
-        private readonly RecordVisibilityQuery $recordVisibilityQuery,
+        private OutstandingBalance $outstandingBalance,
+        private BalanceBreakdown $balanceBreakdown,
+        private RecordVisibilityQuery $recordVisibilityQuery,
     ) {}
 
     /**

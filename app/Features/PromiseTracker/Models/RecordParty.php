@@ -15,13 +15,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property PartyRole $role
  * @property-read Party|null $party
  */
-class RecordParty extends Model
+final class RecordParty extends Model
 {
+    #[\Override]
     protected $table = 'record_parties';
 
     /** @use HasFactory<RecordPartyFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['record_id', 'party_id', 'role', 'is_primary'];
 
     protected function casts(): array

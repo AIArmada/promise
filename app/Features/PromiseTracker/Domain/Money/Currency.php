@@ -9,7 +9,7 @@ use App\Features\PromiseTracker\Domain\StringNormalizer;
 final class Currency
 {
     /** @var array<string, string> */
-    private const OPTIONS = [
+    private const array OPTIONS = [
         'MYR' => 'Malaysian ringgit',
         'USD' => 'US dollar',
         'SGD' => 'Singapore dollar',

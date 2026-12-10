@@ -10,8 +10,10 @@ use RuntimeException;
 
 final class ClearCommand extends Command
 {
+    #[\Override]
     protected $signature = 'platform:clear';
 
+    #[\Override]
     protected $description = 'Remove the cached Platform feature catalog';
 
     public function handle(): int

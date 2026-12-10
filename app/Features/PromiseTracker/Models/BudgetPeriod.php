@@ -16,13 +16,15 @@ use Illuminate\Support\Carbon;
  * @property Carbon $starts_on
  * @property Carbon $ends_on
  */
-class BudgetPeriod extends Model
+final class BudgetPeriod extends Model
 {
+    #[\Override]
     protected $table = 'budget_periods';
 
     /** @use HasFactory<BudgetPeriodFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['profile_id', 'starts_on', 'ends_on', 'income_minor', 'essential_minor', 'reserve_minor', 'currency'];
 
     protected function casts(): array

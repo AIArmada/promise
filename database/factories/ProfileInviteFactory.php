@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<ProfileInvite> */
 class ProfileInviteFactory extends Factory
 {
+    #[\Override]
     protected $model = ProfileInvite::class;
 
     public function definition(): array

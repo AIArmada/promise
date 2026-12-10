@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureFreshStaffMfa
 {
-    private const MAX_MARKER_AGE_SECONDS = 900;
+    private const int MAX_MARKER_AGE_SECONDS = 900;
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response

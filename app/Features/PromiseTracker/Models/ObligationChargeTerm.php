@@ -34,19 +34,24 @@ use Illuminate\Support\Carbon;
  * @property string|null $fixed_total_agreed_upfront_by
  * @property Carbon|null $fixed_total_posted_at
  */
-class ObligationChargeTerm extends Model
+final class ObligationChargeTerm extends Model
 {
+    #[\Override]
     protected $table = 'obligation_charge_terms';
 
     /** @use HasFactory<ObligationChargeTermFactory> */
     use HasFactory;
 
+    #[\Override]
     protected $primaryKey = 'obligation_id';
 
+    #[\Override]
     public $incrementing = false;
 
+    #[\Override]
     protected $keyType = 'string';
 
+    #[\Override]
     protected $fillable = [
         'obligation_id', 'mode', 'kind', 'rate', 'basis', 'period', 'grace_days', 'cap_minor',
         'total_payable_minor', 'penalty_kind', 'penalty_value', 'allocation_order', 'is_formal',

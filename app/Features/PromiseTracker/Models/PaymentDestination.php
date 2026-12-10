@@ -16,13 +16,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $details_encrypted
  * @property bool $is_verified
  */
-class PaymentDestination extends Model
+final class PaymentDestination extends Model
 {
+    #[\Override]
     protected $table = 'payment_destinations';
 
     /** @use HasFactory<PaymentDestinationFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['party_id', 'kind', 'label', 'details_encrypted', 'is_verified', 'verified_by', 'verified_at', 'created_by'];
 
     protected function casts(): array

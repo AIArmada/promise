@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<ImportBatch> */
 class ImportBatchFactory extends Factory
 {
+    #[\Override]
     protected $model = ImportBatch::class;
 
     public function definition(): array

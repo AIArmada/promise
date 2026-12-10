@@ -16,13 +16,15 @@ use Illuminate\Support\Carbon;
  * @property list<string> $abilities
  * @property Carbon|null $last_used_at
  */
-class ApiToken extends Model
+final class ApiToken extends Model
 {
+    #[\Override]
     protected $table = 'api_tokens';
 
     /** @use HasFactory<ApiTokenFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['profile_id', 'user_id', 'name', 'token_hash', 'abilities', 'last_used_at'];
 
     protected function casts(): array

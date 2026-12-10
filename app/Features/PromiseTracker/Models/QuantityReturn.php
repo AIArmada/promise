@@ -20,13 +20,15 @@ use Illuminate\Support\Carbon;
  * @property Carbon $occurred_on
  * @property-read Collection<int, Attachment> $attachments
  */
-class QuantityReturn extends Model
+final class QuantityReturn extends Model
 {
+    #[\Override]
     protected $table = 'quantity_returns';
 
     /** @use HasFactory<QuantityReturnFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['obligation_id', 'quantity', 'occurred_on', 'note', 'status', 'void_reason', 'recorded_by'];
 
     protected function casts(): array

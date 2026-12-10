@@ -45,7 +45,7 @@ final class BalanceBreakdown
         }
 
         foreach ($obligations->chunk(1000) as $batch) {
-            (new EloquentCollection($batch->values()->all()))->loadMissing('chargeTerms');
+            new EloquentCollection($batch->values()->all())->loadMissing('chargeTerms');
         }
         /** @var array<string, EloquentCollection<int, MoneyMovement>> $movementsByObligation */
         $movementsByObligation = [];

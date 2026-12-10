@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<RecordParty> */
 class RecordPartyFactory extends Factory
 {
+    #[\Override]
     protected $model = RecordParty::class;
 
     /** @return array<string, mixed> */

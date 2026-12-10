@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ObligationFactory extends Factory
 {
+    #[\Override]
     protected $model = Obligation::class;
 
     /**

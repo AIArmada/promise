@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 final class ActivityLabels
 {
     /** @var array<string, string> */
-    private const MAP = [
+    private const array MAP = [
         'promise_created' => 'Promise created',
         'promise_details_updated' => 'Promise details updated',
         'record_note_saved' => 'Note saved',

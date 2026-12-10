@@ -93,7 +93,7 @@ final readonly class ImportCsv
                     } else {
                         try {
                             $money = Money::parseMajor(trim((string) ($row[$positions['amount']] ?? '')), $currency);
-                        } catch (\InvalidArgumentException $exception) {
+                        } catch (\InvalidArgumentException) {
                             throw ValidationException::withMessages(['file' => __('promises.csv_row_amount_invalid', ['row' => $rowNumber])]);
                         }
                         $amount = $money->amountMinor;

@@ -11,12 +11,12 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\RecordShare;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-final class RecordShareView
+final readonly class RecordShareView
 {
     public function __construct(
-        private readonly MoneyBalanceQuery $moneyBalanceQuery,
-        private readonly BalanceBreakdown $balanceBreakdown,
-        private readonly ChargeTermsHash $chargeTermsHash,
+        private MoneyBalanceQuery $moneyBalanceQuery,
+        private BalanceBreakdown $balanceBreakdown,
+        private ChargeTermsHash $chargeTermsHash,
     ) {}
 
     /** @return array<string, mixed> */

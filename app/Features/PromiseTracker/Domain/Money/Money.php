@@ -81,7 +81,7 @@ final readonly class Money
 
     public static function precisionFor(string $currency): int
     {
-        return (new AkauntingCurrency(StringNormalizer::uppercaseTrimmed($currency)))->getPrecision();
+        return new AkauntingCurrency(StringNormalizer::uppercaseTrimmed($currency))->getPrecision();
     }
 
     private function ensureSameCurrency(self $other): void

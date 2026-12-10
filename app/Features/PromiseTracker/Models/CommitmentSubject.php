@@ -14,21 +14,27 @@ use Illuminate\Support\Carbon;
 /**
  * @property Carbon|null $completed_at
  */
-class CommitmentSubject extends Model
+final class CommitmentSubject extends Model
 {
+    #[\Override]
     protected $table = 'commitment_subjects';
 
     /** @use HasFactory<CommitmentSubjectFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     public $incrementing = false;
 
+    #[\Override]
     protected $primaryKey = 'obligation_id';
 
+    #[\Override]
     protected $keyType = 'string';
 
+    #[\Override]
     public $timestamps = false;
 
+    #[\Override]
     protected $fillable = ['obligation_id', 'done_criteria', 'completed_at', 'completion_note'];
 
     protected function casts(): array

@@ -9,5 +9,6 @@ use Filament\Resources\Pages\ManageRecords;
 
 class ManageSupportAuditEntries extends ManageRecords
 {
+    #[\Override]
     protected static string $resource = SupportAuditEntryResource::class;
 }

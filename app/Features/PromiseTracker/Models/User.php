@@ -46,15 +46,16 @@ use Spatie\Permission\Traits\HasRoles;
  */
 #[Fillable(['name', 'email', 'password', 'locale'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, MustVerifyEmail, PasskeyUser
+final class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, MustVerifyEmail, PasskeyUser
 {
+    #[\Override]
     protected $table = 'users';
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasNotificationPreferences, HasRoles, HasUuids, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /** @var list<string> */
-    public const STAFF_ROLES = ['support_agent', 'support_lead', 'support_auditor', 'security_admin'];
+    public const array STAFF_ROLES = ['support_agent', 'support_lead', 'support_auditor', 'security_admin'];
 
     public function canAccessPanel(Panel $panel): bool
     {

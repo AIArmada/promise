@@ -17,11 +17,11 @@ use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
-final class ImportMatcher
+final readonly class ImportMatcher
 {
     public function __construct(
-        private readonly MoneyBalanceQuery $moneyBalanceQuery,
-        private readonly RecordVisibilityQuery $recordVisibilityQuery,
+        private MoneyBalanceQuery $moneyBalanceQuery,
+        private RecordVisibilityQuery $recordVisibilityQuery,
     ) {}
 
     public function suggestForBatch(ImportBatch $batch, User $user): void

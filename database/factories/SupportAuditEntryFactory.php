@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class SupportAuditEntryFactory extends Factory
 {
+    #[\Override]
     protected $model = SupportAuditEntry::class;
 
     /**

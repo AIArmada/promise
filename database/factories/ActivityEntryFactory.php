@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 /** @extends Factory<ActivityEntry> */
 class ActivityEntryFactory extends Factory
 {
+    #[\Override]
     protected $model = ActivityEntry::class;
 
     /** @return array<string, mixed> */

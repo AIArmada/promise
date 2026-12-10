@@ -23,12 +23,16 @@ use UnitEnum;
 
 class FinancialProfileResource extends Resource
 {
+    #[\Override]
     protected static ?string $model = FinancialProfile::class;
 
+    #[\Override]
     protected static ?string $recordTitleAttribute = 'name';
 
+    #[\Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleGroup;
 
+    #[\Override]
     protected static string|UnitEnum|null $navigationGroup = 'Directory';
 
     public static function form(Schema $schema): Schema

@@ -31,10 +31,13 @@ use Livewire\Attributes\Locked;
 
 class SupportCaseWorkspace extends Page
 {
+    #[\Override]
     protected static ?string $slug = 'support-cases/{record}/workspace';
 
+    #[\Override]
     protected static bool $shouldRegisterNavigation = false;
 
+    #[\Override]
     protected string $view = 'filament.pages.support-case-workspace';
 
     #[Locked]

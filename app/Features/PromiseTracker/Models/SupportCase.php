@@ -14,13 +14,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** @property SupportCaseStatus $status */
-class SupportCase extends Model
+final class SupportCase extends Model
 {
+    #[\Override]
     protected $table = 'support_cases';
 
     /** @use HasFactory<SupportCaseFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['profile_id', 'opened_by', 'subject', 'reason', 'status', 'closed_at', 'closed_by'];
 
     protected function casts(): array

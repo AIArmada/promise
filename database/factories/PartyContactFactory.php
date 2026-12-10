@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<PartyContact> */
 class PartyContactFactory extends Factory
 {
+    #[\Override]
     protected $model = PartyContact::class;
 
     /** @return array<string, mixed> */

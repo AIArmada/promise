@@ -28,13 +28,15 @@ use Illuminate\Support\Carbon;
  * @property string|null $void_reason
  * @property-read Collection<int, Attachment> $attachments
  */
-class MoneyMovement extends Model
+final class MoneyMovement extends Model
 {
+    #[\Override]
     protected $table = 'money_movements';
 
     /** @use HasFactory<MoneyMovementFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = [
         'obligation_id', 'entry', 'amount_minor', 'currency', 'occurred_on',
         'status', 'void_reason', 'note', 'recorded_by',

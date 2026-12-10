@@ -20,13 +20,15 @@ use Illuminate\Support\Carbon;
  * @property int $paid_minor
  * @property string $currency
  */
-class Instalment extends Model
+final class Instalment extends Model
 {
+    #[\Override]
     protected $table = 'instalments';
 
     /** @use HasFactory<InstalmentFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['obligation_id', 'sequence', 'due_on', 'amount_minor', 'currency', 'paid_minor'];
 
     protected function casts(): array

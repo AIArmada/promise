@@ -16,13 +16,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property PlanStrategy $strategy
  */
-class RepaymentPlan extends Model
+final class RepaymentPlan extends Model
 {
+    #[\Override]
     protected $table = 'repayment_plans';
 
     /** @use HasFactory<RepaymentPlanFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['budget_period_id', 'status', 'strategy', 'generated_at'];
 
     protected function casts(): array

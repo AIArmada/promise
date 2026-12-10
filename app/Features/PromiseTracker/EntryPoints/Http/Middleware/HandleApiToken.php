@@ -13,11 +13,11 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-final class HandleApiToken
+final readonly class HandleApiToken
 {
     public function __construct(
-        private readonly ProfileAccess $profileAccess,
-        private readonly TouchApiToken $touchApiToken,
+        private ProfileAccess $profileAccess,
+        private TouchApiToken $touchApiToken,
     ) {}
 
     public function handle(Request $request, Closure $next): Response

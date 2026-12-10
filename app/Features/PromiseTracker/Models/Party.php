@@ -18,13 +18,15 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property PartyKind $kind
  * @property PartyStatus $status
  */
-class Party extends Model
+final class Party extends Model
 {
+    #[\Override]
     protected $table = 'parties';
 
     /** @use HasFactory<PartyFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['profile_id', 'kind', 'display_name', 'status'];
 
     protected function casts(): array

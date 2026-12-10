@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ObligationShareFactory extends Factory
 {
+    #[\Override]
     protected $model = ObligationShare::class;
 
     /**

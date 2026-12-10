@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<PaymentDestination> */
 class PaymentDestinationFactory extends Factory
 {
+    #[\Override]
     protected $model = PaymentDestination::class;
 
     /** @return array<string, mixed> */

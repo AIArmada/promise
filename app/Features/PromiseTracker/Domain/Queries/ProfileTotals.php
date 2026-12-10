@@ -8,9 +8,9 @@ use App\Features\PromiseTracker\Domain\StringNormalizer;
 use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Models\User;
 
-final class ProfileTotals
+final readonly class ProfileTotals
 {
-    public function __construct(private readonly MoneyBalanceQuery $moneyBalanceQuery) {}
+    public function __construct(private MoneyBalanceQuery $moneyBalanceQuery) {}
 
     /**
      * @param  list<string>|null  $recordIds

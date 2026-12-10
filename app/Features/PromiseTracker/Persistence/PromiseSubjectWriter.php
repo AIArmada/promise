@@ -11,9 +11,9 @@ use App\Features\PromiseTracker\Domain\Enums\SubjectType;
 use App\Features\PromiseTracker\Models\Obligation;
 use App\Features\PromiseTracker\Models\User;
 
-final class PromiseSubjectWriter
+final readonly class PromiseSubjectWriter
 {
-    public function __construct(private readonly RecordMoneyMovement $recordMoneyMovement) {}
+    public function __construct(private RecordMoneyMovement $recordMoneyMovement) {}
 
     public function handle(User $user, Obligation $obligation, PromiseSubjectData $data, ?string $note = null): void
     {

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<MoneySubject> */
 class MoneySubjectFactory extends Factory
 {
+    #[\Override]
     protected $model = MoneySubject::class;
 
     /** @return array<string, mixed> */

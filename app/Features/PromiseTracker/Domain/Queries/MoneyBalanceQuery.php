@@ -12,7 +12,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-final class MoneyBalanceQuery
+final readonly class MoneyBalanceQuery
 {
     private const string BALANCE_EXPRESSION = <<<'SQL'
         SUM(CASE
@@ -34,7 +34,7 @@ final class MoneyBalanceQuery
         END)
         SQL;
 
-    public function __construct(private readonly RecordVisibilityQuery $recordVisibilityQuery) {}
+    public function __construct(private RecordVisibilityQuery $recordVisibilityQuery) {}
 
     /** @return array<string, int> */
     public function forObligation(Obligation $obligation): array

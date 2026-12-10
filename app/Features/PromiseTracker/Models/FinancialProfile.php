@@ -14,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 
-class FinancialProfile extends Model
+final class FinancialProfile extends Model
 {
+    #[\Override]
     protected $table = 'financial_profiles';
 
     /** @use HasFactory<FinancialProfileFactory> */
@@ -38,6 +39,7 @@ class FinancialProfile extends Model
         return app(ProfileAccess::class)->accessibleProfiles($user)->whereKey($value);
     }
 
+    #[\Override]
     protected $fillable = ['name', 'base_currency', 'timezone', 'is_archived', 'interest_free_mode', 'show_hijri'];
 
     protected function casts(): array

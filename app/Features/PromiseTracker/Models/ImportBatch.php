@@ -11,13 +11,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class ImportBatch extends Model
+final class ImportBatch extends Model
 {
+    #[\Override]
     protected $table = 'import_batches';
 
     /** @use HasFactory<ImportBatchFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['profile_id', 'source_hash', 'filename', 'row_count'];
 
     protected function casts(): array

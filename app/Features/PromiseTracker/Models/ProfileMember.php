@@ -17,13 +17,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $accepted_at
  * @property-read User|null $user
  */
-class ProfileMember extends Model
+final class ProfileMember extends Model
 {
+    #[\Override]
     protected $table = 'profile_members';
 
     /** @use HasFactory<ProfileMemberFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['role', 'accepted_at', 'revoked_at'];
 
     protected function casts(): array

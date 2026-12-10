@@ -9,5 +9,6 @@ use Filament\Resources\Pages\ManageRecords;
 
 class ManageFinancialProfiles extends ManageRecords
 {
+    #[\Override]
     protected static string $resource = FinancialProfileResource::class;
 }

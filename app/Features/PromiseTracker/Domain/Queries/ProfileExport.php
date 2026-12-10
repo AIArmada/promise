@@ -29,13 +29,13 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
 
-final class ProfileExport
+final readonly class ProfileExport
 {
     public const int ROW_CAP = 2000;
 
     public function __construct(
-        private readonly ProfileTotals $profileTotals,
-        private readonly RecordVisibilityQuery $recordVisibilityQuery,
+        private ProfileTotals $profileTotals,
+        private RecordVisibilityQuery $recordVisibilityQuery,
     ) {}
 
     public function rowCount(FinancialProfile $profile, User $viewer): int

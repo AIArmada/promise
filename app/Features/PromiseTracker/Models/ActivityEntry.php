@@ -21,15 +21,18 @@ use Illuminate\Support\Carbon;
  * @property Carbon $occurred_at
  * @property-read User|null $actor
  */
-class ActivityEntry extends Model
+final class ActivityEntry extends Model
 {
+    #[\Override]
     protected $table = 'activity_entries';
 
     /** @use HasFactory<ActivityEntryFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     public $timestamps = false;
 
+    #[\Override]
     protected $fillable = [
         'profile_id', 'actor_user_id', 'subject_type', 'subject_id', 'action',
         'before', 'after', 'occurred_at',

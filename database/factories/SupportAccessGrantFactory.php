@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class SupportAccessGrantFactory extends Factory
 {
+    #[\Override]
     protected $model = SupportAccessGrant::class;
 
     /**

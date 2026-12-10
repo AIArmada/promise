@@ -25,16 +25,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
-final class GenerateCharges
+final readonly class GenerateCharges
 {
     public function __construct(
-        private readonly ChargeCalculator $calculator,
-        private readonly ChargeGuard $chargeGuard,
-        private readonly BalanceBreakdown $balanceBreakdown,
-        private readonly ChargeTermsHash $chargeTermsHash,
-        private readonly MovementConfirmation $movementConfirmation,
-        private readonly OutstandingBalance $outstandingBalance,
-        private readonly ActivityLogger $activityLogger,
+        private ChargeCalculator $calculator,
+        private ChargeGuard $chargeGuard,
+        private BalanceBreakdown $balanceBreakdown,
+        private ChargeTermsHash $chargeTermsHash,
+        private MovementConfirmation $movementConfirmation,
+        private OutstandingBalance $outstandingBalance,
+        private ActivityLogger $activityLogger,
     ) {}
 
     /**

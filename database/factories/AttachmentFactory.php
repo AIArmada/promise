@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<Attachment> */
 class AttachmentFactory extends Factory
 {
+    #[\Override]
     protected $model = Attachment::class;
 
     /** @return array<string, mixed> */

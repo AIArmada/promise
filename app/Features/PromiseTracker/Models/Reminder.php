@@ -19,13 +19,15 @@ use Illuminate\Support\Carbon;
  * @property Carbon $remind_on
  * @property Carbon|null $snoozed_until
  */
-class Reminder extends Model
+final class Reminder extends Model
 {
+    #[\Override]
     protected $table = 'reminders';
 
     /** @use HasFactory<ReminderFactory> */
     use HasFactory, HasUuids;
 
+    #[\Override]
     protected $fillable = ['obligation_id', 'remind_on', 'snoozed_until', 'channel', 'status', 'created_by'];
 
     protected function casts(): array

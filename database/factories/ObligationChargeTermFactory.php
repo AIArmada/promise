@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<ObligationChargeTerm> */
 class ObligationChargeTermFactory extends Factory
 {
+    #[\Override]
     protected $model = ObligationChargeTerm::class;
 
     /** @return array<string, mixed> */

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class SupportCaseFactory extends Factory
 {
+    #[\Override]
     protected $model = SupportCase::class;
 
     /**

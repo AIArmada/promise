@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<ApiToken> */
 class ApiTokenFactory extends Factory
 {
+    #[\Override]
     protected $model = ApiToken::class;
 
     public function definition(): array

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class FinancialProfileFactory extends Factory
 {
+    #[\Override]
     protected $model = FinancialProfile::class;
 
     /**

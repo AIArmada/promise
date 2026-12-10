@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<Instalment> */
 class InstalmentFactory extends Factory
 {
+    #[\Override]
     protected $model = Instalment::class;
 
     /** @return array<string, mixed> */

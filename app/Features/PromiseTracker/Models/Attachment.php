@@ -20,15 +20,18 @@ use Illuminate\Support\Carbon;
  * @property AttachmentCategory $category
  * @property int|null $size_bytes
  */
-class Attachment extends Model
+final class Attachment extends Model
 {
+    #[\Override]
     protected $table = 'attachments';
 
     /** @use HasFactory<AttachmentFactory> */
     use HasFactory, HasUuids, SoftDeletes;
 
+    #[\Override]
     public $timestamps = false;
 
+    #[\Override]
     protected $fillable = [
         'profile_id', 'attachable_type', 'attachable_id', 'disk_path', 'link_url',
         'original_name', 'mime', 'size_bytes', 'category', 'recorded_by', 'created_at',

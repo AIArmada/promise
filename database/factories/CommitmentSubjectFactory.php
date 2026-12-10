@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<CommitmentSubject> */
 class CommitmentSubjectFactory extends Factory
 {
+    #[\Override]
     protected $model = CommitmentSubject::class;
 
     /** @return array<string, mixed> */

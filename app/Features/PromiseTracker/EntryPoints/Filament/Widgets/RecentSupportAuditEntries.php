@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class RecentSupportAuditEntries extends TableWidget
 {
+    #[\Override]
     protected int|string|array $columnSpan = 'full';
 
     public static function canView(): bool

@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 /** @extends Factory<RecordShare> */
 class RecordShareFactory extends Factory
 {
+    #[\Override]
     protected $model = RecordShare::class;
 
     /** @return array<string, mixed> */

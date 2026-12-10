@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /** @extends Factory<ExchangeRate> */
 class ExchangeRateFactory extends Factory
 {
+    #[\Override]
     protected $model = ExchangeRate::class;
 
     public function definition(): array
