@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $revoked_at
  * @property Carbon|null $acknowledged_at
  * @property Carbon|null $disputed_at
+ * @property-read Record $record
  */
 final class RecordShare extends Model
 {

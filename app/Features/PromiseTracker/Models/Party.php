@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 /**
  * @property PartyKind $kind
  * @property PartyStatus $status
+ * @property-read FinancialProfile $profile
  */
 final class Party extends Model
 {

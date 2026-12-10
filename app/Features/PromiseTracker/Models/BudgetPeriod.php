@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property Carbon $starts_on
  * @property Carbon $ends_on
+ * @property-read FinancialProfile $profile
  */
 final class BudgetPeriod extends Model
 {

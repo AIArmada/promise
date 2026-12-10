@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property PaymentDestinationKind $kind
  * @property string $details_encrypted
  * @property bool $is_verified
+ * @property-read Party $party
  */
 final class PaymentDestination extends Model
 {

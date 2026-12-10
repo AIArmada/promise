@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  * @property ReminderStatus $status
  * @property Carbon $remind_on
  * @property Carbon|null $snoozed_until
+ * @property-read Obligation $obligation
+ * @property-read User $creator
  */
 final class Reminder extends Model
 {

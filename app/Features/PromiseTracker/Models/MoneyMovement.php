@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $calculation
  * @property string|null $void_reason
  * @property-read Collection<int, Attachment> $attachments
+ * @property-read Obligation $obligation
  */
 final class MoneyMovement extends Model
 {

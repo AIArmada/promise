@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * @property RecordVisibility $visibility
+ * @property-read FinancialProfile $profile
  */
 final class Record extends Model
 {

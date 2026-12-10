@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $deleted_at
  * @property AttachmentCategory $category
  * @property int|null $size_bytes
+ * @property-read FinancialProfile $profile
  */
 final class Attachment extends Model
 {

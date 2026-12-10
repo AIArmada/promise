@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Reminder> $reminders
  * @property-read Collection<int, Instalment> $instalments
  * @property-read Collection<int, ObligationShare> $shares
+ * @property-read Record $record
  */
 final class Obligation extends Model
 {

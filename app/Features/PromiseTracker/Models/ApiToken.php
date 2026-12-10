@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
 /**
  * @property list<string> $abilities
  * @property Carbon|null $last_used_at
+ * @property-read FinancialProfile $profile
+ * @property-read User $user
  */
 final class ApiToken extends Model
 {

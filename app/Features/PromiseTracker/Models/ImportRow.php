@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property ImportRowStatus $status
  * @property string|null $suggested_entry
  * @property Carbon $occurred_on
+ * @property-read ImportBatch $batch
  */
 final class ImportRow extends Model
 {
