@@ -7,12 +7,13 @@ namespace App\Features\PromiseTracker\Actions\Data;
 use App\Features\PromiseTracker\Domain\Enums\ReminderChannel;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Enum;
 
 final readonly class ScheduleReminderData
 {
     private function __construct(public string $remindOn, public ReminderChannel $channel) {}
 
-    /** @return array<string, array<int, string|\Illuminate\Validation\Rules\Enum>> */
+    /** @return array<string, array<int, string|Enum>> */
     public static function rules(): array
     {
         return [

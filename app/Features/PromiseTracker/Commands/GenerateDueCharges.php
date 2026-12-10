@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\PromiseTracker\Commands;
 
-use App\Features\PromiseTracker\Models\FinancialProfile;
 use App\Features\PromiseTracker\Actions\Money\GenerateCharges;
+use App\Features\PromiseTracker\Models\FinancialProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 

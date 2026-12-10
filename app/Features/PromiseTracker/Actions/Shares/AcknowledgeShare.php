@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\PromiseTracker\Actions\Shares;
 
 use App\Features\PromiseTracker\Actions\Data\AcknowledgeShareData;
+use App\Features\PromiseTracker\Actions\Money\GenerateCharges;
 use App\Features\PromiseTracker\Domain\Enums\NotificationType;
 use App\Features\PromiseTracker\Domain\Queries\ChargeTermsHash;
 use App\Features\PromiseTracker\Models\Obligation;
@@ -13,7 +14,6 @@ use App\Features\PromiseTracker\Models\Record;
 use App\Features\PromiseTracker\Models\RecordShare;
 use App\Features\PromiseTracker\Notifications\ShareAccepted as ShareAcceptedNotification;
 use App\Features\PromiseTracker\Persistence\ActivityLogger;
-use App\Features\PromiseTracker\Actions\Money\GenerateCharges;
 use App\Features\PromiseTracker\Services\RecordShareNotificationRecipients;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;

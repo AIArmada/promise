@@ -7,13 +7,14 @@ namespace App\Features\PromiseTracker\Concerns;
 use App\Features\PromiseTracker\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 trait ProfileValidationRules
 {
     /**
      * Get the validation rules used to validate user profiles.
      *
-     * @return array<string, array<int, ValidationRule|\Illuminate\Validation\Rules\Unique|array<mixed>|string>>
+     * @return array<string, array<int, ValidationRule|Unique|array<mixed>|string>>
      */
     protected function profileRules(?string $userId = null): array
     {
@@ -26,7 +27,7 @@ trait ProfileValidationRules
     /**
      * Get the validation rules used to validate user names.
      *
-     * @return array<int, ValidationRule|\Illuminate\Validation\Rules\Unique|array<mixed>|string>
+     * @return array<int, ValidationRule|Unique|array<mixed>|string>
      */
     protected function nameRules(): array
     {
@@ -36,7 +37,7 @@ trait ProfileValidationRules
     /**
      * Get the validation rules used to validate user emails.
      *
-     * @return array<int, ValidationRule|\Illuminate\Validation\Rules\Unique|array<mixed>|string>
+     * @return array<int, ValidationRule|Unique|array<mixed>|string>
      */
     protected function emailRules(?string $userId = null): array
     {
