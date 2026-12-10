@@ -50,6 +50,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -102,72 +103,31 @@ jobs:
       - name: Migrate test database
         run: php artisan migrate --force
 
-      - name: Verify canonical Dune configuration
-        run: vendor/bin/dune doctor
-
-      - name: Verify Dune architecture
-        run: vendor/bin/dune architecture
-
-      - name: Inspect PHPStan User model ownership proof
-        run: |
-          php <<'PHP'
-          <?php
-          require 'vendor/autoload.php';
-          require 'vendor/larastan/larastan/bootstrap.php';
-          $root = getcwd();
-          $temp = sys_get_temp_dir().'/promise-stan-probe-'.bin2hex(random_bytes(8));
-          mkdir($temp, 0700);
-          $container = (new PHPStan\DependencyInjection\ContainerFactory($root))->create($temp, [$root.'/.dune/phpstan.neon'], [$root.'/app'], [$root], [], '8');
-          $provider = $container->getByType(PHPStan\Reflection\ReflectionProvider::class);
-          $rule = $container->getByType(AIArmada\Dune\OwnershipRule::class);
-          $tables = new ReflectionMethod($rule, 'modelTables');
-          $mutable = new ReflectionMethod($rule, 'hasMutableModelTableOrTouches');
-          foreach ([App\Features\PromiseTracker\Models\User::class, App\Features\PromiseTracker\Models\Record::class] as $model) {
-              $r = $provider->getClass($model);
-              echo 'PROBE_MODEL '.$model.' final='.(int)$r->isFinal().' file='.$r->getFileName().PHP_EOL;
-              foreach (['getTable','setTable','getTouchedRelations','setTouchedRelations','touches','touchOwners'] as $method) {
-                  echo 'PROBE_METHOD '.$method.' '.$r->getNativeMethod($method)->getDeclaringClass()->getName().PHP_EOL;
-              }
-              foreach ($r->getTraits(true) as $trait) {
-                  if (!str_starts_with($trait->getName(),'Illuminate\\')) echo 'PROBE_TRAIT '.$trait->getName().' '.($trait->getFileName() ?? '<missing>').PHP_EOL;
-              }
-              echo 'PROBE_MUTABLE '.(int)$mutable->invoke($rule,$r).PHP_EOL;
-              echo 'PROBE_TABLES '.json_encode($tables->invoke($rule,$model), JSON_THROW_ON_ERROR).PHP_EOL;
-              if ($mutable->invoke($rule,$r)) {
-                  $parser = (new ReflectionProperty($rule, 'parser'))->getValue($rule);
-                  $check = new ReflectionMethod($rule, 'stmtListMutatesOrAliasesThisTable');
-                  $finder = new PhpParser\NodeFinder;
-                  $printer = new PhpParser\PrettyPrinter\Standard;
-                  $targets = [$r, ...array_filter($r->getTraits(true), static fn ($trait): bool => !str_starts_with($trait->getName(),'Illuminate\\'))];
-                  foreach ($targets as $target) {
-                      $ast = $parser->parse(file_get_contents($target->getFileName())) ?? [];
-                      $ast = (new PhpParser\NodeTraverser(new PhpParser\NodeVisitor\NameResolver))->traverse($ast);
-                      foreach ($finder->findInstanceOf($ast, PhpParser\Node\Stmt\ClassLike::class) as $class) {
-                          if (!isset($class->namespacedName) || $class->namespacedName->toString() !== $target->getName()) continue;
-                          foreach ($class->stmts as $stmt) {
-                              if (!$check->invoke($rule,$stmt,$r,[],false)) continue;
-                              echo 'PROBE_CAUSE '.$target->getName().' line '.$stmt->getStartLine().' '.($stmt instanceof PhpParser\Node\Stmt\ClassMethod ? $stmt->name->toString() : $stmt->getType()).PHP_EOL;
-                              foreach ($finder->find($stmt, static fn ($n): bool => $n instanceof PhpParser\Node\Expr) as $expr) {
-                                  if (!$check->invoke($rule,$expr,$r,[],false)) continue;
-                                  echo 'PROBE_EXPR '.$expr->getStartLine().' '.substr($printer->prettyPrintExpr($expr),0,250).PHP_EOL;
-                              }
-                          }
-                      }
-                  }
-              }
-          }
-          PHP
-
-      - name: Run level-8 ownership analysis
-        run: vendor/bin/dune analyse
-
-      - name: Run strict Pest independently during adoption
-        if: ${{ !cancelled() }}
-        run: vendor/bin/dune tests
-
-      - name: Verify cache parity independently during adoption
-        if: ${{ !cancelled() }}
-        run: vendor/bin/dune cache:check
-
-      - name: Run canonical Dune CI
+      - name: Canonical Dune CI
         run: composer ci
+
+      - name: Verify original route parity
+        run: |
+          baseline="$RUNNER_TEMP/promise-baseline"
+          git worktree add --detach "$baseline" ec20e287e9f5052bd1e773a43047fb557af23d73
+          trap 'git worktree remove --force "$baseline"' EXIT
+          (
+            cd "$baseline"
+            mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs
+            cp .env.example .env
+            composer install --prefer-dist --no-interaction --no-progress
+            vendor/bin/dune routes:snapshot > "$RUNNER_TEMP/promise-routes-before.json"
+          )
+          vendor/bin/dune routes:snapshot > "$RUNNER_TEMP/promise-routes-after.json"
+          vendor/bin/dune routes:compare "$RUNNER_TEMP/promise-routes-before.json" "$RUNNER_TEMP/promise-routes-after.json"
+
+      - name: Verify production boot without dev dependencies
+        env:
+          APP_ENV: production
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+          php -r 'require "vendor/autoload.php"; if (class_exists(\AIArmada\Dune\OwnershipRule::class)) exit(1);'
+          php artisan optimize
+          php artisan route:list --json > /dev/null
+          php artisan schedule:list
+          php artisan optimize:clear
