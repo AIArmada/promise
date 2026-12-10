@@ -12,7 +12,7 @@ final readonly class ScheduleReminderData
 {
     private function __construct(public string $remindOn, public ReminderChannel $channel) {}
 
-    /** @return array<string, array<int, string>> */
+    /** @return array<string, array<int, string|\Illuminate\Validation\Rules\Enum>> */
     public static function rules(): array
     {
         return [

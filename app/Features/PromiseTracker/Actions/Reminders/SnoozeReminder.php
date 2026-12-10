@@ -33,8 +33,9 @@ final readonly class SnoozeReminder
             if (! in_array($locked->status, [ReminderStatus::Pending, ReminderStatus::Sent, ReminderStatus::Snoozed], true)) {
                 throw ValidationException::withMessages(['reminder' => 'Only active reminders can be snoozed.']);
             }
-            $locked->forceFill(['snoozed_until' => Carbon::parse($data->until)->toDateString(), 'status' => ReminderStatus::Snoozed])->save();
-            $this->activityLogger->record($locked->obligation->record->profile, $user, $locked, 'reminder_snoozed', after: ['snoozed_until' => $locked->snoozed_until->toDateString()]);
+            $snoozedUntil = Carbon::parse($data->until)->toDateString();
+            $locked->forceFill(['snoozed_until' => $snoozedUntil, 'status' => ReminderStatus::Snoozed])->save();
+            $this->activityLogger->record($locked->obligation->record->profile, $user, $locked, 'reminder_snoozed', after: ['snoozed_until' => $snoozedUntil]);
 
             return $locked->refresh();
         });

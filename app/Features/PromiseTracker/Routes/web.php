@@ -21,17 +21,19 @@ use App\Features\PromiseTracker\EntryPoints\Livewire\Profiles\Tokens as ProfileT
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Create as CreatePromise;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Index as PromisesIndex;
 use App\Features\PromiseTracker\EntryPoints\Livewire\Promises\Show as ShowPromise;
+use App\Features\PromiseTracker\Models\User;
 use App\Features\PromiseTracker\Services\ProfileAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->prefix('/')->group(function (): void {
     Route::name('home')->group(function (): void {
         Route::get('/', function () {
-            if (! auth()->check()) {
+            $user = auth()->user();
+            if (! $user instanceof User) {
                 return view('welcome');
             }
 
-            $profile = app(ProfileAccess::class)->accessibleProfiles(auth()->user())->firstOrFail();
+            $profile = app(ProfileAccess::class)->accessibleProfiles($user)->firstOrFail();
 
             return redirect()->route('promises.index', ['profile' => $profile]);
         });
