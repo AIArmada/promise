@@ -60,7 +60,7 @@ final readonly class ProfileExport
      */
     public function activityIds(FinancialProfile $profile, User $viewer, array $recordIds): array
     {
-        return $this->activityQuery($profile, $viewer, $recordIds)->pluck('activity_entries.id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
+        return array_values($this->activityQuery($profile, $viewer, $recordIds)->pluck('activity_entries.id')->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     public function rowCount(FinancialProfile $profile, User $viewer): int
