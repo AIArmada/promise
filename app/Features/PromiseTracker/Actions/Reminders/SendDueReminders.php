@@ -57,7 +57,6 @@ final readonly class SendDueReminders
                         $obligation = $locked->obligation;
                         $record = $obligation->record;
                         $profile = $record->profile;
-                        // A departed or read-only private creator must not silently lose a pending reminder.
                         if ($record->visibility === RecordVisibility::Private
                             && $record->created_by !== $profile->owner_user_id
                             && ! $profile->members->contains(fn (ProfileMember $member): bool => $member->user_id === $record->created_by
