@@ -119,10 +119,14 @@ jobs:
       - name: Run dune-analysis
         id: run-dune-analysis
         if: ${{ !cancelled() && steps.prepare-quality.outcome == 'success' }}
-        run: composer dune:ci
+        run: |
+          status=0
+          composer dune:ci || status=$?
+          echo "result-status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
       - name: Save dune-analysis cache
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && steps.dune-analysis-cache.outcome == 'success' && steps.run-dune-analysis.outcome != 'skipped' && hashFiles('.dune/cache/phpstan/*/cache/resultCache.php') != '' }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && steps.dune-analysis-cache.outcome == 'success' && (steps.run-dune-analysis.outputs.result-status == '0' || steps.run-dune-analysis.outputs.result-status == '1') && hashFiles('.dune/cache/phpstan/*/cache/resultCache.php') != '' }}
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
