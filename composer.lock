@@ -12554,12 +12554,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/dune.git",
-                "reference": "dedda6bec9c5049aaffe11f648271922b8056cbb14c341fe081f7d5c49f83407"
+                "reference": "81f24f4529907ff717df01b5c1db46ec4c9a4a2955e7986ff2040b89f290d763"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/dune/zipball/dedda6bec9c5049aaffe11f648271922b8056cbb14c341fe081f7d5c49f83407",
-                "reference": "dedda6bec9c5049aaffe11f648271922b8056cbb14c341fe081f7d5c49f83407",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/81f24f4529907ff717df01b5c1db46ec4c9a4a2955e7986ff2040b89f290d763",
+                "reference": "81f24f4529907ff717df01b5c1db46ec4c9a4a2955e7986ff2040b89f290d763",
                 "shasum": ""
             },
             "require": {
@@ -12618,7 +12618,7 @@
                 "source": "https://github.com/AIArmada/dune/tree/main",
                 "issues": "https://github.com/AIArmada/dune/issues"
             },
-            "time": "2026-12-12T06:58:03+00:00"
+            "time": "2026-12-12T07:31:33+00:00"
         },
         {
             "name": "brianium/paratest",
