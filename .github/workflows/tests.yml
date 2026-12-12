@@ -103,10 +103,13 @@ jobs:
         run: php artisan migrate --force
 
       - name: Prepare development cache
+        id: prepare-quality
         run: mkdir -p .dune/cache
 
       - name: Restore dune-analysis cache
         id: dune-analysis-cache
+        if: ${{ !cancelled() && steps.prepare-quality.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .dune/cache/phpstan/*/cache
@@ -115,7 +118,7 @@ jobs:
 
       - name: Run dune-analysis
         id: run-dune-analysis
-        if: ${{ !cancelled() && steps.dune-analysis-cache.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prepare-quality.outcome == 'success' }}
         run: composer dune:ci
 
       - name: Save dune-analysis cache
@@ -128,6 +131,8 @@ jobs:
 
       - name: Restore pint cache
         id: pint-cache
+        if: ${{ !cancelled() && steps.prepare-quality.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .dune/cache/pint.cache
@@ -136,7 +141,7 @@ jobs:
 
       - name: Run pint
         id: run-pint
-        if: ${{ !cancelled() && steps.pint-cache.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prepare-quality.outcome == 'success' }}
         run: composer quality:pint
 
       - name: Save pint cache
@@ -149,6 +154,8 @@ jobs:
 
       - name: Restore rector cache
         id: rector-cache
+        if: ${{ !cancelled() && steps.prepare-quality.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .dune/cache/rector
@@ -157,7 +164,7 @@ jobs:
 
       - name: Run rector
         id: run-rector
-        if: ${{ !cancelled() && steps.rector-cache.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prepare-quality.outcome == 'success' }}
         run: composer quality:rector
 
       - name: Save rector cache
